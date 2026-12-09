@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PoseLandmarker } from '@mediapipe/tasks-vision';
 import type { AnalysisResponse, Movement } from '../../types/contracts.ts';
-import { analyzeCapturedBatch, emitVoiceCue, stopVoiceCues } from './p3Api.ts';
+import { analyzeCapturedBatch, emitVoiceCue, stopVoiceCues, type TokenProvider } from './p3Api.ts';
 import {
   appendReplay,
   computeSideKneeAngle,
@@ -42,6 +42,8 @@ const SKELETON_LINKS: Array<[number, number]> = [
 
 interface CameraLabProps {
   sessionId: string;
+  allowLive: boolean;
+  getToken?: TokenProvider;
   movement: Movement;
   view: LocalView;
   onPainStop: () => void;
@@ -50,6 +52,8 @@ interface CameraLabProps {
 
 export function CameraLab({
   sessionId,
+  allowLive,
+  getToken,
   movement,
   view,
   onPainStop,
@@ -65,6 +69,10 @@ export function CameraLab({
 
   const [mode, setMode] = useState<'synthetic' | 'live'>('synthetic');
   const [running, setRunning] = useState(false);
+  const [finishing, setFinishing] = useState(false);
+  const qualityRef = useRef({ observed: 0, accepted: 0 });
+  const sideRef = useRef<'left' | 'right' | null>(null);
+  const canSimulate = !allowLive && movement === 'squat' && view === 'side';
   const [paused, setPaused] = useState(false);
   const pausedRef = useRef(false);
   const [facing, setFacing] = useState<'user' | 'environment'>('user');
@@ -78,7 +86,7 @@ export function CameraLab({
     progress: 0,
   });
   const [inspection, setInspection] = useState<CaptureInspection>(() =>
-    inspectCapture(generateSyntheticSquatFrame(0), view),
+    inspectCapture([], view),
   );
   const [syntheticPts, setSyntheticPts] = useState<NormalizedPoint[]>(() =>
     generateSyntheticSquatFrame(0),
@@ -119,7 +127,10 @@ export function CameraLab({
     modelRef.current?.close();
     modelRef.current = null;
     setRunning(false);
+    setFinishing(false);
     setPaused(false);
+    const canvas = canvasRef.current;
+    if (canvas) canvas.getContext('2d')?.clearRect(0, 0, canvas.width, canvas.height);
     pausedRef.current = false;
     stopVoiceCues();
   }, []);
@@ -138,6 +149,9 @@ export function CameraLab({
   function resetCapture() {
     framesRef.current = [];
     findingsRef.current = [];
+    qualityRef.current = { observed: 0, accepted: 0 };
+    sideRef.current = null;
+    setInspection(inspectCapture([], view));
     calRef.current = { since: null, last: null, ready: false, progress: 0 };
     repsRef.current = 0;
     inBottomRef.current = false;
@@ -154,7 +168,9 @@ export function CameraLab({
   }
 
   function handleProcessedFrame(pts: NormalizedPoint[], elapsedMs: number, aspect: number) {
-    const insp = inspectCapture(pts, view);
+    qualityRef.current.observed += 1;
+    const insp = inspectCapture(pts, view, sideRef.current);
+    if (insp.usable && insp.side && sideRef.current === null) sideRef.current = insp.side;
     setInspection(insp);
 
     const nextCal = nextCalibration(calRef.current, performance.now(), insp.quality);
@@ -167,13 +183,16 @@ export function CameraLab({
 
     if (!nextCal.ready) {
       setKneeAngle(null);
+      setPhase('UNKNOWN');
+      inBottomRef.current = false;
       return;
     }
 
-    const angle = computeSideKneeAngle(pts, view, aspect * 100, 100);
+    qualityRef.current.accepted += 1;
+    const angle = movement === 'squat' ? computeSideKneeAngle(pts, view, aspect * 100, 100, sideRef.current) : null;
     setKneeAngle(angle);
 
-    let curPhase = 'TOP';
+    let curPhase = 'UNKNOWN';
     if (angle !== null) {
       if (angle < 105) {
         curPhase = 'BOTTOM';
@@ -222,6 +241,7 @@ export function CameraLab({
       lastSampleAtRef.current = elapsedMs;
       framesRef.current = appendReplay(framesRef.current, {
         timestamp_ms: Math.round(elapsedMs),
+        capturedAt: new Date().toISOString(),
         landmarks: pts,
         aspect,
         angle,
@@ -232,6 +252,7 @@ export function CameraLab({
   }
 
   function startSynthetic() {
+    if (!canSimulate || finishing) return;
     stopAll();
     resetCapture();
     setMode('synthetic');
@@ -239,13 +260,17 @@ export function CameraLab({
     setStatusMsg(
       'Playing synthetic 3-repetition squat sequence. All angles and findings are computed locally from generated landmarks.',
     );
-    const startMs = performance.now();
+    let lastTick = performance.now();
+    let activeElapsed = 0;
     const tok = tokenRef.current;
 
     const tick = (now: number) => {
       if (tok !== tokenRef.current) return;
+      const delta = now - lastTick;
+      lastTick = now;
       if (!pausedRef.current) {
-        const elapsed = now - startMs;
+        activeElapsed += delta;
+        const elapsed = activeElapsed;
         const pts = generateSyntheticSquatFrame(elapsed / 1000);
         setSyntheticPts(pts);
         handleProcessedFrame(pts, elapsed, 400 / 250);
@@ -261,6 +286,7 @@ export function CameraLab({
   }
 
   async function startLiveCamera() {
+    if (!allowLive || finishing) return;
     stopAll();
     resetCapture();
     setMode('live');
@@ -292,17 +318,26 @@ export function CameraLab({
       modelRef.current = detector;
       setStatusMsg('Live MediaPipe tracking active. Keep full body visible inside the frame.');
 
-      const startMs = performance.now();
+      let lastTick = performance.now();
+      let lastFresh = lastTick;
+      let activeElapsed = 0;
       let lastVideoTime = -1;
 
       const tick = (now: number) => {
         if (tok !== tokenRef.current) return;
-        if (!pausedRef.current && v.readyState >= 2 && v.currentTime !== lastVideoTime) {
+        const delta = now - lastTick;
+        lastTick = now;
+        if (pausedRef.current) { lastFresh = now; rafRef.current = requestAnimationFrame(tick); return; }
+        activeElapsed += delta;
+        if (now - lastFresh > 2000) { stopAll(); setKneeAngle(null); setPhase('UNKNOWN'); setIsError(true); setStatusMsg('Camera stopped delivering frames. Retry capture.'); return; }
+        if (v.readyState >= 2 && v.currentTime !== lastVideoTime) {
+          lastFresh = now;
           lastVideoTime = v.currentTime;
           const res = detector.detectForVideo(v, now);
           const rawPts = res.landmarks[0] ?? [];
-          if (canvasRef.current && rawPts.length) {
-            drawPoseOverlay(canvasRef.current, v, rawPts);
+          if (canvasRef.current) {
+            if (rawPts.length) drawPoseOverlay(canvasRef.current, v, rawPts);
+            else canvasRef.current.getContext('2d')?.clearRect(0, 0, canvasRef.current.width, canvasRef.current.height);
           }
           const normalized: NormalizedPoint[] = rawPts.map((pt) => ({
             x: pt.x,
@@ -312,7 +347,7 @@ export function CameraLab({
           }));
           handleProcessedFrame(
             normalized,
-            now - startMs,
+            activeElapsed,
             (v.videoWidth || 640) / (v.videoHeight || 480),
           );
         }
@@ -320,6 +355,7 @@ export function CameraLab({
       };
       rafRef.current = requestAnimationFrame(tick);
     } catch (err) {
+      if (tok !== tokenRef.current) return;
       stopAll();
       setMode('synthetic');
       setIsError(true);
@@ -330,6 +366,7 @@ export function CameraLab({
   }
 
   async function handleFinish() {
+    if (finishing || framesRef.current.length < 5) return;
     const captured = [...framesRef.current];
     const localFindings = [...findingsRef.current];
     const completedReps = repsRef.current;
@@ -337,9 +374,12 @@ export function CameraLab({
 
     const ac = new AbortController();
     abortRef.current = ac;
-    const backend = await analyzeCapturedBatch(sessionId, movement, view, captured, ac.signal).catch(
-      () => null,
-    );
+    setFinishing(true);
+    const token = tokenRef.current;
+    const quality = { ...qualityRef.current };
+    const backend = mode === 'live' && allowLive ? await analyzeCapturedBatch(sessionId, movement, view, captured, ac.signal, getToken).catch(() => null) : null;
+    if (ac.signal.aborted || token !== tokenRef.current) return;
+    setFinishing(false);
 
     onComplete({
       movement,
@@ -349,6 +389,7 @@ export function CameraLab({
       frames: captured,
       findings: localFindings,
       backendAnalysis: backend,
+      captureQuality: quality,
     });
   }
 
@@ -453,7 +494,7 @@ export function CameraLab({
               <button
                 type="button"
                 className="p3-btn primary"
-                disabled={running}
+                disabled={running || finishing || !canSimulate}
                 onClick={startSynthetic}
               >
                 Play Synthetic Squat
@@ -461,7 +502,7 @@ export function CameraLab({
               <button
                 type="button"
                 className="p3-btn"
-                disabled={running}
+                disabled={running || finishing || !allowLive}
                 onClick={startLiveCamera}
               >
                 Enable Live Camera
@@ -473,6 +514,10 @@ export function CameraLab({
                 onClick={() => {
                   const next = !paused;
                   pausedRef.current = next;
+                  calRef.current = { since: null, last: null, ready: false, progress: 0 };
+                  setCalibration(calRef.current);
+                  inBottomRef.current = false;
+                  setKneeAngle(null);
                   setPaused(next);
                 }}
               >
@@ -496,7 +541,7 @@ export function CameraLab({
           </div>
 
           <div className={`p3-callout ${isError ? 'danger' : ''}`} role="status">
-            {statusMsg}
+            {!allowLive ? 'Synthetic-only mode: live testing requires authenticated screening. ' : ''}{statusMsg}
           </div>
         </div>
 
@@ -588,7 +633,7 @@ export function CameraLab({
             <button
               type="button"
               className="p3-btn primary"
-              disabled={framesCount < 5}
+              disabled={finishing || framesCount < 5}
               onClick={handleFinish}
               style={{ width: '100%', marginTop: 8 }}
             >
