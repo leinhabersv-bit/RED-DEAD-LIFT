@@ -15,6 +15,7 @@ import { SafetyAndMovements } from './SafetyAndMovements.tsx';
 import './p3.css';
 import frontier from './art/frontier.webp';
 import rider from './art/rider.webp';
+import riderSmall from './art/rider-768.webp';
 
 const INITIAL_DRAFT: OnboardingDraft = {
   classification: 'athlete',
@@ -256,7 +257,15 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
                 </button>
               </div>
               <div className="p3-poster-art" aria-hidden="true">
-                <img src={rider} alt="" fetchPriority="high" />
+                <img
+                  src={rider}
+                  srcSet={`${riderSmall} 768w, ${rider} 1536w`}
+                  sizes="(max-width: 760px) calc(100vw - 32px), (max-width: 1000px) calc(100vw - 64px), (max-width: 1380px) 960px, (max-width: 1540px) calc(69vw - 44px), 1020px"
+                  width={1536}
+                  height={1024}
+                  alt=""
+                  fetchPriority="high"
+                />
               </div>
             </div>
 

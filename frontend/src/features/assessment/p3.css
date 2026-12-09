@@ -1111,7 +1111,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: center 42%;
+  object-position: 75% 42%;
 }
 
 .p3-poster-art::after {
@@ -1202,7 +1202,7 @@
     animation: p3ChapterWipe 520ms ease-out both;
     pointer-events: none;
   }
-  @keyframes p3FrontierReveal { from { transform: scale(1.07); } to { transform: scale(1); } }
+  @keyframes p3FrontierReveal { from { opacity: .78; } to { opacity: 1; } }
   @keyframes p3Letterpress { from { transform: translateY(8px); opacity: 0.5; } to { transform: none; opacity: 1; } }
   @keyframes p3ChapterWipe { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 }
@@ -1376,14 +1376,14 @@
 }
 
 .p3-poster {
-  min-height: min(690px, 66vw);
+  min-height: clamp(460px, 45vw, 650px);
   border-color: #a44d32;
   background: radial-gradient(ellipse at bottom left, #54130b, #280905 65%);
   box-shadow: 0 14px 54px #0009, 0 0 0 5px #32100c;
 }
 
 .p3-poster-copy {
-  min-height: min(690px, 66vw);
+  min-height: clamp(460px, 45vw, 650px);
   justify-content: center;
 }
 
@@ -1458,11 +1458,6 @@
 }
 
 @media (max-width: 760px) {
-  .p3-poster, .p3-poster-copy { min-height: 0; }
-  .p3-poster-art { left: auto; height: min(70vw, 360px); }
-  .p3-poster-art img { object-position: center; }
-  .p3-poster-art::after { background: linear-gradient(0deg, #280905, transparent 30%); }
-  .p3-root .p3-poster-title { font-size: clamp(49px, 13vw, 88px); }
   .p3-protocol-strip { grid-template-columns: 1fr; }
   .p3-protocol-strip > div, .p3-protocol-strip > div + div { min-height: 115px; }
   .p3-screen-head { min-height: 148px; padding: 22px 16px 18px; gap: 8px; }
@@ -1578,5 +1573,39 @@
 
   .p3-movement-card:enabled:is(:hover, :focus-visible) img {
     transform: scale(1.035);
+  }
+}
+
+@media (max-width: 1000px) {
+  .p3-poster {
+    display: flex;
+    flex-direction: column-reverse;
+    min-height: 0;
+  }
+
+  .p3-poster-copy {
+    width: auto;
+    min-height: 0;
+    padding: 14px 24px 27px;
+    background: #280905;
+  }
+
+  .p3-poster-art {
+    position: relative;
+    inset: auto;
+    height: auto;
+  }
+
+  .p3-poster-art img {
+    display: block;
+    height: auto;
+  }
+
+  .p3-poster-art::after {
+    background: linear-gradient(0deg, #280905, transparent 18%);
+  }
+
+  .p3-root .p3-poster-title {
+    font-size: clamp(49px, 13vw, 88px);
   }
 }
