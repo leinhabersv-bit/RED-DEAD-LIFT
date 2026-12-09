@@ -1,5 +1,10 @@
 # RED-DEAD-LIFT
 
+## Team engineering
+
+- [Shared agent instructions and engineering standards](AGENTS.md)
+- [Developer ownership and handoffs](docs/TEAM_WORKFLOW.md)
+
 ## Backend setup and tests
 
 Install Python 3.13 and run these commands from the repository root. The
@@ -38,3 +43,63 @@ cd backend
 
 Both working directories use the root `pytest.ini` to resolve imports from
 `backend/`. The health tests run without external service credentials.
+
+## Continuous integration
+
+The [CI workflow](.github/workflows/ci.yml) runs on pushes to `main` and
+`feat/**` and on pull requests targeting `main`. New runs cancel older runs
+for the same event type and ref. CI uses read-only repository access and requires
+no external service credentials.
+
+- **Frontend CI** uses Node.js 24 on Ubuntu. It caches npm downloads by
+  `frontend/package-lock.json` and checks installation, lint, types, and the build.
+- **Backend CI** uses Python 3.13 on Ubuntu, Windows, and macOS. It caches pip
+  downloads by `backend/requirements.txt`, checks dependency consistency,
+  imports the FastAPI app, verifies that Windows excludes `uvloop`, and
+  runs pytest from the repository root.
+- **Repository integrity** checks tracked JSON (including TypeScript's JSON
+  with comments), accidental environment and dependency files, and whitespace
+  in the push or PR diff. Gitleaks scans Git
+  history reachable from the checked-out commit and redacts findings in logs.
+  Only `.env.example` is allowed among tracked dotenv files, and examples must
+  contain placeholder values.
+
+### Reproduce a CI failure locally
+
+For frontend failures, run these commands from `frontend/` with Node.js 24.
+If `npm ci` reports a manifest mismatch, update and review
+`package-lock.json` alongside the intended dependency change.
+
+```sh
+npm ci
+npm run lint
+npm exec -- tsc -b
+npm run build
+```
+
+For backend failures, use the Python 3.13 virtual environment configured
+above. From the repository root, run the following with that environment's
+`python` command. On Windows, use a fresh virtual environment when verifying
+that the requirement marker excludes `uvloop`.
+
+```sh
+python -m pip check
+python -c "from fastapi import FastAPI; from backend.app.main import app; assert isinstance(app, FastAPI)"
+python -m pytest -q
+```
+
+For integrity failures, run these checks from the repository root with Python
+3.13 and the Gitleaks version pinned in the workflow. The whitespace command
+checks local changes against your local `origin/main`; use the base SHA shown
+in the GitHub event when reproducing a specific push or PR comparison.
+
+```sh
+python .github/scripts/check_repository.py
+git diff --check origin/main
+gitleaks git --no-banner --redact=100 --log-opts="--full-history -m HEAD"
+gitleaks git --staged --no-banner --redact=100
+```
+
+If integrity flags a local-only file, remove it from the Git index and keep it
+ignored. If Gitleaks reports a real credential, revoke or rotate it and notify
+the repository maintainers. A later deletion leaves the credential in history.
