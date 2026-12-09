@@ -1,5 +1,10 @@
 # RED-DEAD-LIFT
 
+## Team engineering
+
+- [Shared agent instructions and engineering standards](AGENTS.md)
+- [Developer ownership and handoffs](docs/TEAM_WORKFLOW.md)
+
 ## Backend setup and tests
 
 Install Python 3.13 and run these commands from the repository root. The
