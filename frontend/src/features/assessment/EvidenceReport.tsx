@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { captureQualityPercent, nearestFrameIndex } from './p3Logic.ts';
 import { emitAssessmentComplete } from './p3Api.ts';
 import type { CompletedAssessment } from './p3Types.ts';
 
@@ -37,6 +38,8 @@ export function EvidenceReport({
   const [index, setIndex] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [handoffNotice, setHandoffNotice] = useState('');
+  const [replayNotice, setReplayNotice] = useState('');
+  const quality = captureQualityPercent(result.captureQuality.observed, result.captureQuality.accepted);
 
   const frames = result.frames;
   const frame = frames[Math.min(index, Math.max(0, frames.length - 1))];
@@ -65,13 +68,10 @@ export function EvidenceReport({
 
   function jumpToTimestamp(ts: number) {
     if (!frames.length) return;
-    let best = 0;
-    frames.forEach((f, idx) => {
-      if (Math.abs(f.timestamp_ms - ts) < Math.abs(frames[best].timestamp_ms - ts)) {
-        best = idx;
-      }
-    });
+    const best = nearestFrameIndex(frames, ts);
     setPlaying(false);
+    if (best === null) { setReplayNotice('Evidence for this timestamp is no longer retained.'); return; }
+    setReplayNotice('');
     setIndex(best);
   }
 
@@ -87,6 +87,7 @@ export function EvidenceReport({
       findings: result.findings,
       frames: result.frames,
       backend_analysis: result.backendAnalysis,
+      capture_quality: result.captureQuality,
       disclaimer: 'Experimental preventive screening record. Not medical diagnosis or clearance.',
     };
     const url = URL.createObjectURL(
@@ -222,8 +223,8 @@ export function EvidenceReport({
                 <strong>{result.reps}</strong>
               </div>
               <div className="p3-metric-box">
-                <span>Quality Share</span>
-                <strong>{frames.length ? '100%' : '—'}</strong>
+                <span>Calibrated observations</span>
+                <strong>{quality === null ? '—' : `${quality}%`}</strong>
               </div>
             </div>
 
@@ -268,16 +269,22 @@ export function EvidenceReport({
                 ))
               )}
             </ul>
+            {replayNotice && <p role="status">{replayNotice}</p>}
             <p style={{ fontSize: 12, marginTop: 8 }}>
               <strong>Limitations:</strong> 2D projected image geometry depends on camera
               alignment. Not a clinical or load-bearing measurement.
             </p>
+            <div className="p3-panel" style={{ marginTop: 12 }}>
+              <h3>Movement engine</h3>
+              {result.backendAnalysis?.outcome === 'measured' ? result.backendAnalysis.findings.map(f => <p key={f.id}>{f.observation} — {f.explanation}</p>) : <p>{result.backendAnalysis?.outcome === 'abstained' ? result.backendAnalysis.reason : 'Backend analysis unavailable. Local geometry only.'}</p>}
+            </div>
             <div className="p3-actions">
               <button type="button" className="p3-btn primary" onClick={handleExport}>
                 Export Record (JSON)
               </button>
               <button
                 type="button"
+                disabled={result.mode !== 'live' || !result.backendAnalysis || result.backendAnalysis.outcome !== 'measured'}
                 className="p3-btn crimson"
                 onClick={() => {
                   emitAssessmentComplete(assessmentId, sessionId, result.movement);
