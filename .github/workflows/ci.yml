@@ -37,6 +37,7 @@ jobs:
       - run: npm run lint
       - name: Check TypeScript
         run: npm exec -- tsc -b
+      - run: npm run test:api
       - run: npm run build
 
   backend:
@@ -94,7 +95,8 @@ jobs:
       - run: npm ci
         working-directory: frontend
       - run: python -m contracts.generate --check --typescript-fixtures
-      - run: python -m pytest -q contracts/tests
+      - name: Check contracts and mock server
+        run: python -m pytest -q contracts/tests
 
   integrity:
     name: Repository integrity

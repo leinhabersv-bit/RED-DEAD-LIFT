@@ -5,6 +5,30 @@
 - [Shared agent instructions and engineering standards](AGENTS.md)
 - [Developer ownership and handoffs](docs/TEAM_WORKFLOW.md)
 - [Draft API contracts, validation, and team handoff](contracts/API_CONTRACTS.md)
+- [Independent mock development and scenario guide](docs/MOCK_DEVELOPMENT.md)
+
+## Mock development quick start
+
+Use [the platform-specific commands](docs/MOCK_DEVELOPMENT.md#start-from-the-repository-root)
+with Python 3.13 and Node 24. Start the fixture server separately from Vite.
+For macOS and Linux, from the repository root:
+
+```sh
+python3.13 -m venv .venv
+./.venv/bin/python -m pip install -r backend/requirements.txt -r contracts/requirements.txt
+npm --prefix frontend ci
+SAFEMOVE_ENV=development SAFEMOVE_ENABLE_MOCK=1 ./.venv/bin/python -m backend.mock_api
+```
+
+In a second terminal from the repository root:
+
+```sh
+VITE_API_MODE=mock npm --prefix frontend run dev -- --host 127.0.0.1 --port 5173 --strictPort
+```
+
+The fixture API listens on `127.0.0.1:8010` and Vite listens on
+`127.0.0.1:5173`. Feature modules opt into the shared API client when they are
+ready. The starter page remains available while teams develop their modules.
 
 ## Backend setup and tests
 
@@ -53,13 +77,14 @@ for the same event type and ref. CI uses read-only repository access and require
 no external service credentials.
 
 - **Frontend CI** uses Node.js 24 on Ubuntu. It caches npm downloads by
-  `frontend/package-lock.json` and checks installation, lint, types, and the build.
+  `frontend/package-lock.json` and checks installation, lint, types, the API
+  client, and the build.
 - **Backend CI** uses Python 3.13 on Ubuntu, Windows, and macOS. It caches pip
   downloads by `backend/requirements.txt`, checks dependency consistency,
   imports the FastAPI app, verifies that Windows excludes `uvloop`, and
   runs pytest from the repository root.
 - **API contracts** validates the OpenAPI draft, shared schemas, generated
-  bindings, and synthetic fixtures on Ubuntu, Windows, and macOS. The
+  bindings, synthetic fixtures, and mock API on Ubuntu, Windows, and macOS. The
   [contract guide](contracts/API_CONTRACTS.md#validate-locally) lists the commands.
 - **Repository integrity** checks tracked JSON (including TypeScript's JSON
   with comments), accidental environment and dependency files, and whitespace
@@ -78,6 +103,7 @@ If `npm ci` reports a manifest mismatch, update and review
 npm ci
 npm run lint
 npm exec -- tsc -b
+npm run test:api
 npm run build
 ```
 
