@@ -6,6 +6,7 @@
 - [Developer ownership and handoffs](docs/TEAM_WORKFLOW.md)
 - [Draft API contracts, validation, and team handoff](contracts/API_CONTRACTS.md)
 - [Independent mock development and scenario guide](docs/MOCK_DEVELOPMENT.md)
+- [Team readiness, branch plan, onboarding, and Codex prompts](docs/TEAM_READINESS.md)
 
 ## Mock development quick start
 
