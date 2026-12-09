@@ -69,9 +69,11 @@ test("a compiled browser entry exposes the publishable key and excludes backend 
     try {
         writeFileSync(join(root, "index.html"), '<script type="module" src="/fixture.ts"></script>');
         const client = relative(root, resolve("src/services/supabase.ts")).split(sep).join("/");
+        const auth = relative(root, resolve("src/services/auth.ts")).split(sep).join("/");
         writeFileSync(join(root, "fixture.ts"), [
             'import { getBrowserSupabase } from "' + client + '";',
-            "Object.assign(globalThis, { getBrowserSupabase, environment: import.meta.env });",
+            'import { getConfiguredAuthService } from "' + auth + '";',
+            "Object.assign(globalThis, { getBrowserSupabase, getConfiguredAuthService, environment: import.meta.env });",
         ].join("\n"));
         const result = viteBuild(root, { SUPABASE_SECRET_KEY: secret, VITE_UNLISTED_FIXTURE: unlisted });
         assert.ifError(result.error);

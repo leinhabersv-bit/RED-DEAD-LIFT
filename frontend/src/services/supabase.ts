@@ -20,6 +20,7 @@ export function getBrowserSupabase(): BrowserSupabase {
         ? {
             status: "ready",
             client: createClient(config.url, config.publishableKey, {
+                auth: { flowType: "pkce" },
                 global: {
                     fetch: (input, init) => {
                         const url = new URL(input instanceof Request ? input.url : String(input), config.url);

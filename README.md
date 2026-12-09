@@ -10,6 +10,7 @@
 - [Independent mock development and scenario guide](docs/MOCK_DEVELOPMENT.md)
 - [Team readiness, branch plan, onboarding, and Codex prompts](docs/TEAM_READINESS.md)
 - [Secure Supabase setup and connectivity verification](docs/SUPABASE_SETUP.md)
+- [Authentication and authorization handoff](docs/AUTHENTICATION.md)
 
 ## Mock development quick start
 
