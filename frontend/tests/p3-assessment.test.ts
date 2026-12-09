@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   appendReplay,
+  captureQualityPercent,
   computeAngle,
   computeSideKneeAngle,
   evaluateLocalSafety,
@@ -118,4 +119,26 @@ test('appendReplay and nearestFrameIndex maintain chronological bounded buffer',
   );
   assert.equal(nearestFrameIndex(frames, 210), 0);
   assert.equal(nearestFrameIndex(frames, 2000), null);
+});
+
+
+test('consent and restrictions cannot authorize movement', () => {
+  assert.equal(isMovementAllowed(evaluateLocalSafety({ ...baseDraft, consent: false }), 'squat'), false);
+  const eligible = evaluateLocalSafety(baseDraft);
+  assert.equal(isMovementAllowed({ ...eligible, restricted_movements: ['squat'] }, 'squat'), false);
+  assert.equal(isMovementAllowed(evaluateLocalSafety({ ...baseDraft, restrictions: 'No squats' }), 'squat'), false);
+});
+
+test('quality share includes rejected observations', () => {
+  assert.equal(captureQualityPercent(100, 65), 65);
+  assert.equal(captureQualityPercent(0, 0), null);
+  assert.equal(captureQualityPercent(10, 11), null);
+});
+
+test('locked tracking side does not switch to the other leg', () => {
+  const pts = generateSyntheticSquatFrame(0);
+  pts[27].visibility = 0;
+  assert.equal(inspectCapture(pts, 'side', 'left').usable, false);
+  assert.equal(inspectCapture(pts, 'side', 'right').usable, true);
+  assert.equal(computeSideKneeAngle(pts, 'side', 400, 250, 'left'), null);
 });
