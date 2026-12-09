@@ -9,6 +9,7 @@
 - [Draft API contracts, validation, and team handoff](contracts/API_CONTRACTS.md)
 - [Independent mock development and scenario guide](docs/MOCK_DEVELOPMENT.md)
 - [Team readiness, branch plan, onboarding, and Codex prompts](docs/TEAM_READINESS.md)
+- [Secure Supabase setup and connectivity verification](docs/SUPABASE_SETUP.md)
 
 ## Mock development quick start
 
