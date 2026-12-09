@@ -1,0 +1,1041 @@
+$schema: https://json-schema.org/draft/2020-12/schema
+title: SafeMove draft wire models
+$defs:
+  Id:
+    type: string
+    format: uuid
+    pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+  UtcTimestamp:
+    type: string
+    format: date-time
+    pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]{1,6})?Z$
+  Text:
+    type: string
+    minLength: 1
+    maxLength: 4000
+  LanguageTag:
+    type: string
+    pattern: ^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$
+    maxLength: 35
+  Confidence:
+    type: number
+    minimum: 0
+    maximum: 1
+  Score:
+    type: number
+    minimum: 0
+    maximum: 100
+  PainIntensity:
+    type: integer
+    minimum: 0
+    maximum: 10
+  Degrees:
+    type: number
+    minimum: -360
+    maximum: 360
+  ScorePointChange:
+    type: number
+    minimum: -100
+    maximum: 100
+  Number:
+    type: number
+  NonNegativeNumber:
+    type: number
+    minimum: 0
+  Count:
+    type: integer
+    minimum: 0
+  Rotation:
+    type: integer
+    enum: [0, 90, 180, 270]
+  Boolean:
+    type: boolean
+  Cursor:
+    type: string
+    minLength: 1
+    maxLength: 512
+  PageLimit:
+    type: integer
+    minimum: 1
+    maximum: 100
+  DataMode:
+    type: string
+    enum: [real, synthetic]
+  Movement:
+    type: string
+    enum: [squat, lunge, running, jump, deadlift]
+  LegacyMovement:
+    type: string
+    enum: [Squat, Lunge, Running, Jump, Deadlift]
+  Classification:
+    type: string
+    enum: [athlete, non_athlete]
+  RecoveryStatus:
+    type: string
+    enum: [active, recovering, resolved, unknown]
+  Side:
+    type: string
+    enum: [left, right, bilateral, midline, unknown]
+  PainTrend:
+    type: string
+    enum: [improving, unchanged, worsening, unknown]
+  ConsentStatus:
+    type: string
+    enum: [granted, declined, withdrawn, unknown]
+  Availability:
+    type: string
+    enum: [available, unavailable, unknown]
+  RootResponse:
+    type: object
+    additionalProperties: false
+    required: [message, status, version]
+    properties:
+      message: {$ref: '#/$defs/Text'}
+      status: {const: running}
+      version: {$ref: '#/$defs/Text'}
+  HealthResponse:
+    type: object
+    additionalProperties: false
+    required: [status, service]
+    properties:
+      status: {const: healthy}
+      service: {const: safemove-api}
+  LegacyIntegrations:
+    type: object
+    additionalProperties: false
+    required: [adaption_ai, elevenlabs, supabase]
+    properties:
+      adaption_ai: {const: pending}
+      elevenlabs: {const: pending}
+      supabase: {const: pending}
+  InfoResponse:
+    type: object
+    additionalProperties: false
+    required: [name, tagline, movements, integrations]
+    properties:
+      name: {$ref: '#/$defs/Text'}
+      tagline: {$ref: '#/$defs/Text'}
+      movements: {type: array, items: {$ref: '#/$defs/LegacyMovement'}}
+      integrations: {$ref: '#/$defs/LegacyIntegrations'}
+  ErrorDetail:
+    type: object
+    additionalProperties: false
+    required: [path, message]
+    properties:
+      path: {$ref: '#/$defs/Text'}
+      message: {$ref: '#/$defs/Text'}
+  ErrorCode:
+    type: string
+    enum: [invalid_request, unauthenticated, forbidden, not_found, conflict, payload_too_large, validation_failed, rate_limited,
+      internal_error, unavailable]
+  ApiError:
+    type: object
+    additionalProperties: false
+    required: [code, message, request_id, details, retry_after_seconds]
+    properties:
+      code: {$ref: '#/$defs/ErrorCode'}
+      message: {$ref: '#/$defs/Text'}
+      request_id: {$ref: '#/$defs/Id'}
+      details: {type: array, items: {$ref: '#/$defs/ErrorDetail'}}
+      retry_after_seconds: {anyOf: [{$ref: '#/$defs/Count'}, {type: 'null'}]}
+  BodyLocation:
+    type: object
+    additionalProperties: false
+    required: [region, side, detail]
+    properties:
+      region: {$ref: '#/$defs/Text'}
+      side: {$ref: '#/$defs/Side'}
+      detail: {anyOf: [{$ref: '#/$defs/Text'}, {type: 'null'}]}
+  TrainingProfile:
+    type: object
+    additionalProperties: false
+    required: [classification, sports, experience_months, sessions_per_week]
+    properties:
+      classification: {$ref: '#/$defs/Classification'}
+      sports: {type: array, items: {$ref: '#/$defs/Text'}}
+      experience_months: {anyOf: [{$ref: '#/$defs/Count'}, {type: 'null'}]}
+      sessions_per_week: {anyOf: [{$ref: '#/$defs/NonNegativeNumber'}, {type: 'null'}]}
+  Consent:
+    type: object
+    additionalProperties: false
+    required: [status, policy_version, recorded_at]
+    properties:
+      status: {$ref: '#/$defs/ConsentStatus'}
+      policy_version: {$ref: '#/$defs/Text'}
+      recorded_at: {$ref: '#/$defs/UtcTimestamp'}
+  AssessmentPreferences:
+    type: object
+    additionalProperties: false
+    required: [preferred_movements, language, wearable_availability]
+    properties:
+      preferred_movements: {type: array, items: {$ref: '#/$defs/Movement'}}
+      language: {$ref: '#/$defs/LanguageTag'}
+      wearable_availability: {anyOf: [{$ref: '#/$defs/Availability'}, {type: 'null'}]}
+  ProfileRequest:
+    type: object
+    additionalProperties: false
+    required: [training, consent, preferences, data_mode]
+    properties:
+      training: {$ref: '#/$defs/TrainingProfile'}
+      consent: {$ref: '#/$defs/Consent'}
+      preferences: {$ref: '#/$defs/AssessmentPreferences'}
+      data_mode: {$ref: '#/$defs/DataMode'}
+  UserProfile:
+    type: object
+    additionalProperties: false
+    required: [user_id, profile, updated_at]
+    properties:
+      user_id: {$ref: '#/$defs/Id'}
+      profile: {$ref: '#/$defs/ProfileRequest'}
+      updated_at: {$ref: '#/$defs/UtcTimestamp'}
+  InjuryRequest:
+    type: object
+    additionalProperties: false
+    required: [location, injury_type, recovery_status, occurred_at, data_mode]
+    properties:
+      location: {$ref: '#/$defs/BodyLocation'}
+      injury_type: {$ref: '#/$defs/Text'}
+      recovery_status: {$ref: '#/$defs/RecoveryStatus'}
+      occurred_at: {anyOf: [{$ref: '#/$defs/UtcTimestamp'}, {type: 'null'}]}
+      data_mode: {$ref: '#/$defs/DataMode'}
+  InjuryRecord:
+    type: object
+    additionalProperties: false
+    required: [id, injury, recorded_at]
+    properties:
+      id: {$ref: '#/$defs/Id'}
+      injury: {$ref: '#/$defs/InjuryRequest'}
+      recorded_at: {$ref: '#/$defs/UtcTimestamp'}
+  PainRequest:
+    type: object
+    additionalProperties: false
+    required: [intensity, duration_hours, location, trend, persistent, measured_at, data_mode]
+    properties:
+      intensity: {$ref: '#/$defs/PainIntensity'}
+      duration_hours: {anyOf: [{$ref: '#/$defs/NonNegativeNumber'}, {type: 'null'}]}
+      location: {$ref: '#/$defs/BodyLocation'}
+      trend: {$ref: '#/$defs/PainTrend'}
+      persistent: {anyOf: [{$ref: '#/$defs/Boolean'}, {type: 'null'}]}
+      measured_at: {$ref: '#/$defs/UtcTimestamp'}
+      data_mode: {$ref: '#/$defs/DataMode'}
+  PainRecord:
+    type: object
+    additionalProperties: false
+    required: [id, pain, recorded_at]
+    properties:
+      id: {$ref: '#/$defs/Id'}
+      pain: {$ref: '#/$defs/PainRequest'}
+      recorded_at: {$ref: '#/$defs/UtcTimestamp'}
+  SafetyCheckRequest:
+    type: object
+    additionalProperties: false
+    required: [session_id, requested_movements, current_pain, injury_ids, critical_information_complete, data_mode]
+    properties:
+      session_id: {anyOf: [{$ref: '#/$defs/Id'}, {type: 'null'}]}
+      requested_movements: {type: array, items: {$ref: '#/$defs/Movement'}, minItems: 1}
+      current_pain: {anyOf: [{$ref: '#/$defs/PainRequest'}, {type: 'null'}]}
+      injury_ids: {type: array, items: {$ref: '#/$defs/Id'}}
+      critical_information_complete: {$ref: '#/$defs/Boolean'}
+      data_mode: {$ref: '#/$defs/DataMode'}
+  RestrictionKind:
+    type: string
+    enum: [avoid, modify, pause, seek_review]
+  Restriction:
+    type: object
+    additionalProperties: false
+    required: [movement, kind, reason]
+    properties:
+      movement: {anyOf: [{$ref: '#/$defs/Movement'}, {type: 'null'}]}
+      kind: {$ref: '#/$defs/RestrictionKind'}
+      reason: {$ref: '#/$defs/Text'}
+  Referral:
+    type: object
+    additionalProperties: false
+    required: [urgency, message]
+    properties:
+      urgency: {$ref: '#/$defs/Text'}
+      message: {$ref: '#/$defs/Text'}
+  SafetyAlert:
+    type: object
+    additionalProperties: false
+    required: [id, created_at, severity, message, action, session_id, data_mode]
+    properties:
+      id: {$ref: '#/$defs/Id'}
+      created_at: {$ref: '#/$defs/UtcTimestamp'}
+      severity: {$ref: '#/$defs/AlertSeverity'}
+      message: {$ref: '#/$defs/Text'}
+      action: {$ref: '#/$defs/Text'}
+      session_id: {anyOf: [{$ref: '#/$defs/Id'}, {type: 'null'}]}
+      data_mode: {$ref: '#/$defs/DataMode'}
+  AlertSeverity:
+    type: string
+    enum: [caution, consult, urgent]
+  CautionAlert:
+    type: object
+    additionalProperties: false
+    required: [id, created_at, severity, message, action, session_id, data_mode]
+    properties:
+      id: {$ref: '#/$defs/Id'}
+      created_at: {$ref: '#/$defs/UtcTimestamp'}
+      severity: {const: caution}
+      message: {$ref: '#/$defs/Text'}
+      action: {$ref: '#/$defs/Text'}
+      session_id: {anyOf: [{$ref: '#/$defs/Id'}, {type: 'null'}]}
+      data_mode: {$ref: '#/$defs/DataMode'}
+  ConsultAlert:
+    type: object
+    additionalProperties: false
+    required: [id, created_at, severity, message, action, session_id, data_mode]
+    properties:
+      id: {$ref: '#/$defs/Id'}
+      created_at: {$ref: '#/$defs/UtcTimestamp'}
+      severity: {const: consult}
+      message: {$ref: '#/$defs/Text'}
+      action: {$ref: '#/$defs/Text'}
+      session_id: {anyOf: [{$ref: '#/$defs/Id'}, {type: 'null'}]}
+      data_mode: {$ref: '#/$defs/DataMode'}
+  UrgentAlert:
+    type: object
+    additionalProperties: false
+    required: [id, created_at, severity, message, action, session_id, data_mode]
+    properties:
+      id: {$ref: '#/$defs/Id'}
+      created_at: {$ref: '#/$defs/UtcTimestamp'}
+      severity: {const: urgent}
+      message: {$ref: '#/$defs/Text'}
+      action: {$ref: '#/$defs/Text'}
+      session_id: {anyOf: [{$ref: '#/$defs/Id'}, {type: 'null'}]}
+      data_mode: {$ref: '#/$defs/DataMode'}
+  SafetyStatus:
+    type: string
+    enum: [eligible, caution, consult, urgent]
+  EligibleDecision:
+    type: object
+    additionalProperties: false
+    required: [id, status, assessed_at, session_id, permitted_movements, restricted_movements, restrictions, reasons, referral,
+      alert, critical_information_complete, data_mode]
+    properties:
+      id: {$ref: '#/$defs/Id'}
+      status: {const: eligible}
+      assessed_at: {$ref: '#/$defs/UtcTimestamp'}
+      session_id: {anyOf: [{$ref: '#/$defs/Id'}, {type: 'null'}]}
+      permitted_movements: {type: array, items: {$ref: '#/$defs/Movement'}, minItems: 1}
+      restricted_movements: {type: array, items: {$ref: '#/$defs/Movement'}}
+      restrictions: {type: array, items: {$ref: '#/$defs/Restriction'}}
+      reasons: {type: array, items: {$ref: '#/$defs/Text'}, minItems: 1}
+      referral: {anyOf: [{$ref: '#/$defs/Referral'}, {type: 'null'}]}
+      alert: {type: 'null'}
+      critical_information_complete: {const: true}
+      data_mode: {$ref: '#/$defs/DataMode'}
+  CautionDecision:
+    type: object
+    additionalProperties: false
+    required: [id, status, assessed_at, session_id, permitted_movements, restricted_movements, restrictions, reasons, referral,
+      alert, critical_information_complete, data_mode]
+    properties:
+      id: {$ref: '#/$defs/Id'}
+      status: {const: caution}
+      assessed_at: {$ref: '#/$defs/UtcTimestamp'}
+      session_id: {anyOf: [{$ref: '#/$defs/Id'}, {type: 'null'}]}
+      permitted_movements: {type: array, items: {$ref: '#/$defs/Movement'}, minItems: 1}
+      restricted_movements: {type: array, items: {$ref: '#/$defs/Movement'}}
+      restrictions: {type: array, items: {$ref: '#/$defs/Restriction'}}
+      reasons: {type: array, items: {$ref: '#/$defs/Text'}, minItems: 1}
+      referral: {anyOf: [{$ref: '#/$defs/Referral'}, {type: 'null'}]}
+      alert: {anyOf: [{$ref: '#/$defs/CautionAlert'}, {type: 'null'}]}
+      critical_information_complete: {const: true}
+      data_mode: {$ref: '#/$defs/DataMode'}
+  ConsultDecision:
+    type: object
+    additionalProperties: false
+    required: [id, status, assessed_at, session_id, permitted_movements, restricted_movements, restrictions, reasons, referral,
+      alert, critical_information_complete, data_mode]
+    properties:
+      id: {$ref: '#/$defs/Id'}
+      status: {const: consult}
+      assessed_at: {$ref: '#/$defs/UtcTimestamp'}
+      session_id: {anyOf: [{$ref: '#/$defs/Id'}, {type: 'null'}]}
+      permitted_movements: {type: array, items: {$ref: '#/$defs/Movement'}, maxItems: 0}
+      restricted_movements: {type: array, items: {$ref: '#/$defs/Movement'}}
+      restrictions: {type: array, items: {$ref: '#/$defs/Restriction'}}
+      reasons: {type: array, items: {$ref: '#/$defs/Text'}, minItems: 1}
+      referral: {$ref: '#/$defs/Referral'}
+      alert: {anyOf: [{$ref: '#/$defs/ConsultAlert'}, {type: 'null'}]}
+      critical_information_complete: {$ref: '#/$defs/Boolean'}
+      data_mode: {$ref: '#/$defs/DataMode'}
+  UrgentDecision:
+    type: object
+    additionalProperties: false
+    required: [id, status, assessed_at, session_id, permitted_movements, restricted_movements, restrictions, reasons, referral,
+      alert, critical_information_complete, data_mode]
+    properties:
+      id: {$ref: '#/$defs/Id'}
+      status: {const: urgent}
+      assessed_at: {$ref: '#/$defs/UtcTimestamp'}
+      session_id: {anyOf: [{$ref: '#/$defs/Id'}, {type: 'null'}]}
+      permitted_movements: {type: array, items: {$ref: '#/$defs/Movement'}, maxItems: 0}
+      restricted_movements: {type: array, items: {$ref: '#/$defs/Movement'}}
+      restrictions: {type: array, items: {$ref: '#/$defs/Restriction'}}
+      reasons: {type: array, items: {$ref: '#/$defs/Text'}, minItems: 1}
+      referral: {$ref: '#/$defs/Referral'}
+      alert: {$ref: '#/$defs/UrgentAlert'}
+      critical_information_complete: {$ref: '#/$defs/Boolean'}
+      data_mode: {$ref: '#/$defs/DataMode'}
+  SafetyDecision:
+    anyOf: [{$ref: '#/$defs/EligibleDecision'}, {$ref: '#/$defs/CautionDecision'}, {$ref: '#/$defs/ConsultDecision'}, {$ref: '#/$defs/UrgentDecision'}]
+  ProceedingDecision:
+    anyOf: [{$ref: '#/$defs/EligibleDecision'}, {$ref: '#/$defs/CautionDecision'}]
+  HoldDecision:
+    anyOf: [{$ref: '#/$defs/ConsultDecision'}, {$ref: '#/$defs/UrgentDecision'}]
+  MetricOrigin:
+    type: string
+    enum: [observed, estimated, predicted]
+  CoordinateSystem:
+    type: string
+    enum: [image_normalized_mediapipe, world_meters_mediapipe]
+  CameraView:
+    type: string
+    enum: [front, side, oblique, unknown]
+  CameraOrientation:
+    type: object
+    additionalProperties: false
+    required: [view, rotation_degrees, mirrored]
+    properties:
+      view: {$ref: '#/$defs/CameraView'}
+      rotation_degrees: {$ref: '#/$defs/Rotation'}
+      mirrored: {$ref: '#/$defs/Boolean'}
+  Vector3:
+    type: object
+    additionalProperties: false
+    required: [x, y, z]
+    properties:
+      x: {$ref: '#/$defs/Number'}
+      y: {$ref: '#/$defs/Number'}
+      z: {$ref: '#/$defs/Number'}
+  Landmark:
+    type: object
+    additionalProperties: false
+    required: [position, visibility, confidence]
+    properties:
+      position: {anyOf: [{$ref: '#/$defs/Vector3'}, {type: 'null'}]}
+      visibility: {anyOf: [{$ref: '#/$defs/Confidence'}, {type: 'null'}]}
+      confidence: {anyOf: [{$ref: '#/$defs/Confidence'}, {type: 'null'}]}
+  LandmarkFrame:
+    type: object
+    additionalProperties: false
+    required: [captured_at, frame_index, coordinate_system, orientation, landmarks, data_mode]
+    properties:
+      captured_at: {$ref: '#/$defs/UtcTimestamp'}
+      frame_index: {$ref: '#/$defs/Count'}
+      coordinate_system: {$ref: '#/$defs/CoordinateSystem'}
+      orientation: {$ref: '#/$defs/CameraOrientation'}
+      landmarks: {type: array, items: {$ref: '#/$defs/Landmark'}, minItems: 33, maxItems: 33}
+      data_mode: {$ref: '#/$defs/DataMode'}
+  Phase:
+    type: string
+    enum: [setup, descent, bottom, ascent, top, stance, flight, landing, recovery, unknown]
+  MovementPhase:
+    type: object
+    additionalProperties: false
+    required: [phase, start_ms, end_ms, confidence]
+    properties:
+      phase: {$ref: '#/$defs/Phase'}
+      start_ms: {$ref: '#/$defs/Count'}
+      end_ms: {$ref: '#/$defs/Count'}
+      confidence: {anyOf: [{$ref: '#/$defs/Confidence'}, {type: 'null'}]}
+  NumericMeasurement:
+    type: object
+    additionalProperties: false
+    required: [value, confidence, origin]
+    properties:
+      value: {anyOf: [{$ref: '#/$defs/Number'}, {type: 'null'}]}
+      confidence: {anyOf: [{$ref: '#/$defs/Confidence'}, {type: 'null'}]}
+      origin: {$ref: '#/$defs/MetricOrigin'}
+  JointAngle:
+    type: object
+    additionalProperties: false
+    required: [joint, side, angle_degrees, confidence, origin]
+    properties:
+      joint: {$ref: '#/$defs/Text'}
+      side: {$ref: '#/$defs/Side'}
+      angle_degrees: {anyOf: [{$ref: '#/$defs/Degrees'}, {type: 'null'}]}
+      confidence: {anyOf: [{$ref: '#/$defs/Confidence'}, {type: 'null'}]}
+      origin: {$ref: '#/$defs/MetricOrigin'}
+  MovementFinding:
+    type: object
+    additionalProperties: false
+    required: [id, category, observation, explanation, frame_indices, confidence, origin]
+    properties:
+      id: {$ref: '#/$defs/Id'}
+      category: {$ref: '#/$defs/FindingKind'}
+      observation: {$ref: '#/$defs/Text'}
+      explanation: {$ref: '#/$defs/Text'}
+      frame_indices: {type: array, items: {$ref: '#/$defs/Count'}}
+      confidence: {anyOf: [{$ref: '#/$defs/Confidence'}, {type: 'null'}]}
+      origin: {$ref: '#/$defs/MetricOrigin'}
+  FindingKind:
+    type: string
+    enum: [deviation, bilateral_asymmetry, stability, kinetic_chain, deterioration, cross_movement]
+  ScoreMeasurement:
+    type: object
+    additionalProperties: false
+    required: [value, confidence, origin]
+    properties:
+      value: {anyOf: [{$ref: '#/$defs/Score'}, {type: 'null'}]}
+      confidence: {anyOf: [{$ref: '#/$defs/Confidence'}, {type: 'null'}]}
+      origin: {$ref: '#/$defs/MetricOrigin'}
+  CounterfactualSuggestion:
+    type: object
+    additionalProperties: false
+    required: [finding_id, adjustment, expected_effect, confidence, origin]
+    properties:
+      finding_id: {$ref: '#/$defs/Id'}
+      adjustment: {$ref: '#/$defs/Text'}
+      expected_effect: {$ref: '#/$defs/Text'}
+      confidence: {anyOf: [{$ref: '#/$defs/Confidence'}, {type: 'null'}]}
+      origin: {const: predicted}
+  GhostSkeleton:
+    type: object
+    additionalProperties: false
+    required: [movement, phase, reference_id, source, frame]
+    properties:
+      movement: {$ref: '#/$defs/Movement'}
+      phase: {$ref: '#/$defs/Phase'}
+      reference_id: {$ref: '#/$defs/Id'}
+      source: {$ref: '#/$defs/GhostSource'}
+      frame: {$ref: '#/$defs/LandmarkFrame'}
+  GhostSource:
+    type: string
+    enum: [personal_baseline, synthetic_reference]
+  MovementBaseline:
+    type: object
+    additionalProperties: false
+    required: [id, movement, measured_at, score, angles, source_session_ids]
+    properties:
+      id: {$ref: '#/$defs/Id'}
+      movement: {$ref: '#/$defs/Movement'}
+      measured_at: {$ref: '#/$defs/UtcTimestamp'}
+      score: {anyOf: [{$ref: '#/$defs/ScoreMeasurement'}, {type: 'null'}]}
+      angles: {type: array, items: {$ref: '#/$defs/JointAngle'}}
+      source_session_ids: {type: array, items: {$ref: '#/$defs/Id'}}
+  MovementExposure:
+    type: object
+    additionalProperties: false
+    required: [movement, window_start, window_end, repetition_count, active_seconds, origin]
+    properties:
+      movement: {$ref: '#/$defs/Movement'}
+      window_start: {$ref: '#/$defs/UtcTimestamp'}
+      window_end: {$ref: '#/$defs/UtcTimestamp'}
+      repetition_count: {anyOf: [{$ref: '#/$defs/Count'}, {type: 'null'}]}
+      active_seconds: {anyOf: [{$ref: '#/$defs/NonNegativeNumber'}, {type: 'null'}]}
+      origin: {$ref: '#/$defs/MetricOrigin'}
+  CrossMovementAnalysis:
+    type: object
+    additionalProperties: false
+    required: [movements, findings, confidence]
+    properties:
+      movements: {type: array, items: {$ref: '#/$defs/Movement'}, minItems: 2}
+      findings: {type: array, items: {$ref: '#/$defs/MovementFinding'}}
+      confidence: {anyOf: [{$ref: '#/$defs/Confidence'}, {type: 'null'}]}
+  AssessmentSession:
+    type: object
+    additionalProperties: false
+    required: [id, movement, created_at, status, data_mode]
+    properties:
+      id: {$ref: '#/$defs/Id'}
+      movement: {$ref: '#/$defs/Movement'}
+      created_at: {$ref: '#/$defs/UtcTimestamp'}
+      status: {$ref: '#/$defs/SessionStatus'}
+      data_mode: {$ref: '#/$defs/DataMode'}
+  SessionStatus:
+    type: string
+    enum: [created, in_progress, completed, cancelled]
+  AnalyzeRequest:
+    type: object
+    additionalProperties: false
+    required: [session_id, movement, frames, baseline_id, wearable, data_mode]
+    properties:
+      session_id: {$ref: '#/$defs/Id'}
+      movement: {$ref: '#/$defs/Movement'}
+      frames: {type: array, items: {$ref: '#/$defs/LandmarkFrame'}, minItems: 1, maxItems: 300}
+      baseline_id: {anyOf: [{$ref: '#/$defs/Id'}, {type: 'null'}]}
+      wearable: {anyOf: [{$ref: '#/$defs/WearableSnapshot'}, {type: 'null'}]}
+      data_mode: {$ref: '#/$defs/DataMode'}
+  MovementAnalysis:
+    type: object
+    additionalProperties: false
+    required: [movement, session_id, analysis_id, analyzed_at, data_mode, outcome, confidence, score, repetitions, phases,
+      angles, findings, stability, baseline, exposure, cross_movement, suggestions, ghost]
+    properties:
+      movement: {$ref: '#/$defs/Movement'}
+      session_id: {$ref: '#/$defs/Id'}
+      analysis_id: {$ref: '#/$defs/Id'}
+      analyzed_at: {$ref: '#/$defs/UtcTimestamp'}
+      data_mode: {$ref: '#/$defs/DataMode'}
+      outcome: {const: measured}
+      confidence: {$ref: '#/$defs/Confidence'}
+      score: {anyOf: [{$ref: '#/$defs/ScoreMeasurement'}, {type: 'null'}]}
+      repetitions: {anyOf: [{$ref: '#/$defs/Count'}, {type: 'null'}]}
+      phases: {type: array, items: {$ref: '#/$defs/MovementPhase'}}
+      angles: {type: array, items: {$ref: '#/$defs/JointAngle'}}
+      findings: {type: array, items: {$ref: '#/$defs/MovementFinding'}}
+      stability: {anyOf: [{$ref: '#/$defs/ScoreMeasurement'}, {type: 'null'}]}
+      baseline: {anyOf: [{$ref: '#/$defs/MovementBaseline'}, {type: 'null'}]}
+      exposure: {type: array, items: {$ref: '#/$defs/MovementExposure'}}
+      cross_movement: {anyOf: [{$ref: '#/$defs/CrossMovementAnalysis'}, {type: 'null'}]}
+      suggestions: {type: array, items: {$ref: '#/$defs/CounterfactualSuggestion'}}
+      ghost: {anyOf: [{$ref: '#/$defs/GhostSkeleton'}, {type: 'null'}]}
+  AbstainedAnalysis:
+    type: object
+    additionalProperties: false
+    required: [movement, session_id, analysis_id, analyzed_at, data_mode, outcome, confidence, score, reason, retry_hint]
+    properties:
+      movement: {$ref: '#/$defs/Movement'}
+      session_id: {$ref: '#/$defs/Id'}
+      analysis_id: {$ref: '#/$defs/Id'}
+      analyzed_at: {$ref: '#/$defs/UtcTimestamp'}
+      data_mode: {$ref: '#/$defs/DataMode'}
+      outcome: {const: abstained}
+      confidence: {anyOf: [{$ref: '#/$defs/Confidence'}, {type: 'null'}]}
+      score: {type: 'null'}
+      reason: {$ref: '#/$defs/Text'}
+      retry_hint: {anyOf: [{$ref: '#/$defs/Text'}, {type: 'null'}]}
+  AnalysisResponse:
+    anyOf: [{$ref: '#/$defs/MovementAnalysis'}, {$ref: '#/$defs/AbstainedAnalysis'}]
+  PredictRequest:
+    type: object
+    additionalProperties: false
+    required: [session_id, analysis_id, movement, horizon_ms, data_mode]
+    properties:
+      session_id: {$ref: '#/$defs/Id'}
+      analysis_id: {$ref: '#/$defs/Id'}
+      movement: {$ref: '#/$defs/Movement'}
+      horizon_ms: {$ref: '#/$defs/HorizonMilliseconds'}
+      data_mode: {$ref: '#/$defs/DataMode'}
+  HorizonMilliseconds:
+    type: integer
+    minimum: 1
+    maximum: 5000
+  PredictedJointAngle:
+    type: object
+    additionalProperties: false
+    required: [joint, side, angle_degrees, confidence, origin]
+    properties:
+      joint: {$ref: '#/$defs/Text'}
+      side: {$ref: '#/$defs/Side'}
+      angle_degrees: {anyOf: [{$ref: '#/$defs/Degrees'}, {type: 'null'}]}
+      confidence: {anyOf: [{$ref: '#/$defs/Confidence'}, {type: 'null'}]}
+      origin: {const: predicted}
+  DeteriorationForecast:
+    type: object
+    additionalProperties: false
+    required: [explanation, confidence, origin]
+    properties:
+      explanation: {$ref: '#/$defs/Text'}
+      confidence: {anyOf: [{$ref: '#/$defs/Confidence'}, {type: 'null'}]}
+      origin: {const: predicted}
+  ForecastPoint:
+    type: object
+    additionalProperties: false
+    required: [offset_ms, joint_angles, confidence, origin]
+    properties:
+      offset_ms: {$ref: '#/$defs/HorizonMilliseconds'}
+      joint_angles: {type: array, items: {$ref: '#/$defs/PredictedJointAngle'}}
+      confidence: {anyOf: [{$ref: '#/$defs/Confidence'}, {type: 'null'}]}
+      origin: {const: predicted}
+  MovementForecast:
+    type: object
+    additionalProperties: false
+    required: [session_id, movement, prediction_id, generated_at, outcome, horizon_ms, points, deterioration, confidence,
+      data_mode]
+    properties:
+      session_id: {$ref: '#/$defs/Id'}
+      movement: {$ref: '#/$defs/Movement'}
+      prediction_id: {$ref: '#/$defs/Id'}
+      generated_at: {$ref: '#/$defs/UtcTimestamp'}
+      outcome: {const: predicted}
+      horizon_ms: {$ref: '#/$defs/HorizonMilliseconds'}
+      points: {type: array, items: {$ref: '#/$defs/ForecastPoint'}, minItems: 1}
+      deterioration: {anyOf: [{$ref: '#/$defs/DeteriorationForecast'}, {type: 'null'}]}
+      confidence: {$ref: '#/$defs/Confidence'}
+      data_mode: {$ref: '#/$defs/DataMode'}
+  AbstainedForecast:
+    type: object
+    additionalProperties: false
+    required: [session_id, movement, prediction_id, generated_at, outcome, horizon_ms, reason, confidence, data_mode]
+    properties:
+      session_id: {$ref: '#/$defs/Id'}
+      movement: {$ref: '#/$defs/Movement'}
+      prediction_id: {$ref: '#/$defs/Id'}
+      generated_at: {$ref: '#/$defs/UtcTimestamp'}
+      outcome: {const: abstained}
+      horizon_ms: {$ref: '#/$defs/HorizonMilliseconds'}
+      reason: {$ref: '#/$defs/Text'}
+      confidence: {anyOf: [{$ref: '#/$defs/Confidence'}, {type: 'null'}]}
+      data_mode: {$ref: '#/$defs/DataMode'}
+  ForecastResponse:
+    anyOf: [{$ref: '#/$defs/MovementForecast'}, {$ref: '#/$defs/AbstainedForecast'}]
+  WearableSource:
+    type: object
+    additionalProperties: false
+    required: [kind, name]
+    properties:
+      kind: {$ref: '#/$defs/WearableSourceKind'}
+      name: {anyOf: [{$ref: '#/$defs/Text'}, {type: 'null'}]}
+  WearableSourceKind:
+    type: string
+    enum: [manual, imported, synthetic]
+  WearableSnapshot:
+    type: object
+    additionalProperties: false
+    required: [source, measured_at, data_mode, steps, activity_seconds, heart_rate_bpm, resting_heart_rate_bpm, sleep_seconds,
+      recovery_indicator]
+    properties:
+      source: {$ref: '#/$defs/WearableSource'}
+      measured_at: {$ref: '#/$defs/UtcTimestamp'}
+      data_mode: {$ref: '#/$defs/DataMode'}
+      steps: {anyOf: [{$ref: '#/$defs/Count'}, {type: 'null'}]}
+      activity_seconds: {anyOf: [{$ref: '#/$defs/NonNegativeNumber'}, {type: 'null'}]}
+      heart_rate_bpm: {anyOf: [{$ref: '#/$defs/NonNegativeNumber'}, {type: 'null'}]}
+      resting_heart_rate_bpm: {anyOf: [{$ref: '#/$defs/NonNegativeNumber'}, {type: 'null'}]}
+      sleep_seconds: {anyOf: [{$ref: '#/$defs/NonNegativeNumber'}, {type: 'null'}]}
+      recovery_indicator: {anyOf: [{$ref: '#/$defs/Text'}, {type: 'null'}]}
+  ScreeningRequest:
+    type: object
+    additionalProperties: false
+    required: [safety_decision_id, movements, goal, data_mode]
+    properties:
+      safety_decision_id: {$ref: '#/$defs/Id'}
+      movements: {type: array, items: {$ref: '#/$defs/Movement'}, minItems: 1}
+      goal: {anyOf: [{$ref: '#/$defs/Text'}, {type: 'null'}]}
+      data_mode: {$ref: '#/$defs/DataMode'}
+  ScreeningStep:
+    type: object
+    additionalProperties: false
+    required: [movement, rationale, instructions, target_repetitions]
+    properties:
+      movement: {$ref: '#/$defs/Movement'}
+      rationale: {$ref: '#/$defs/Text'}
+      instructions: {type: array, items: {$ref: '#/$defs/Text'}}
+      target_repetitions: {anyOf: [{$ref: '#/$defs/Count'}, {type: 'null'}]}
+  AdaptiveScreening:
+    type: object
+    additionalProperties: false
+    required: [status, id, safety, sessions, steps, data_mode]
+    properties:
+      status: {const: ready}
+      id: {$ref: '#/$defs/Id'}
+      safety: {$ref: '#/$defs/ProceedingDecision'}
+      sessions: {type: array, items: {$ref: '#/$defs/AssessmentSession'}, minItems: 1}
+      steps: {type: array, items: {$ref: '#/$defs/ScreeningStep'}, minItems: 1}
+      data_mode: {$ref: '#/$defs/DataMode'}
+  ScreeningHold:
+    type: object
+    additionalProperties: false
+    required: [status, id, safety, message, data_mode]
+    properties:
+      status: {const: blocked}
+      id: {$ref: '#/$defs/Id'}
+      safety: {$ref: '#/$defs/HoldDecision'}
+      message: {$ref: '#/$defs/Text'}
+      data_mode: {$ref: '#/$defs/DataMode'}
+  ScreeningResponse:
+    anyOf: [{$ref: '#/$defs/AdaptiveScreening'}, {$ref: '#/$defs/ScreeningHold'}]
+  Provenance:
+    type: object
+    additionalProperties: false
+    required: [source, provider_name, model_version, generated_at, policy_version]
+    properties:
+      source: {$ref: '#/$defs/OutputSource'}
+      provider_name: {anyOf: [{$ref: '#/$defs/Text'}, {type: 'null'}]}
+      model_version: {anyOf: [{$ref: '#/$defs/Text'}, {type: 'null'}]}
+      generated_at: {$ref: '#/$defs/UtcTimestamp'}
+      policy_version: {anyOf: [{$ref: '#/$defs/Text'}, {type: 'null'}]}
+  OutputSource:
+    type: string
+    enum: [provider, deterministic_fallback, synthetic]
+  ProviderAvailability:
+    type: string
+    enum: [available, unavailable, degraded, unknown]
+  ProviderFailureCode:
+    type: string
+    enum: [missing_credentials, timeout, rate_limited, invalid_response, unavailable]
+  ProviderFailure:
+    type: object
+    additionalProperties: false
+    required: [code, retryable, retry_after_seconds, message]
+    properties:
+      code: {$ref: '#/$defs/ProviderFailureCode'}
+      retryable: {$ref: '#/$defs/Boolean'}
+      retry_after_seconds: {anyOf: [{$ref: '#/$defs/Count'}, {type: 'null'}]}
+      message: {$ref: '#/$defs/Text'}
+  ProviderStatus:
+    type: object
+    additionalProperties: false
+    required: [capability, provider_name, availability, checked_at, model_version, failure]
+    properties:
+      capability: {$ref: '#/$defs/Capability'}
+      provider_name: {anyOf: [{$ref: '#/$defs/Text'}, {type: 'null'}]}
+      availability: {$ref: '#/$defs/ProviderAvailability'}
+      checked_at: {$ref: '#/$defs/UtcTimestamp'}
+      model_version: {anyOf: [{$ref: '#/$defs/Text'}, {type: 'null'}]}
+      failure: {anyOf: [{$ref: '#/$defs/ProviderFailure'}, {type: 'null'}]}
+  Capability:
+    type: string
+    enum: [coaching_explanation, coaching_recommendation, text_to_speech, conversational_coaching, wearable_import]
+  IntegrationStatus:
+    type: object
+    additionalProperties: false
+    required: [capabilities, data_mode]
+    properties:
+      capabilities: {type: array, items: {$ref: '#/$defs/ProviderStatus'}}
+      data_mode: {$ref: '#/$defs/DataMode'}
+  RecommendationRequest:
+    type: object
+    additionalProperties: false
+    required: [session_id, safety_decision_id, analysis_id, goal, language, data_mode]
+    properties:
+      session_id: {$ref: '#/$defs/Id'}
+      safety_decision_id: {$ref: '#/$defs/Id'}
+      analysis_id: {anyOf: [{$ref: '#/$defs/Id'}, {type: 'null'}]}
+      goal: {anyOf: [{$ref: '#/$defs/Text'}, {type: 'null'}]}
+      language: {$ref: '#/$defs/LanguageTag'}
+      data_mode: {$ref: '#/$defs/DataMode'}
+  Recommendation:
+    type: object
+    additionalProperties: false
+    required: [id, movement, title, explanation, sport, steps, restrictions]
+    properties:
+      id: {$ref: '#/$defs/Id'}
+      movement: {anyOf: [{$ref: '#/$defs/Movement'}, {type: 'null'}]}
+      title: {$ref: '#/$defs/Text'}
+      explanation: {$ref: '#/$defs/Text'}
+      sport: {anyOf: [{$ref: '#/$defs/Text'}, {type: 'null'}]}
+      steps: {type: array, items: {$ref: '#/$defs/PracticeStep'}}
+      restrictions: {type: array, items: {$ref: '#/$defs/Restriction'}}
+  PracticeStep:
+    type: object
+    additionalProperties: false
+    required: [instruction, repetitions, duration_seconds]
+    properties:
+      instruction: {$ref: '#/$defs/Text'}
+      repetitions: {anyOf: [{$ref: '#/$defs/Count'}, {type: 'null'}]}
+      duration_seconds: {anyOf: [{$ref: '#/$defs/NonNegativeNumber'}, {type: 'null'}]}
+  TrainingPlan:
+    type: object
+    additionalProperties: false
+    required: [id, goal, sport, activities, reassessment_at]
+    properties:
+      id: {$ref: '#/$defs/Id'}
+      goal: {$ref: '#/$defs/Text'}
+      sport: {anyOf: [{$ref: '#/$defs/Text'}, {type: 'null'}]}
+      activities: {type: array, items: {$ref: '#/$defs/Recommendation'}}
+      reassessment_at: {anyOf: [{$ref: '#/$defs/UtcTimestamp'}, {type: 'null'}]}
+  CoachingAvailable:
+    type: object
+    additionalProperties: false
+    required: [outcome, safety, recommendations, plan, provenance, data_mode]
+    properties:
+      outcome: {const: available}
+      safety: {$ref: '#/$defs/ProceedingDecision'}
+      recommendations: {type: array, items: {$ref: '#/$defs/Recommendation'}}
+      plan: {anyOf: [{$ref: '#/$defs/TrainingPlan'}, {type: 'null'}]}
+      provenance: {$ref: '#/$defs/Provenance'}
+      data_mode: {$ref: '#/$defs/DataMode'}
+  CoachingHold:
+    type: object
+    additionalProperties: false
+    required: [outcome, safety, message, data_mode]
+    properties:
+      outcome: {const: blocked}
+      safety: {$ref: '#/$defs/HoldDecision'}
+      message: {$ref: '#/$defs/Text'}
+      data_mode: {$ref: '#/$defs/DataMode'}
+  CoachingFallback:
+    type: object
+    additionalProperties: false
+    required: [outcome, safety, message, failure, provenance, data_mode]
+    properties:
+      outcome: {const: fallback}
+      safety: {$ref: '#/$defs/ProceedingDecision'}
+      message: {$ref: '#/$defs/Text'}
+      failure: {$ref: '#/$defs/ProviderFailure'}
+      provenance: {$ref: '#/$defs/FallbackProvenance'}
+      data_mode: {$ref: '#/$defs/DataMode'}
+  FallbackProvenance:
+    type: object
+    additionalProperties: false
+    required: [source, policy_version, generated_at]
+    properties:
+      source: {const: deterministic_fallback}
+      policy_version: {$ref: '#/$defs/Text'}
+      generated_at: {$ref: '#/$defs/UtcTimestamp'}
+  CoachingResponse:
+    anyOf: [{$ref: '#/$defs/CoachingAvailable'}, {$ref: '#/$defs/CoachingHold'}, {$ref: '#/$defs/CoachingFallback'}]
+  ExplainRequest:
+    type: object
+    additionalProperties: false
+    required: [session_id, analysis_id, finding_id, safety_decision_id, language, data_mode]
+    properties:
+      session_id: {$ref: '#/$defs/Id'}
+      analysis_id: {$ref: '#/$defs/Id'}
+      finding_id: {$ref: '#/$defs/Id'}
+      safety_decision_id: {$ref: '#/$defs/Id'}
+      language: {$ref: '#/$defs/LanguageTag'}
+      data_mode: {$ref: '#/$defs/DataMode'}
+  Explanation:
+    type: object
+    additionalProperties: false
+    required: [outcome, finding_id, safety, explanation, evidence, provenance, data_mode]
+    properties:
+      outcome: {const: available}
+      finding_id: {$ref: '#/$defs/Id'}
+      safety: {$ref: '#/$defs/ProceedingDecision'}
+      explanation: {$ref: '#/$defs/Text'}
+      evidence: {type: array, items: {$ref: '#/$defs/Text'}}
+      provenance: {$ref: '#/$defs/Provenance'}
+      data_mode: {$ref: '#/$defs/DataMode'}
+  ExplainResponse:
+    anyOf: [{$ref: '#/$defs/Explanation'}, {$ref: '#/$defs/CoachingHold'}, {$ref: '#/$defs/CoachingFallback'}]
+  RecoveryEntry:
+    type: object
+    additionalProperties: false
+    required: [id, observed_at, pain, wearable, restrictions, data_mode]
+    properties:
+      id: {$ref: '#/$defs/Id'}
+      observed_at: {$ref: '#/$defs/UtcTimestamp'}
+      pain: {anyOf: [{$ref: '#/$defs/PainRecord'}, {type: 'null'}]}
+      wearable: {anyOf: [{$ref: '#/$defs/WearableSnapshot'}, {type: 'null'}]}
+      restrictions: {type: array, items: {$ref: '#/$defs/Restriction'}}
+      data_mode: {$ref: '#/$defs/DataMode'}
+  Reassessment:
+    type: object
+    additionalProperties: false
+    required: [previous_session_id, current_session_id, movement, measured_at, before_score, after_score, score_point_change,
+      percent_change]
+    properties:
+      previous_session_id: {$ref: '#/$defs/Id'}
+      current_session_id: {$ref: '#/$defs/Id'}
+      movement: {$ref: '#/$defs/Movement'}
+      measured_at: {$ref: '#/$defs/UtcTimestamp'}
+      before_score: {anyOf: [{$ref: '#/$defs/Score'}, {type: 'null'}]}
+      after_score: {anyOf: [{$ref: '#/$defs/Score'}, {type: 'null'}]}
+      score_point_change: {anyOf: [{$ref: '#/$defs/ScorePointChange'}, {type: 'null'}]}
+      percent_change: {anyOf: [{$ref: '#/$defs/Number'}, {type: 'null'}]}
+  ProgressEntry:
+    type: object
+    additionalProperties: false
+    required: [session_id, movement, measured_at, safety_status, score, recovery, comparison, data_mode]
+    properties:
+      session_id: {$ref: '#/$defs/Id'}
+      movement: {$ref: '#/$defs/Movement'}
+      measured_at: {$ref: '#/$defs/UtcTimestamp'}
+      safety_status: {$ref: '#/$defs/SafetyStatus'}
+      score: {anyOf: [{$ref: '#/$defs/ScoreMeasurement'}, {type: 'null'}]}
+      recovery: {anyOf: [{$ref: '#/$defs/RecoveryEntry'}, {type: 'null'}]}
+      comparison: {anyOf: [{$ref: '#/$defs/Reassessment'}, {type: 'null'}]}
+      data_mode: {$ref: '#/$defs/DataMode'}
+  AssessmentReport:
+    type: object
+    additionalProperties: false
+    required: [id, session_id, generated_at, movement, summary, safety, findings, provenance, limitations, pdf, data_mode]
+    properties:
+      id: {$ref: '#/$defs/Id'}
+      session_id: {$ref: '#/$defs/Id'}
+      generated_at: {$ref: '#/$defs/UtcTimestamp'}
+      movement: {$ref: '#/$defs/Movement'}
+      summary: {$ref: '#/$defs/Text'}
+      safety: {$ref: '#/$defs/SafetyDecision'}
+      findings: {type: array, items: {$ref: '#/$defs/MovementFinding'}}
+      provenance: {$ref: '#/$defs/Provenance'}
+      limitations: {type: array, items: {$ref: '#/$defs/Text'}, minItems: 1}
+      pdf: {anyOf: [{$ref: '#/$defs/ReportPdf'}, {type: 'null'}]}
+      data_mode: {$ref: '#/$defs/DataMode'}
+  ReportPdf:
+    type: object
+    additionalProperties: false
+    required: [url, media_type, expires_at]
+    properties:
+      url: {$ref: '#/$defs/HttpsUrl'}
+      media_type: {const: application/pdf}
+      expires_at: {$ref: '#/$defs/UtcTimestamp'}
+  VoiceSpeakRequest:
+    type: object
+    additionalProperties: false
+    required: [session_id, safety_decision_id, text, language, data_mode]
+    properties:
+      session_id: {$ref: '#/$defs/Id'}
+      safety_decision_id: {$ref: '#/$defs/Id'}
+      text: {$ref: '#/$defs/Text'}
+      language: {$ref: '#/$defs/LanguageTag'}
+      data_mode: {$ref: '#/$defs/DataMode'}
+  VoiceChatRequest:
+    type: object
+    additionalProperties: false
+    required: [session_id, safety_decision_id, conversation_id, message, language, data_mode]
+    properties:
+      session_id: {$ref: '#/$defs/Id'}
+      safety_decision_id: {$ref: '#/$defs/Id'}
+      conversation_id: {anyOf: [{$ref: '#/$defs/Id'}, {type: 'null'}]}
+      message: {$ref: '#/$defs/Text'}
+      language: {$ref: '#/$defs/LanguageTag'}
+      data_mode: {$ref: '#/$defs/DataMode'}
+  HttpsUrl:
+    type: string
+    pattern: ^https://[^\s]+$
+    maxLength: 2048
+  AudioMetadata:
+    type: object
+    additionalProperties: false
+    required: [url, media_type, duration_seconds, expires_at]
+    properties:
+      url: {$ref: '#/$defs/HttpsUrl'}
+      media_type: {$ref: '#/$defs/AudioMediaType'}
+      duration_seconds: {anyOf: [{$ref: '#/$defs/NonNegativeNumber'}, {type: 'null'}]}
+      expires_at: {$ref: '#/$defs/UtcTimestamp'}
+  AudioMediaType:
+    type: string
+    enum: [audio/mpeg, audio/wav, audio/ogg]
+  VoiceResponse:
+    type: object
+    additionalProperties: false
+    required: [outcome, safety, conversation_id, text, language, audio, provenance, data_mode]
+    properties:
+      outcome: {const: available}
+      safety: {$ref: '#/$defs/ProceedingDecision'}
+      conversation_id: {anyOf: [{$ref: '#/$defs/Id'}, {type: 'null'}]}
+      text: {$ref: '#/$defs/Text'}
+      language: {$ref: '#/$defs/LanguageTag'}
+      audio: {anyOf: [{$ref: '#/$defs/AudioMetadata'}, {type: 'null'}]}
+      provenance: {$ref: '#/$defs/Provenance'}
+      data_mode: {$ref: '#/$defs/DataMode'}
+  VoiceResult:
+    anyOf: [{$ref: '#/$defs/VoiceResponse'}, {$ref: '#/$defs/CoachingHold'}, {$ref: '#/$defs/CoachingFallback'}]
+  InjuryPage:
+    type: object
+    additionalProperties: false
+    required: [items, next_cursor]
+    properties:
+      items: {type: array, items: {$ref: '#/$defs/InjuryRecord'}}
+      next_cursor: {anyOf: [{$ref: '#/$defs/Cursor'}, {type: 'null'}]}
+  PainPage:
+    type: object
+    additionalProperties: false
+    required: [items, next_cursor]
+    properties:
+      items: {type: array, items: {$ref: '#/$defs/PainRecord'}}
+      next_cursor: {anyOf: [{$ref: '#/$defs/Cursor'}, {type: 'null'}]}
+  ProgressPage:
+    type: object
+    additionalProperties: false
+    required: [items, next_cursor]
+    properties:
+      items: {type: array, items: {$ref: '#/$defs/ProgressEntry'}}
+      next_cursor: {anyOf: [{$ref: '#/$defs/Cursor'}, {type: 'null'}]}
+  AlertsPage:
+    type: object
+    additionalProperties: false
+    required: [items, next_cursor]
+    properties:
+      items: {type: array, items: {$ref: '#/$defs/SafetyAlert'}}
+      next_cursor: {anyOf: [{$ref: '#/$defs/Cursor'}, {type: 'null'}]}

@@ -45,10 +45,10 @@ files. See the [team workflow](docs/TEAM_WORKFLOW.md) for common handoffs.
 ## API contracts
 
 - Use the agreed shared contracts in `contracts/` as the source of truth for
-  endpoint paths, request and response shapes, and errors. The directory
-  currently contains only a fixture placeholder. If the relevant contract is
-  unavailable, record that dependency and defer irreversible interface
-  decisions until the affected owners agree.
+  endpoint paths, request and response shapes, and errors. The
+  [1.0 review draft](contracts/API_CONTRACTS.md) marks planned routes explicitly.
+  If an approved contract is unavailable, record that dependency and defer
+  irreversible interface decisions until the affected owners agree.
 - Use consistent `snake_case` JSON fields, UTC timestamps, joint angles in
   degrees, and confidence values in the inclusive range `[0, 1]`.
 - Represent missing measurements explicitly using the contract's agreed

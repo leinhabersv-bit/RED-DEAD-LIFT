@@ -4,6 +4,7 @@
 
 - [Shared agent instructions and engineering standards](AGENTS.md)
 - [Developer ownership and handoffs](docs/TEAM_WORKFLOW.md)
+- [Draft API contracts, validation, and team handoff](contracts/API_CONTRACTS.md)
 
 ## Backend setup and tests
 
@@ -57,6 +58,9 @@ no external service credentials.
   downloads by `backend/requirements.txt`, checks dependency consistency,
   imports the FastAPI app, verifies that Windows excludes `uvloop`, and
   runs pytest from the repository root.
+- **API contracts** validates the OpenAPI draft, shared schemas, generated
+  bindings, and synthetic fixtures on Ubuntu, Windows, and macOS. The
+  [contract guide](contracts/API_CONTRACTS.md#validate-locally) lists the commands.
 - **Repository integrity** checks tracked JSON (including TypeScript's JSON
   with comments), accidental environment and dependency files, and whitespace
   in the push or PR diff. Gitleaks scans Git

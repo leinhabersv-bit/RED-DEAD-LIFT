@@ -1,0 +1,482 @@
+openapi: 3.1.0
+info:
+  title: SafeMove API contract
+  version: 1.0.0-draft.1
+  description: Team-review draft. Operations marked planned are interface proposals. The FastAPI service only implements the
+    operations marked implemented.
+security: [{bearerAuth: []}]
+paths:
+  /:
+    get:
+      operationId: getRoot
+      x-status: implemented
+      security: []
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json: {schema: {$ref: ./schemas/models.yaml#/$defs/RootResponse}}
+  /health:
+    get:
+      operationId: getHealth
+      x-status: implemented
+      security: []
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json: {schema: {$ref: ./schemas/models.yaml#/$defs/HealthResponse}}
+  /api/info:
+    get:
+      operationId: getInfo
+      x-status: implemented
+      security: []
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json: {schema: {$ref: ./schemas/models.yaml#/$defs/InfoResponse}}
+  /api/profile:
+    get:
+      operationId: getProfile
+      x-status: planned
+      description: Planned. Resolve the caller from the bearer token. Scope all referenced records to that user.
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json: {schema: {$ref: ./schemas/models.yaml#/$defs/UserProfile}}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '429': {$ref: '#/components/responses/Error429'}
+        '500': {$ref: '#/components/responses/Error500'}
+        '503': {$ref: '#/components/responses/Error503'}
+    put:
+      operationId: putProfile
+      x-status: planned
+      description: Planned. Resolve the caller from the bearer token. Scope all referenced records to that user.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: ./schemas/models.yaml#/$defs/ProfileRequest}
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json: {schema: {$ref: ./schemas/models.yaml#/$defs/UserProfile}}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '422': {$ref: '#/components/responses/Error422'}
+        '429': {$ref: '#/components/responses/Error429'}
+        '500': {$ref: '#/components/responses/Error500'}
+        '503': {$ref: '#/components/responses/Error503'}
+  /api/injury-history:
+    get:
+      operationId: listInjuries
+      x-status: planned
+      description: Planned. Resolve the caller from the bearer token. Scope all referenced records to that user.
+      parameters: [{name: cursor, in: query, description: Opaque continuation cursor. Omit for the first page., schema: {
+            $ref: ./schemas/models.yaml#/$defs/Cursor}}, {name: limit, in: query, description: 'Page size, defaults to 20.',
+          schema: {$ref: ./schemas/models.yaml#/$defs/PageLimit}}]
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json: {schema: {$ref: ./schemas/models.yaml#/$defs/InjuryPage}}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '422': {$ref: '#/components/responses/Error422'}
+        '429': {$ref: '#/components/responses/Error429'}
+        '500': {$ref: '#/components/responses/Error500'}
+        '503': {$ref: '#/components/responses/Error503'}
+    post:
+      operationId: recordInjury
+      x-status: planned
+      description: Planned. Resolve the caller from the bearer token. Scope all referenced records to that user.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: ./schemas/models.yaml#/$defs/InjuryRequest}
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json: {schema: {$ref: ./schemas/models.yaml#/$defs/InjuryRecord}}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '422': {$ref: '#/components/responses/Error422'}
+        '429': {$ref: '#/components/responses/Error429'}
+        '500': {$ref: '#/components/responses/Error500'}
+        '503': {$ref: '#/components/responses/Error503'}
+  /api/pain:
+    get:
+      operationId: listPain
+      x-status: planned
+      description: Planned. Resolve the caller from the bearer token. Scope all referenced records to that user.
+      parameters: [{name: cursor, in: query, description: Opaque continuation cursor. Omit for the first page., schema: {
+            $ref: ./schemas/models.yaml#/$defs/Cursor}}, {name: limit, in: query, description: 'Page size, defaults to 20.',
+          schema: {$ref: ./schemas/models.yaml#/$defs/PageLimit}}]
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json: {schema: {$ref: ./schemas/models.yaml#/$defs/PainPage}}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '422': {$ref: '#/components/responses/Error422'}
+        '429': {$ref: '#/components/responses/Error429'}
+        '500': {$ref: '#/components/responses/Error500'}
+        '503': {$ref: '#/components/responses/Error503'}
+    post:
+      operationId: recordPain
+      x-status: planned
+      description: Planned. Resolve the caller from the bearer token. Scope all referenced records to that user.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: ./schemas/models.yaml#/$defs/PainRequest}
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json: {schema: {$ref: ./schemas/models.yaml#/$defs/PainRecord}}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '422': {$ref: '#/components/responses/Error422'}
+        '429': {$ref: '#/components/responses/Error429'}
+        '500': {$ref: '#/components/responses/Error500'}
+        '503': {$ref: '#/components/responses/Error503'}
+  /api/safety/check:
+    post:
+      operationId: checkSafety
+      x-status: planned
+      description: Planned. Resolve the caller from the bearer token. Scope all referenced records to that user.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: ./schemas/models.yaml#/$defs/SafetyCheckRequest}
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json: {schema: {$ref: ./schemas/models.yaml#/$defs/SafetyDecision}}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '422': {$ref: '#/components/responses/Error422'}
+        '429': {$ref: '#/components/responses/Error429'}
+        '500': {$ref: '#/components/responses/Error500'}
+        '503': {$ref: '#/components/responses/Error503'}
+  /api/screening/generate:
+    post:
+      operationId: generateScreening
+      x-status: planned
+      description: Planned. Resolve the caller from the bearer token. Scope all referenced records to that user.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: ./schemas/models.yaml#/$defs/ScreeningRequest}
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json: {schema: {$ref: ./schemas/models.yaml#/$defs/ScreeningResponse}}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '422': {$ref: '#/components/responses/Error422'}
+        '429': {$ref: '#/components/responses/Error429'}
+        '500': {$ref: '#/components/responses/Error500'}
+        '503': {$ref: '#/components/responses/Error503'}
+  /api/movement/analyze:
+    post:
+      operationId: analyzeMovement
+      x-status: planned
+      description: Planned. Resolve the caller from the bearer token. Scope all referenced records to that user.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: ./schemas/models.yaml#/$defs/AnalyzeRequest}
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json: {schema: {$ref: ./schemas/models.yaml#/$defs/AnalysisResponse}}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '413': {$ref: '#/components/responses/Error413'}
+        '422': {$ref: '#/components/responses/Error422'}
+        '429': {$ref: '#/components/responses/Error429'}
+        '500': {$ref: '#/components/responses/Error500'}
+        '503': {$ref: '#/components/responses/Error503'}
+  /api/movement/predict:
+    post:
+      operationId: predictMovement
+      x-status: planned
+      description: Planned. Resolve the caller from the bearer token. Scope all referenced records to that user.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: ./schemas/models.yaml#/$defs/PredictRequest}
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json: {schema: {$ref: ./schemas/models.yaml#/$defs/ForecastResponse}}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '422': {$ref: '#/components/responses/Error422'}
+        '429': {$ref: '#/components/responses/Error429'}
+        '500': {$ref: '#/components/responses/Error500'}
+        '503': {$ref: '#/components/responses/Error503'}
+  /api/recommendations:
+    post:
+      operationId: getRecommendations
+      x-status: planned
+      description: Planned. Resolve the caller from the bearer token. Scope all referenced records to that user.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: ./schemas/models.yaml#/$defs/RecommendationRequest}
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json: {schema: {$ref: ./schemas/models.yaml#/$defs/CoachingResponse}}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '422': {$ref: '#/components/responses/Error422'}
+        '429': {$ref: '#/components/responses/Error429'}
+        '500': {$ref: '#/components/responses/Error500'}
+        '503': {$ref: '#/components/responses/Error503'}
+  /api/progress:
+    get:
+      operationId: getProgress
+      x-status: planned
+      description: Planned. Resolve the caller from the bearer token. Scope all referenced records to that user.
+      parameters: [{name: cursor, in: query, description: Opaque continuation cursor. Omit for the first page., schema: {
+            $ref: ./schemas/models.yaml#/$defs/Cursor}}, {name: limit, in: query, description: 'Page size, defaults to 20.',
+          schema: {$ref: ./schemas/models.yaml#/$defs/PageLimit}}]
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json: {schema: {$ref: ./schemas/models.yaml#/$defs/ProgressPage}}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '422': {$ref: '#/components/responses/Error422'}
+        '429': {$ref: '#/components/responses/Error429'}
+        '500': {$ref: '#/components/responses/Error500'}
+        '503': {$ref: '#/components/responses/Error503'}
+  /api/alerts:
+    get:
+      operationId: getAlerts
+      x-status: planned
+      description: Planned. Resolve the caller from the bearer token. Scope all referenced records to that user.
+      parameters: [{name: cursor, in: query, description: Opaque continuation cursor. Omit for the first page., schema: {
+            $ref: ./schemas/models.yaml#/$defs/Cursor}}, {name: limit, in: query, description: 'Page size, defaults to 20.',
+          schema: {$ref: ./schemas/models.yaml#/$defs/PageLimit}}]
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json: {schema: {$ref: ./schemas/models.yaml#/$defs/AlertsPage}}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '422': {$ref: '#/components/responses/Error422'}
+        '429': {$ref: '#/components/responses/Error429'}
+        '500': {$ref: '#/components/responses/Error500'}
+        '503': {$ref: '#/components/responses/Error503'}
+  /api/report/{id}:
+    get:
+      operationId: getReport
+      x-status: planned
+      description: Planned. Resolve the caller from the bearer token. Scope all referenced records to that user.
+      parameters: [{name: id, in: path, required: true, schema: {$ref: ./schemas/models.yaml#/$defs/Id}}]
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json: {schema: {$ref: ./schemas/models.yaml#/$defs/AssessmentReport}}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '422': {$ref: '#/components/responses/Error422'}
+        '429': {$ref: '#/components/responses/Error429'}
+        '500': {$ref: '#/components/responses/Error500'}
+        '503': {$ref: '#/components/responses/Error503'}
+  /api/coach/explain:
+    post:
+      operationId: explainCoaching
+      x-status: planned
+      description: Planned. Resolve the caller from the bearer token. Scope all referenced records to that user.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: ./schemas/models.yaml#/$defs/ExplainRequest}
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json: {schema: {$ref: ./schemas/models.yaml#/$defs/ExplainResponse}}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '422': {$ref: '#/components/responses/Error422'}
+        '429': {$ref: '#/components/responses/Error429'}
+        '500': {$ref: '#/components/responses/Error500'}
+        '503': {$ref: '#/components/responses/Error503'}
+  /api/coach/recommend:
+    post:
+      operationId: recommendCoaching
+      x-status: planned
+      description: Planned. Resolve the caller from the bearer token. Scope all referenced records to that user.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: ./schemas/models.yaml#/$defs/RecommendationRequest}
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json: {schema: {$ref: ./schemas/models.yaml#/$defs/CoachingResponse}}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '422': {$ref: '#/components/responses/Error422'}
+        '429': {$ref: '#/components/responses/Error429'}
+        '500': {$ref: '#/components/responses/Error500'}
+        '503': {$ref: '#/components/responses/Error503'}
+  /api/voice/speak:
+    post:
+      operationId: speak
+      x-status: planned
+      description: Planned. Resolve the caller from the bearer token. Scope all referenced records to that user.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: ./schemas/models.yaml#/$defs/VoiceSpeakRequest}
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json: {schema: {$ref: ./schemas/models.yaml#/$defs/VoiceResult}}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '422': {$ref: '#/components/responses/Error422'}
+        '429': {$ref: '#/components/responses/Error429'}
+        '500': {$ref: '#/components/responses/Error500'}
+        '503': {$ref: '#/components/responses/Error503'}
+  /api/voice/chat:
+    post:
+      operationId: chat
+      x-status: planned
+      description: Planned. Resolve the caller from the bearer token. Scope all referenced records to that user.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: ./schemas/models.yaml#/$defs/VoiceChatRequest}
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json: {schema: {$ref: ./schemas/models.yaml#/$defs/VoiceResult}}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '422': {$ref: '#/components/responses/Error422'}
+        '429': {$ref: '#/components/responses/Error429'}
+        '500': {$ref: '#/components/responses/Error500'}
+        '503': {$ref: '#/components/responses/Error503'}
+  /api/integrations/status:
+    get:
+      operationId: getIntegrationStatus
+      x-status: planned
+      description: Planned. Resolve the caller from the bearer token. Scope all referenced records to that user.
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json: {schema: {$ref: ./schemas/models.yaml#/$defs/IntegrationStatus}}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '429': {$ref: '#/components/responses/Error429'}
+        '500': {$ref: '#/components/responses/Error500'}
+        '503': {$ref: '#/components/responses/Error503'}
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  responses:
+    Error401:
+      description: Authentication required.
+      content:
+        application/json:
+          schema: {$ref: ./schemas/models.yaml#/$defs/ApiError}
+    Error403:
+      description: The operation is forbidden for this caller.
+      content:
+        application/json:
+          schema: {$ref: ./schemas/models.yaml#/$defs/ApiError}
+    Error404:
+      description: "The resource is not present in the caller\u2019s scope."
+      content:
+        application/json:
+          schema: {$ref: ./schemas/models.yaml#/$defs/ApiError}
+    Error409:
+      description: Resource state or safety-decision conflict.
+      content:
+        application/json:
+          schema: {$ref: ./schemas/models.yaml#/$defs/ApiError}
+    Error413:
+      description: The payload exceeds its allowed size.
+      content:
+        application/json:
+          schema: {$ref: ./schemas/models.yaml#/$defs/ApiError}
+    Error422:
+      description: Input does not satisfy the contract.
+      content:
+        application/json:
+          schema: {$ref: ./schemas/models.yaml#/$defs/ApiError}
+    Error429:
+      description: Too many requests.
+      content:
+        application/json:
+          schema: {$ref: ./schemas/models.yaml#/$defs/ApiError}
+    Error500:
+      description: Unexpected server error.
+      content:
+        application/json:
+          schema: {$ref: ./schemas/models.yaml#/$defs/ApiError}
+    Error503:
+      description: The operation is temporarily unavailable.
+      content:
+        application/json:
+          schema: {$ref: ./schemas/models.yaml#/$defs/ApiError}

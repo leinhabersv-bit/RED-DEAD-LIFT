@@ -1,0 +1,205 @@
+{
+  "data_mode": "synthetic",
+  "cases": {
+    "athlete_update": {
+      "schema": "ProfileRequest",
+      "value": {
+        "training": {
+          "classification": "athlete",
+          "sports": [
+            "fixture sport"
+          ],
+          "experience_months": 24,
+          "sessions_per_week": 4
+        },
+        "consent": {
+          "status": "granted",
+          "policy_version": "fixture-policy",
+          "recorded_at": "2026-01-15T12:00:00Z"
+        },
+        "preferences": {
+          "preferred_movements": [
+            "squat"
+          ],
+          "language": "en-US",
+          "wearable_availability": "available"
+        },
+        "data_mode": "synthetic"
+      }
+    },
+    "athlete": {
+      "schema": "UserProfile",
+      "value": {
+        "user_id": "00000000-0000-4000-8000-000000000001",
+        "profile": {
+          "training": {
+            "classification": "athlete",
+            "sports": [
+              "fixture sport"
+            ],
+            "experience_months": 24,
+            "sessions_per_week": 4
+          },
+          "consent": {
+            "status": "granted",
+            "policy_version": "fixture-policy",
+            "recorded_at": "2026-01-15T12:00:00Z"
+          },
+          "preferences": {
+            "preferred_movements": [
+              "squat"
+            ],
+            "language": "en-US",
+            "wearable_availability": "available"
+          },
+          "data_mode": "synthetic"
+        },
+        "updated_at": "2026-01-15T12:00:00Z"
+      }
+    },
+    "non_athlete": {
+      "schema": "UserProfile",
+      "value": {
+        "user_id": "00000000-0000-4000-8000-000000000004",
+        "profile": {
+          "training": {
+            "classification": "non_athlete",
+            "sports": [],
+            "experience_months": null,
+            "sessions_per_week": null
+          },
+          "consent": {
+            "status": "granted",
+            "policy_version": "fixture-policy",
+            "recorded_at": "2026-01-15T12:00:00Z"
+          },
+          "preferences": {
+            "preferred_movements": [
+              "squat"
+            ],
+            "language": "en-US",
+            "wearable_availability": null
+          },
+          "data_mode": "synthetic"
+        },
+        "updated_at": "2026-01-15T12:00:00Z"
+      }
+    },
+    "injury_request": {
+      "schema": "InjuryRequest",
+      "value": {
+        "location": {
+          "region": "fixture knee",
+          "side": "left",
+          "detail": null
+        },
+        "injury_type": "synthetic prior injury",
+        "recovery_status": "resolved",
+        "occurred_at": null,
+        "data_mode": "synthetic"
+      }
+    },
+    "injury_history": {
+      "schema": "InjuryPage",
+      "value": {
+        "items": [
+          {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "injury": {
+              "location": {
+                "region": "fixture knee",
+                "side": "left",
+                "detail": null
+              },
+              "injury_type": "synthetic prior injury",
+              "recovery_status": "resolved",
+              "occurred_at": null,
+              "data_mode": "synthetic"
+            },
+            "recorded_at": "2026-01-15T12:00:00Z"
+          }
+        ],
+        "next_cursor": null
+      }
+    },
+    "injury_record": {
+      "schema": "InjuryRecord",
+      "value": {
+        "id": "00000000-0000-4000-8000-000000000002",
+        "injury": {
+          "location": {
+            "region": "fixture knee",
+            "side": "left",
+            "detail": null
+          },
+          "injury_type": "synthetic prior injury",
+          "recovery_status": "resolved",
+          "occurred_at": null,
+          "data_mode": "synthetic"
+        },
+        "recorded_at": "2026-01-15T12:00:00Z"
+      }
+    },
+    "current_pain_request": {
+      "schema": "PainRequest",
+      "value": {
+        "intensity": 4,
+        "duration_hours": 24,
+        "location": {
+          "region": "fixture knee",
+          "side": "left",
+          "detail": null
+        },
+        "trend": "worsening",
+        "persistent": true,
+        "measured_at": "2026-01-15T12:00:00Z",
+        "data_mode": "synthetic"
+      }
+    },
+    "pain_record": {
+      "schema": "PainRecord",
+      "value": {
+        "id": "00000000-0000-4000-8000-000000000003",
+        "pain": {
+          "intensity": 4,
+          "duration_hours": 24,
+          "location": {
+            "region": "fixture knee",
+            "side": "left",
+            "detail": null
+          },
+          "trend": "worsening",
+          "persistent": true,
+          "measured_at": "2026-01-15T12:00:00Z",
+          "data_mode": "synthetic"
+        },
+        "recorded_at": "2026-01-15T12:00:00Z"
+      }
+    },
+    "pain_history": {
+      "schema": "PainPage",
+      "value": {
+        "items": [
+          {
+            "id": "00000000-0000-4000-8000-000000000003",
+            "pain": {
+              "intensity": 4,
+              "duration_hours": 24,
+              "location": {
+                "region": "fixture knee",
+                "side": "left",
+                "detail": null
+              },
+              "trend": "worsening",
+              "persistent": true,
+              "measured_at": "2026-01-15T12:00:00Z",
+              "data_mode": "synthetic"
+            },
+            "recorded_at": "2026-01-15T12:00:00Z"
+          }
+        ],
+        "next_cursor": null
+      }
+    }
+  }
+}

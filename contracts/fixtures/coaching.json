@@ -1,0 +1,676 @@
+{
+  "data_mode": "synthetic",
+  "cases": {
+    "screening_request": {
+      "schema": "ScreeningRequest",
+      "value": {
+        "safety_decision_id": "00000000-0000-4000-8000-000000000008",
+        "movements": [
+          "squat"
+        ],
+        "goal": null,
+        "data_mode": "synthetic"
+      }
+    },
+    "adaptive_screening": {
+      "schema": "ScreeningResponse",
+      "value": {
+        "status": "ready",
+        "id": "00000000-0000-4000-8000-000000000027",
+        "safety": {
+          "id": "00000000-0000-4000-8000-000000000008",
+          "status": "eligible",
+          "assessed_at": "2026-01-15T12:00:00Z",
+          "session_id": null,
+          "permitted_movements": [
+            "squat"
+          ],
+          "restricted_movements": [],
+          "restrictions": [],
+          "reasons": [
+            "Synthetic eligible state."
+          ],
+          "referral": null,
+          "alert": null,
+          "critical_information_complete": true,
+          "data_mode": "synthetic"
+        },
+        "sessions": [
+          {
+            "id": "00000000-0000-4000-8000-000000000019",
+            "movement": "squat",
+            "created_at": "2026-01-15T12:00:00Z",
+            "status": "created",
+            "data_mode": "synthetic"
+          }
+        ],
+        "steps": [
+          {
+            "movement": "squat",
+            "rationale": "Synthetic screening sequence.",
+            "instructions": [
+              "Fixture step."
+            ],
+            "target_repetitions": 2
+          }
+        ],
+        "data_mode": "synthetic"
+      }
+    },
+    "screening_hold": {
+      "schema": "ScreeningResponse",
+      "value": {
+        "status": "blocked",
+        "id": "00000000-0000-4000-8000-000000000027",
+        "safety": {
+          "id": "00000000-0000-4000-8000-000000000010",
+          "status": "consult",
+          "assessed_at": "2026-01-15T12:00:00Z",
+          "session_id": null,
+          "permitted_movements": [],
+          "restricted_movements": [
+            "deadlift"
+          ],
+          "restrictions": [
+            {
+              "movement": "deadlift",
+              "kind": "pause",
+              "reason": "Synthetic restriction for a UI state."
+            }
+          ],
+          "reasons": [
+            "Synthetic consult state."
+          ],
+          "referral": {
+            "urgency": "fixture only",
+            "message": "Synthetic referral state."
+          },
+          "alert": null,
+          "critical_information_complete": false,
+          "data_mode": "synthetic"
+        },
+        "message": "Synthetic screening hold.",
+        "data_mode": "synthetic"
+      }
+    },
+    "personalized_request": {
+      "schema": "RecommendationRequest",
+      "value": {
+        "session_id": "00000000-0000-4000-8000-000000000019",
+        "safety_decision_id": "00000000-0000-4000-8000-000000000009",
+        "analysis_id": "00000000-0000-4000-8000-000000000022",
+        "goal": null,
+        "language": "en-US",
+        "data_mode": "synthetic"
+      }
+    },
+    "personalized_recommendations": {
+      "schema": "CoachingResponse",
+      "value": {
+        "outcome": "available",
+        "safety": {
+          "id": "00000000-0000-4000-8000-000000000009",
+          "status": "caution",
+          "assessed_at": "2026-01-15T12:00:00Z",
+          "session_id": null,
+          "permitted_movements": [
+            "squat"
+          ],
+          "restricted_movements": [
+            "deadlift"
+          ],
+          "restrictions": [
+            {
+              "movement": "deadlift",
+              "kind": "pause",
+              "reason": "Synthetic restriction for a UI state."
+            }
+          ],
+          "reasons": [
+            "Synthetic caution state."
+          ],
+          "referral": null,
+          "alert": null,
+          "critical_information_complete": true,
+          "data_mode": "synthetic"
+        },
+        "recommendations": [
+          {
+            "id": "00000000-0000-4000-8000-000000000026",
+            "movement": "squat",
+            "title": "Fixture guided practice",
+            "explanation": "Synthetic example rationale.",
+            "sport": "fixture sport",
+            "steps": [
+              {
+                "instruction": "Synthetic guided step.",
+                "repetitions": 2,
+                "duration_seconds": null
+              }
+            ],
+            "restrictions": [
+              {
+                "movement": "deadlift",
+                "kind": "pause",
+                "reason": "Synthetic restriction for a UI state."
+              }
+            ]
+          }
+        ],
+        "plan": {
+          "id": "00000000-0000-4000-8000-000000000031",
+          "goal": "Fixture objective",
+          "sport": "fixture sport",
+          "activities": [
+            {
+              "id": "00000000-0000-4000-8000-000000000026",
+              "movement": "squat",
+              "title": "Fixture guided practice",
+              "explanation": "Synthetic example rationale.",
+              "sport": "fixture sport",
+              "steps": [
+                {
+                  "instruction": "Synthetic guided step.",
+                  "repetitions": 2,
+                  "duration_seconds": null
+                }
+              ],
+              "restrictions": [
+                {
+                  "movement": "deadlift",
+                  "kind": "pause",
+                  "reason": "Synthetic restriction for a UI state."
+                }
+              ]
+            }
+          ],
+          "reassessment_at": null
+        },
+        "provenance": {
+          "source": "synthetic",
+          "provider_name": null,
+          "model_version": "fixture-1",
+          "generated_at": "2026-01-15T12:00:00Z",
+          "policy_version": null
+        },
+        "data_mode": "synthetic"
+      }
+    },
+    "coaching_hold": {
+      "schema": "CoachingResponse",
+      "value": {
+        "outcome": "blocked",
+        "safety": {
+          "id": "00000000-0000-4000-8000-000000000011",
+          "status": "urgent",
+          "assessed_at": "2026-01-15T12:00:00Z",
+          "session_id": null,
+          "permitted_movements": [],
+          "restricted_movements": [
+            "deadlift"
+          ],
+          "restrictions": [
+            {
+              "movement": "deadlift",
+              "kind": "pause",
+              "reason": "Synthetic restriction for a UI state."
+            }
+          ],
+          "reasons": [
+            "Synthetic urgent state."
+          ],
+          "referral": {
+            "urgency": "fixture only",
+            "message": "Synthetic referral state."
+          },
+          "alert": {
+            "id": "00000000-0000-4000-8000-000000000012",
+            "created_at": "2026-01-15T12:00:00Z",
+            "severity": "urgent",
+            "message": "Synthetic urgent alert.",
+            "action": "Display the fixture alert state.",
+            "session_id": null,
+            "data_mode": "synthetic"
+          },
+          "critical_information_complete": true,
+          "data_mode": "synthetic"
+        },
+        "message": "Synthetic safety hold.",
+        "data_mode": "synthetic"
+      }
+    },
+    "coaching_provider_fallback": {
+      "schema": "CoachingResponse",
+      "value": {
+        "outcome": "fallback",
+        "safety": {
+          "id": "00000000-0000-4000-8000-000000000009",
+          "status": "caution",
+          "assessed_at": "2026-01-15T12:00:00Z",
+          "session_id": null,
+          "permitted_movements": [
+            "squat"
+          ],
+          "restricted_movements": [
+            "deadlift"
+          ],
+          "restrictions": [
+            {
+              "movement": "deadlift",
+              "kind": "pause",
+              "reason": "Synthetic restriction for a UI state."
+            }
+          ],
+          "reasons": [
+            "Synthetic caution state."
+          ],
+          "referral": null,
+          "alert": null,
+          "critical_information_complete": true,
+          "data_mode": "synthetic"
+        },
+        "message": "Synthetic text-only fallback.",
+        "failure": {
+          "code": "unavailable",
+          "retryable": true,
+          "retry_after_seconds": 30,
+          "message": "Synthetic provider outage."
+        },
+        "provenance": {
+          "source": "deterministic_fallback",
+          "policy_version": "fixture-1",
+          "generated_at": "2026-01-15T12:00:00Z"
+        },
+        "data_mode": "synthetic"
+      }
+    },
+    "explain_request": {
+      "schema": "ExplainRequest",
+      "value": {
+        "session_id": "00000000-0000-4000-8000-000000000019",
+        "safety_decision_id": "00000000-0000-4000-8000-000000000009",
+        "language": "en-US",
+        "data_mode": "synthetic",
+        "analysis_id": "00000000-0000-4000-8000-000000000022",
+        "finding_id": "00000000-0000-4000-8000-000000000024"
+      }
+    },
+    "explanation": {
+      "schema": "ExplainResponse",
+      "value": {
+        "outcome": "available",
+        "finding_id": "00000000-0000-4000-8000-000000000024",
+        "safety": {
+          "id": "00000000-0000-4000-8000-000000000009",
+          "status": "caution",
+          "assessed_at": "2026-01-15T12:00:00Z",
+          "session_id": null,
+          "permitted_movements": [
+            "squat"
+          ],
+          "restricted_movements": [
+            "deadlift"
+          ],
+          "restrictions": [
+            {
+              "movement": "deadlift",
+              "kind": "pause",
+              "reason": "Synthetic restriction for a UI state."
+            }
+          ],
+          "reasons": [
+            "Synthetic caution state."
+          ],
+          "referral": null,
+          "alert": null,
+          "critical_information_complete": true,
+          "data_mode": "synthetic"
+        },
+        "explanation": "Synthetic finding explanation.",
+        "evidence": [
+          "Fixture frame zero."
+        ],
+        "provenance": {
+          "source": "synthetic",
+          "provider_name": null,
+          "model_version": "fixture-1",
+          "generated_at": "2026-01-15T12:00:00Z",
+          "policy_version": null
+        },
+        "data_mode": "synthetic"
+      }
+    },
+    "explanation_provider_fallback": {
+      "schema": "ExplainResponse",
+      "value": {
+        "outcome": "fallback",
+        "safety": {
+          "id": "00000000-0000-4000-8000-000000000009",
+          "status": "caution",
+          "assessed_at": "2026-01-15T12:00:00Z",
+          "session_id": null,
+          "permitted_movements": [
+            "squat"
+          ],
+          "restricted_movements": [
+            "deadlift"
+          ],
+          "restrictions": [
+            {
+              "movement": "deadlift",
+              "kind": "pause",
+              "reason": "Synthetic restriction for a UI state."
+            }
+          ],
+          "reasons": [
+            "Synthetic caution state."
+          ],
+          "referral": null,
+          "alert": null,
+          "critical_information_complete": true,
+          "data_mode": "synthetic"
+        },
+        "message": "Synthetic text-only fallback.",
+        "failure": {
+          "code": "unavailable",
+          "retryable": true,
+          "retry_after_seconds": 30,
+          "message": "Synthetic provider outage."
+        },
+        "provenance": {
+          "source": "deterministic_fallback",
+          "policy_version": "fixture-1",
+          "generated_at": "2026-01-15T12:00:00Z"
+        },
+        "data_mode": "synthetic"
+      }
+    },
+    "wearable": {
+      "schema": "WearableSnapshot",
+      "value": {
+        "source": {
+          "kind": "synthetic",
+          "name": null
+        },
+        "measured_at": "2026-01-15T12:00:00Z",
+        "steps": 140,
+        "activity_seconds": 120,
+        "heart_rate_bpm": null,
+        "resting_heart_rate_bpm": null,
+        "sleep_seconds": 25200,
+        "recovery_indicator": null,
+        "data_mode": "synthetic"
+      }
+    },
+    "progress": {
+      "schema": "ProgressPage",
+      "value": {
+        "items": [
+          {
+            "session_id": "00000000-0000-4000-8000-000000000019",
+            "movement": "squat",
+            "measured_at": "2026-01-15T12:00:00Z",
+            "safety_status": "caution",
+            "score": {
+              "value": 72,
+              "confidence": 0.85,
+              "origin": "estimated"
+            },
+            "recovery": {
+              "id": "00000000-0000-4000-8000-000000000038",
+              "observed_at": "2026-01-15T12:00:00Z",
+              "pain": {
+                "id": "00000000-0000-4000-8000-000000000003",
+                "pain": {
+                  "intensity": 4,
+                  "duration_hours": 24,
+                  "location": {
+                    "region": "fixture knee",
+                    "side": "left",
+                    "detail": null
+                  },
+                  "trend": "worsening",
+                  "persistent": true,
+                  "measured_at": "2026-01-15T12:00:00Z",
+                  "data_mode": "synthetic"
+                },
+                "recorded_at": "2026-01-15T12:00:00Z"
+              },
+              "wearable": {
+                "source": {
+                  "kind": "synthetic",
+                  "name": null
+                },
+                "measured_at": "2026-01-15T12:00:00Z",
+                "steps": 140,
+                "activity_seconds": 120,
+                "heart_rate_bpm": null,
+                "resting_heart_rate_bpm": null,
+                "sleep_seconds": 25200,
+                "recovery_indicator": null,
+                "data_mode": "synthetic"
+              },
+              "restrictions": [
+                {
+                  "movement": "deadlift",
+                  "kind": "pause",
+                  "reason": "Synthetic restriction for a UI state."
+                }
+              ],
+              "data_mode": "synthetic"
+            },
+            "comparison": {
+              "previous_session_id": "00000000-0000-4000-8000-000000000018",
+              "current_session_id": "00000000-0000-4000-8000-000000000019",
+              "movement": "squat",
+              "measured_at": "2026-01-15T12:00:00Z",
+              "before_score": 60,
+              "after_score": 72,
+              "score_point_change": 12,
+              "percent_change": 20
+            },
+            "data_mode": "synthetic"
+          }
+        ],
+        "next_cursor": null
+      }
+    },
+    "report": {
+      "schema": "AssessmentReport",
+      "value": {
+        "id": "00000000-0000-4000-8000-000000000035",
+        "session_id": "00000000-0000-4000-8000-000000000019",
+        "generated_at": "2026-01-15T12:00:00Z",
+        "movement": "squat",
+        "summary": "Synthetic report.",
+        "safety": {
+          "id": "00000000-0000-4000-8000-000000000009",
+          "status": "caution",
+          "assessed_at": "2026-01-15T12:00:00Z",
+          "session_id": null,
+          "permitted_movements": [
+            "squat"
+          ],
+          "restricted_movements": [
+            "deadlift"
+          ],
+          "restrictions": [
+            {
+              "movement": "deadlift",
+              "kind": "pause",
+              "reason": "Synthetic restriction for a UI state."
+            }
+          ],
+          "reasons": [
+            "Synthetic caution state."
+          ],
+          "referral": null,
+          "alert": null,
+          "critical_information_complete": true,
+          "data_mode": "synthetic"
+        },
+        "findings": [
+          {
+            "id": "00000000-0000-4000-8000-000000000024",
+            "category": "bilateral_asymmetry",
+            "observation": "Synthetic left and right difference.",
+            "explanation": "Fixture evidence from frame zero.",
+            "frame_indices": [
+              0
+            ],
+            "confidence": 0.85,
+            "origin": "estimated"
+          }
+        ],
+        "provenance": {
+          "source": "synthetic",
+          "provider_name": null,
+          "model_version": "fixture-1",
+          "generated_at": "2026-01-15T12:00:00Z",
+          "policy_version": null
+        },
+        "limitations": [
+          "Synthetic data."
+        ],
+        "pdf": null,
+        "data_mode": "synthetic"
+      }
+    },
+    "speak_request": {
+      "schema": "VoiceSpeakRequest",
+      "value": {
+        "session_id": "00000000-0000-4000-8000-000000000019",
+        "safety_decision_id": "00000000-0000-4000-8000-000000000009",
+        "language": "en-US",
+        "data_mode": "synthetic",
+        "text": "Synthetic voice line."
+      }
+    },
+    "chat_request": {
+      "schema": "VoiceChatRequest",
+      "value": {
+        "session_id": "00000000-0000-4000-8000-000000000019",
+        "safety_decision_id": "00000000-0000-4000-8000-000000000009",
+        "language": "en-US",
+        "data_mode": "synthetic",
+        "conversation_id": null,
+        "message": "Synthetic user prompt."
+      }
+    },
+    "voice_coaching": {
+      "schema": "VoiceResult",
+      "value": {
+        "outcome": "available",
+        "safety": {
+          "id": "00000000-0000-4000-8000-000000000009",
+          "status": "caution",
+          "assessed_at": "2026-01-15T12:00:00Z",
+          "session_id": null,
+          "permitted_movements": [
+            "squat"
+          ],
+          "restricted_movements": [
+            "deadlift"
+          ],
+          "restrictions": [
+            {
+              "movement": "deadlift",
+              "kind": "pause",
+              "reason": "Synthetic restriction for a UI state."
+            }
+          ],
+          "reasons": [
+            "Synthetic caution state."
+          ],
+          "referral": null,
+          "alert": null,
+          "critical_information_complete": true,
+          "data_mode": "synthetic"
+        },
+        "conversation_id": "00000000-0000-4000-8000-000000000036",
+        "text": "Synthetic response.",
+        "language": "en-US",
+        "audio": {
+          "url": "https://example.invalid/fixture.mp3",
+          "media_type": "audio/mpeg",
+          "duration_seconds": 3,
+          "expires_at": "2026-01-15T12:05:00Z"
+        },
+        "provenance": {
+          "source": "synthetic",
+          "provider_name": null,
+          "model_version": "fixture-1",
+          "generated_at": "2026-01-15T12:00:00Z",
+          "policy_version": null
+        },
+        "data_mode": "synthetic"
+      }
+    },
+    "provider_unavailable": {
+      "schema": "VoiceResult",
+      "value": {
+        "outcome": "fallback",
+        "safety": {
+          "id": "00000000-0000-4000-8000-000000000009",
+          "status": "caution",
+          "assessed_at": "2026-01-15T12:00:00Z",
+          "session_id": null,
+          "permitted_movements": [
+            "squat"
+          ],
+          "restricted_movements": [
+            "deadlift"
+          ],
+          "restrictions": [
+            {
+              "movement": "deadlift",
+              "kind": "pause",
+              "reason": "Synthetic restriction for a UI state."
+            }
+          ],
+          "reasons": [
+            "Synthetic caution state."
+          ],
+          "referral": null,
+          "alert": null,
+          "critical_information_complete": true,
+          "data_mode": "synthetic"
+        },
+        "message": "Synthetic text-only fallback.",
+        "failure": {
+          "code": "unavailable",
+          "retryable": true,
+          "retry_after_seconds": 30,
+          "message": "Synthetic provider outage."
+        },
+        "provenance": {
+          "source": "deterministic_fallback",
+          "policy_version": "fixture-1",
+          "generated_at": "2026-01-15T12:00:00Z"
+        },
+        "data_mode": "synthetic"
+      }
+    },
+    "integration_status": {
+      "schema": "IntegrationStatus",
+      "value": {
+        "capabilities": [
+          {
+            "capability": "text_to_speech",
+            "provider_name": null,
+            "availability": "unavailable",
+            "checked_at": "2026-01-15T12:00:00Z",
+            "model_version": null,
+            "failure": {
+              "code": "unavailable",
+              "retryable": true,
+              "retry_after_seconds": 30,
+              "message": "Synthetic provider outage."
+            }
+          }
+        ],
+        "data_mode": "synthetic"
+      }
+    }
+  }
+}
