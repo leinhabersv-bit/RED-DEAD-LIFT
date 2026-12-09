@@ -722,6 +722,8 @@ const state = {
 
 function goScreen(n) {
   if (n > state.unlocked) return;
+  if (n === 3 && (state.safety?.status !== 'eligible' || !state.safety.allowed.includes(state.movement))) return;
+  if (n === 1) { state.unlocked = 1; state.safety = null; state.liveAuthorized = false; state.frames = []; state.findings = []; }
   stopLab();
   clearInterval(state.replayTimer);
   state.replayTimer = 0;
@@ -763,8 +765,8 @@ function speakCue(text) {
 $('btnHome').onclick = () => goScreen(0);
 $('btnStart').onclick = () => { state.unlocked = Math.max(state.unlocked, 1); goScreen(1); setSubstep(1); };
 $('btnQuickDemo').onclick = () => {
-  state.profile.consent = true;
-  state.safety = { status:'eligible', allowed:['squat','lunge','deadlift'], reasons:['Quick synthetic demo mode active. Not clinical clearance.'] };
+  state.liveAuthorized = false;
+  state.safety = { status:'eligible', allowed:['squat'], reasons:['Quick synthetic demo mode active. Not clinical clearance.'] };
   state.unlocked = 3;
   state.movement = 'squat';
   state.view = 'side';
@@ -830,7 +832,10 @@ $('onboardingForm').onsubmit = e => {
   } else {
     state.safety = { status:'eligible', allowed:['squat','lunge','deadlift'], reasons:['Synthetic pre-screen passed (no discomfort or restrictions reported). This is not clinical clearance.'] };
   }
-  state.unlocked = Math.max(state.unlocked, 2);
+  state.liveAuthorized = state.safety.status === 'eligible' && state.profile.consent;
+  state.unlocked = 2;
+  state.movement = 'squat';
+  setCamView('side');
   goScreen(2);
 };
 
@@ -851,7 +856,7 @@ function renderSafetyAndMovements() {
   const blocked = state.safety.status !== 'eligible';
   banner.className = blocked ? 'callout danger' : 'callout ok';
   banner.innerHTML = `<strong>SAFETY STATUS: ${state.safety.status.toUpperCase()}</strong> — ${state.safety.reasons.join(' ')}`;
-  $('enterLabBtn').disabled = blocked;
+  $('enterLabBtn').disabled = blocked || !state.safety.allowed.includes(state.movement);
 
   $('movementCards').innerHTML = MOVEMENTS.map(m => {
     const allowed = !blocked && m.supported && state.safety.allowed.includes(m.id);
@@ -959,6 +964,8 @@ function inspectJoints(p) {
 
 function initLab() {
   const m = MOVEMENTS.find(x => x.id === state.movement);
+  $('btnStartCam').disabled = !state.liveAuthorized || state.safety?.status !== 'eligible';
+  $('btnRunSynthetic').disabled = state.movement !== 'squat' || state.view !== 'side';
   $('labHeading').textContent = m ? m.title : 'Assessment';
   resetLabData();
   drawSvgSkeleton($('syntheticSvg'), syntheticSquat(0));
@@ -969,6 +976,9 @@ function initLab() {
 function resetLabData() {
   state.frames = [];
   state.findings = [];
+  state.observed = 0;
+  state.accepted = 0;
+  state.lastVideoTime = -1;
   state.reps = 0;
   state.inBottom = false;
   state.calibrated = false;
@@ -1000,13 +1010,14 @@ function stopLab() {
   $('syntheticSvg').hidden = false;
   $('btnPauseLab').disabled = true;
   $('btnStopLab').disabled = true;
-  $('btnStartCam').disabled = false;
-  $('btnRunSynthetic').disabled = false;
+  $('btnStartCam').disabled = !state.liveAuthorized || state.safety?.status !== 'eligible';
+  $('btnRunSynthetic').disabled = state.movement !== 'squat' || state.view !== 'side';
   $('btnPauseLab').textContent = 'Pause';
   if ('speechSynthesis' in window) window.speechSynthesis.cancel();
 }
 
 function processFrame(p, elapsedMs, aspect) {
+  state.observed++;
   const usable = inspectJoints(p);
   const now = performance.now();
   if (usable) {
@@ -1042,13 +1053,16 @@ function processFrame(p, elapsedMs, aspect) {
 
   if (!state.calibrated) {
     $('mKnee').textContent = '—';
+    $('mPhase').textContent = 'UNKNOWN';
+    state.inBottom = false;
     return;
   }
 
-  const knee = calcKneeAngle(p, aspect);
+  state.accepted++;
+  const knee = state.movement === 'squat' && state.view === 'side' ? calcKneeAngle(p, aspect) : null;
   $('mKnee').textContent = knee === null ? '—' : knee + '°';
 
-  let phase = 'TOP';
+  let phase = 'UNKNOWN';
   if (knee !== null) {
     if (knee < 105) { phase = 'BOTTOM'; if (!state.inBottom) { state.inBottom = true; } }
     else if (knee < 150) { phase = state.inBottom ? 'ASCENT' : 'DESCENT'; }
@@ -1095,11 +1109,13 @@ function processFrame(p, elapsedMs, aspect) {
 }
 
 $('btnRunSynthetic').onclick = () => {
+  if (state.safety?.status !== 'eligible' || state.movement !== 'squat' || state.view !== 'side') return;
   stopLab();
   resetLabData();
   state.mode = 'synthetic';
   state.running = true;
   state.startTime = performance.now();
+  $('btnStartCam').disabled = true;
   $('labModeBadge').textContent = 'SYNTHETIC DEMO';
   $('labModeBadge').className = 'pill';
   $('hudTopLeft').textContent = `MODE: SYNTHETIC · ${state.view.toUpperCase()} VIEW`;
@@ -1128,6 +1144,7 @@ $('btnRunSynthetic').onclick = () => {
 };
 
 $('btnStartCam').onclick = async () => {
+  if (!state.liveAuthorized || state.safety?.status !== 'eligible') return;
   stopLab();
   resetLabData();
   const tok = state.token;
@@ -1163,12 +1180,16 @@ $('btnStartCam').onclick = async () => {
     if (tok !== state.token) return;
     state.running = true;
     state.startTime = performance.now();
+    let lastFresh = state.startTime;
     $('btnPauseLab').disabled = false;
     $('labStatusMsg').textContent = 'Live MediaPipe tracking active. Keep full body visible inside the frame.';
 
     const tick = now => {
       if (!state.running || tok !== state.token) return;
+      if (state.paused) lastFresh = now;
+      if (!state.paused && now - lastFresh > 2000) { stopLab(); $('mKnee').textContent = '—'; $('labStatusMsg').textContent = 'Camera stalled. Retry capture.'; return; }
       if (!state.paused && v.readyState >= 2 && v.currentTime !== state.lastVideoTime) {
+        lastFresh = now;
         state.lastVideoTime = v.currentTime;
         const res = state.model.detectForVideo(v, now);
         const p = res.landmarks[0] || [];
@@ -1179,6 +1200,7 @@ $('btnStartCam').onclick = async () => {
     };
     state.raf = requestAnimationFrame(tick);
   } catch (err) {
+    if (tok !== state.token) return;
     stopLab();
     $('labStatusMsg').className = 'callout danger';
     $('labStatusMsg').textContent = 'Live camera unavailable: ' + err.message + ' Use "Play Synthetic Squat" to test the full pipeline.';
@@ -1187,6 +1209,10 @@ $('btnStartCam').onclick = async () => {
 
 $('btnPauseLab').onclick = () => {
   state.paused = !state.paused;
+  if (state.paused) state.pausedAt = performance.now();
+  else state.startTime += performance.now() - state.pausedAt;
+  state.calSince = null; state.calibrated = false; state.inBottom = false;
+  $('mKnee').textContent = '—';
   $('btnPauseLab').textContent = state.paused ? 'Resume' : 'Pause';
 };
 $('btnStopLab').onclick = () => {
@@ -1197,6 +1223,7 @@ $('btnPainStop').onclick = () => {
   stopLab();
   state.frames = [];
   state.findings = [];
+  state.liveAuthorized = false;
   state.safety = { status:'consult', allowed:[], reasons:['Discomfort reported during live assessment. Capture discarded and testing halted.'] };
   state.unlocked = 2;
   goScreen(2);
@@ -1209,14 +1236,15 @@ $('btnFinishLab').onclick = () => {
 
 // Replay & Evidence
 function initReplay() {
-  $('repSourcePill').textContent = state.mode === 'live' ? 'LIVE TRACKING' : 'SYNTHETIC DEMO';
+  $('repSourcePill').textContent = state.mode === 'live' ? 'LOCAL VOLUNTEER TRACKING · NOT CLINICAL CLEARANCE' : 'SYNTHETIC DEMO';
+  $('btnP4Handoff').disabled = true;
   $('repScrub').max = Math.max(0, state.frames.length - 1);
   $('repScrub').value = 0;
 
   const validAngles = state.frames.map(f => f.angle).filter(a => a !== null);
   $('repMinAngle').textContent = validAngles.length ? Math.min(...validAngles) + '°' : '—';
   $('repTotalReps').textContent = state.reps;
-  $('repQuality').textContent = state.frames.length ? '100%' : '—';
+  $('repQuality').textContent = state.observed ? Math.round(100 * state.accepted / state.observed) + '%' : '—';
 
   const chart = $('angleChart');
   chart.innerHTML = '';
@@ -1240,6 +1268,7 @@ function initReplay() {
     const target = Number(b.dataset.ts);
     let best = 0;
     state.frames.forEach((f, idx) => { if (Math.abs(f.timestamp_ms - target) < Math.abs(state.frames[best].timestamp_ms - target)) best = idx; });
+    if (!state.frames.length || Math.abs(state.frames[best].timestamp_ms - target) > 400) { b.textContent = 'Frame unavailable'; return; }
     $('repScrub').value = best;
     renderReplayFrame();
   };
@@ -1292,6 +1321,7 @@ $('btnExportJson').onclick = () => {
     repetitions: state.reps,
     findings: state.findings,
     frames: state.frames,
+    capture_quality: { observed: state.observed, accepted: state.accepted },
     disclaimer: 'Experimental preventive screening record. Not medical diagnosis or clearance.'
   };
   const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type:'application/json' }));
