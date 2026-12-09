@@ -432,13 +432,6 @@
   border-left: 1px solid var(--line);
 }
 
-.p3-protocol-strip b {
-  font-family: var(--display);
-  font-size: 30px;
-  line-height: 0.9;
-  color: var(--gold);
-}
-
 .p3-protocol-strip strong {
   display: block;
   font-family: var(--condensed);
@@ -1338,4 +1331,193 @@
     position: sticky;
     top: 16px;
   }
+}
+
+/* Chapter art stays behind the controls and status messages. */
+.p3-stage-main {
+  --chapter-art: url('./art/high-pass.webp');
+  --chapter-ink: #49120f;
+  position: relative;
+}
+
+.p3-stage-main[data-chapter='2'] {
+  --chapter-art: url('./art/red-moon.webp');
+  --chapter-ink: #1e1a17;
+}
+
+.p3-stage-main[data-chapter='3'] {
+  --chapter-art: url('./art/canyon.webp');
+  --chapter-ink: #572410;
+}
+
+.p3-stage-main:is([data-chapter='4'], [data-chapter='camera']) {
+  --chapter-art: url('./art/red-moon.webp');
+  --chapter-ink: #321419;
+}
+
+.p3-stage-main[data-chapter='5'] {
+  --chapter-art: url('./art/high-pass.webp');
+  --chapter-ink: #38231a;
+}
+
+.p3-stage-main[data-chapter='0'] {
+  max-width: 1540px;
+  padding-top: 18px;
+}
+
+.p3-screen-head {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  min-height: 170px;
+  padding: 32px clamp(20px, 4vw, 56px) 27px;
+  align-items: end;
+  border: 1px solid #9b5a3c;
+  border-bottom: 4px double #b46846;
+  background:
+    linear-gradient(90deg, var(--chapter-ink) 4%, #190d0de8 42%, #1c0d0d40 100%),
+    var(--chapter-art) center 46% / cover;
+  box-shadow: inset 0 0 48px #13090860;
+}
+
+.p3-screen-head p {
+  color: #f3e7d3;
+}
+
+.p3-screen-head h1 {
+  text-shadow: 0 2px 4px #170c08;
+}
+
+.p3-stage-main .p3-chapter-num {
+  color: #ffe0af;
+  opacity: 0.34;
+  text-shadow: 0 2px 8px #140907;
+}
+
+.p3-poster {
+  min-height: min(690px, 66vw);
+  border-color: #a44d32;
+  background: radial-gradient(ellipse at bottom left, #54130b, #280905 65%);
+  box-shadow: 0 14px 54px #0009, 0 0 0 5px #32100c;
+}
+
+.p3-poster-copy {
+  min-height: min(690px, 66vw);
+  justify-content: center;
+}
+
+.p3-poster-art {
+  left: 31%;
+}
+
+.p3-poster-art::after {
+  background:
+    linear-gradient(0deg, #290804a6, transparent 25%),
+    linear-gradient(90deg, #280905, #28090570 20%, transparent 44%);
+}
+
+.p3-root .p3-poster-title {
+  font-size: clamp(64px, 8.8vw, 134px);
+  color: #fff0ca;
+  text-shadow: 0 4px 0 #440b07, 0 10px 25px #140500;
+}
+
+.p3-root .p3-poster-title span {
+  color: #ff4d28;
+  text-shadow: 0 4px 0 #500d06, 0 10px 25px #140500;
+}
+
+.p3-protocol-strip {
+  gap: 12px;
+  margin-top: 18px;
+  background: transparent;
+  border: 0;
+}
+
+.p3-protocol-strip > div,
+.p3-protocol-strip > div + div {
+  min-height: 172px;
+  padding: 22px;
+  align-items: end;
+  border: 1px solid #70402d;
+  background:
+    linear-gradient(0deg, #160c08 8%, #180d0ae0 38%, #280b0530),
+    var(--trail-art) center / cover;
+}
+
+.p3-protocol-strip > div:nth-child(1) { --trail-art: url('./art/high-pass.webp'); }
+.p3-protocol-strip > div:nth-child(2) { --trail-art: url('./art/red-moon.webp'); }
+.p3-protocol-strip > div:nth-child(3) { --trail-art: url('./art/canyon.webp'); }
+.p3-protocol-strip strong { font-size: 19px; color: #ffdaa4; }
+.p3-protocol-strip p { color: #eee1cf; }
+
+.p3-movement-art {
+  width: 100%;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(ellipse, #2e0c0660, #180d0abe),
+    var(--movement-art, url('./art/canyon.webp')) center / cover;
+}
+
+.p3-movement-art:is([data-movement='squat'], [data-movement='running']) { --movement-art: url('./art/high-pass.webp'); }
+.p3-movement-art:is([data-movement='deadlift'], [data-movement='jump']) { --movement-art: url('./art/red-moon.webp'); }
+
+.p3-movement-art svg {
+  max-width: 144px;
+  filter: drop-shadow(0 3px 10px #100603);
+}
+
+.p3-movement-card.blocked {
+  border-style: dashed;
+}
+
+.p3-movement-card.blocked .p3-movement-art {
+  filter: saturate(0.55);
+}
+
+.p3-ink-wipe {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .p3-stage-main:not([data-chapter='0']) .p3-ink-wipe {
+    display: block;
+    position: absolute;
+    inset: 28px 32px auto;
+    height: 170px;
+    z-index: 2;
+    background:
+      repeating-linear-gradient(171deg, transparent 0 3px, #25060342 4px 5px),
+      linear-gradient(95deg, #b01a12, #77120d 72%, #f87b2a);
+    clip-path: polygon(0 1%, 100% 0, 99% 12%, 100% 16%, 99% 36%, 100% 47%, 99% 65%, 100% 77%, 99% 98%, 0 100%);
+    pointer-events: none;
+    animation: p3InkSweep 460ms cubic-bezier(.2,.68,.2,1) both;
+  }
+
+  .p3-movement-card:not(:disabled) .p3-movement-art svg {
+    transition: transform 220ms ease-out;
+  }
+
+  .p3-movement-card:not(:disabled):is(:hover, :focus-visible) .p3-movement-art svg {
+    transform: scale(1.10);
+  }
+
+  @keyframes p3InkSweep {
+    from { transform: translateX(-16%) scaleX(0.9); opacity: 0.62; }
+    to { transform: translateX(110%) scaleX(0.15); opacity: 0; }
+  }
+}
+
+@media (max-width: 760px) {
+  .p3-poster, .p3-poster-copy { min-height: 0; }
+  .p3-poster-art { left: auto; height: min(70vw, 360px); }
+  .p3-poster-art img { object-position: center; }
+  .p3-poster-art::after { background: linear-gradient(0deg, #280905, transparent 30%); }
+  .p3-root .p3-poster-title { font-size: clamp(49px, 13vw, 88px); }
+  .p3-protocol-strip { grid-template-columns: 1fr; }
+  .p3-protocol-strip > div, .p3-protocol-strip > div + div { min-height: 115px; }
+  .p3-screen-head { min-height: 148px; padding: 22px 16px 18px; gap: 8px; }
+  .p3-screen-head h1 { overflow-wrap: anywhere; }
+  .p3-stage-main:not([data-chapter='0']) .p3-ink-wipe { inset: 20px 16px auto; height: 148px; }
 }

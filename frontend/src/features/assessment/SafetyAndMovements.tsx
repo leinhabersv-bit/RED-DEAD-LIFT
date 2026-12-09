@@ -157,7 +157,7 @@ export function SafetyAndMovements({
                 disabled={!allowed}
                 onClick={() => onSelectMovement(m.id, m.defaultView)}
               >
-                <div className="p3-movement-art">
+                <div className="p3-movement-art" data-movement={m.id}>
                   <MovementIllustration id={m.id} />
                 </div>
                 <div className="p3-movement-body">

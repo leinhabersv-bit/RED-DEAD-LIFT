@@ -14,6 +14,7 @@ import type {
 import { SafetyAndMovements } from './SafetyAndMovements.tsx';
 import './p3.css';
 import frontier from './art/frontier.webp';
+import rider from './art/rider.webp';
 
 const INITIAL_DRAFT: OnboardingDraft = {
   classification: 'athlete',
@@ -205,12 +206,13 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
         </div>
       </nav>
 
-      <main className="p3-wrap p3-stage-main">
+      <main className="p3-wrap p3-stage-main" data-chapter={cameraCheck ? 'camera' : screen}>
+        <div key={cameraCheck ? 'camera' : screen} className="p3-ink-wipe" aria-hidden="true" />
         {screen === 0 && !cameraCheck && (
           <section className="p3-screen" aria-label="Landing overview">
             <div className="p3-poster">
               <div className="p3-poster-copy">
-                <span className="p3-poster-kicker">CHAPTER 00 / THE MOVEMENT FIELD GUIDE</span>
+                <span className="p3-poster-kicker">THE MOVEMENT FIELD GUIDE</span>
                 <h1 className="p3-poster-title">
                   RED DEAD<span>LIFT</span>
                 </h1>
@@ -237,27 +239,24 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
                 </button>
               </div>
               <div className="p3-poster-art" aria-hidden="true">
-                <img src={frontier} alt="" fetchPriority="high" />
+                <img src={rider} alt="" fetchPriority="high" />
               </div>
             </div>
 
             <div className="p3-protocol-strip">
               <div>
-                <b>01</b>
                 <div>
                   <strong>Safety-First Screening</strong>
                   <p>Conservative pre-screen blocks testing immediately on pain or urgent flags.</p>
                 </div>
               </div>
               <div>
-                <b>02</b>
                 <div>
                   <strong>Calibrated Live Tracking</strong>
                   <p>MediaPipe pose landmarks with continuous visibility &amp; framing gates.</p>
                 </div>
               </div>
               <div>
-                <b>03</b>
                 <div>
                   <strong>Explainable Evidence</strong>
                   <p>Every observation links to recorded frames, joint angles &amp; timestamps.</p>

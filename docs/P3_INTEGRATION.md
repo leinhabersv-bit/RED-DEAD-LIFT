@@ -9,7 +9,7 @@
 - Camera setup check — serve the app or standalone preview over localhost or HTTPS, select **Check camera setup**, grant consent, and stand still. This route runs the same MediaPipe video-mode detector and calibration checks, retains no assessment record, sends no landmarks, and cannot enable movement testing. Exit or stop to release the camera.
 - Regenerate the single-file preview after P3 changes — from `frontend/`, run `node tests/build-p3-preview.mjs`. It packages the React app, CSS, artwork, and fonts into the HTML. The synthetic walkthrough needs no external asset requests at runtime.
 
-The original frontier scout artwork was generated for RED DEAD Lift. The bundled Alfa Slab One and Barlow Condensed fonts use their accompanying SIL Open Font License files. The chapter headings, camera lab, and dossier share the same desktop and mobile layouts. Reduced-motion preferences disable the opening reveal and chapter transitions.
+The original frontier scout, mountain pass, red-moon forest, and canyon settlement artwork was generated for RED DEAD Lift. The chapter banners and movement cards reuse the landscapes as optimized WebP backgrounds. The crimson chapter wipe is decorative and leaves controls and safety messaging interactive. The bundled Alfa Slab One and Barlow Condensed fonts use their accompanying SIL Open Font License files. The chapter headings, camera lab, and dossier share the same desktop and mobile layouts. Reduced-motion preferences disable the opening reveal and chapter transitions.
 
 ## Provision MediaPipe locally
 
