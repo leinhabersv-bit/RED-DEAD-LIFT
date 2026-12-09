@@ -286,7 +286,7 @@ export function CameraLab({
   }
 
   async function startLiveCamera() {
-    if (!allowLive || finishing) return;
+    if (!allowLive || !getToken?.() || finishing) return;
     stopAll();
     resetCapture();
     setMode('live');
@@ -333,7 +333,8 @@ export function CameraLab({
         if (v.readyState >= 2 && v.currentTime !== lastVideoTime) {
           lastFresh = now;
           lastVideoTime = v.currentTime;
-          const res = detector.detectForVideo(v, now);
+          let res: ReturnType<PoseLandmarker['detectForVideo']>;
+          try { res = detector.detectForVideo(v, now); } catch { stopAll(); setKneeAngle(null); setIsError(true); setStatusMsg('Pose tracking failed. Retry capture.'); return; }
           const rawPts = res.landmarks[0] ?? [];
           if (canvasRef.current) {
             if (rawPts.length) drawPoseOverlay(canvasRef.current, v, rawPts);
