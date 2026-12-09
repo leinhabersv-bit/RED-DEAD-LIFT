@@ -13,9 +13,10 @@ import type {
 } from './p3Types.ts';
 import { SafetyAndMovements } from './SafetyAndMovements.tsx';
 import './p3.css';
-import frontier from './art/frontier.webp';
 import rider from './art/rider.webp';
-import riderSmall from './art/rider-768.webp';
+import riderSmall from './art/rider-480.webp';
+import riderMedium from './art/rider-768.webp';
+import riderLaptop from './art/rider-1152.webp';
 
 const INITIAL_DRAFT: OnboardingDraft = {
   classification: 'athlete',
@@ -144,7 +145,7 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
   }
 
   return (
-    <div className="p3-root" style={{ backgroundImage: `linear-gradient(#0d0b0af2, #0d0b0a), url(${frontier})` }}>
+    <div className="p3-root">
       <header className="p3-topbar">
         <div
           className="p3-wrap"
@@ -259,7 +260,7 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
               <div className="p3-poster-art" aria-hidden="true">
                 <img
                   src={rider}
-                  srcSet={`${riderSmall} 768w, ${rider} 1536w`}
+                  srcSet={`${riderSmall} 480w, ${riderMedium} 768w, ${riderLaptop} 1152w, ${rider} 1536w`}
                   sizes="(max-width: 760px) calc(100vw - 32px), (max-width: 1000px) calc(100vw - 64px), (max-width: 1380px) 960px, (max-width: 1540px) calc(69vw - 44px), 1020px"
                   width={1536}
                   height={1024}

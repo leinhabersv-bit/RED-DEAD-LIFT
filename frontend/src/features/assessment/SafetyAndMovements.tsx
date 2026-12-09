@@ -140,7 +140,7 @@ export function SafetyAndMovements({
                 onClick={() => onSelectMovement(m.id, m.defaultView)}
               >
                 <div className="p3-movement-art">
-                  <img src={movementArt[m.id]} alt="" decoding="async" />
+                  <img src={movementArt[m.id]} alt="" decoding="async" loading="lazy" />
                 </div>
                 <div className="p3-movement-body">
                   <span className="p3-cap p3-gold">{m.badge}</span>

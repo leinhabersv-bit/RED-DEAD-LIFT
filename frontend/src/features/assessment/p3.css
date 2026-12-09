@@ -19,7 +19,7 @@
 
 .p3-root {
   min-height: 100vh;
-  background: var(--ink);
+  background: radial-gradient(ellipse at top, #21110e, var(--ink) 740px);
   color: var(--ivory);
   font: 16px/1.55 var(--body);
   position: relative;
@@ -1607,5 +1607,129 @@
 
   .p3-root .p3-poster-title {
     font-size: clamp(49px, 13vw, 88px);
+  }
+}
+
+/* Keep the side-by-side hero and its actions in view on shorter laptops. */
+@media (min-width: 1001px) and (max-height: 850px) {
+  .p3-poster,
+  .p3-poster-copy {
+    min-height: min(585px, 75svh);
+  }
+
+  .p3-poster-copy {
+    padding-block: 28px;
+  }
+
+  .p3-root .p3-poster-title {
+    font-size: clamp(64px, 7.4vw, 104px);
+  }
+
+  .p3-screen-head {
+    min-height: 145px;
+    padding-block: 22px;
+    margin-bottom: 18px;
+  }
+
+  .p3-lab-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(270px, 30%);
+  }
+}
+
+@media (max-width: 640px) {
+  .p3-root::before {
+    display: none;
+  }
+
+  .p3-topbar {
+    height: 64px;
+  }
+
+  .p3-disclaimer .p3-wrap {
+    flex-wrap: wrap;
+    gap: 3px 10px;
+  }
+
+  .p3-nav button {
+    min-height: 44px;
+    padding: 9px 12px;
+    gap: 5px;
+  }
+
+  .p3-stage-main[data-chapter='0'] {
+    padding-top: 12px;
+  }
+
+  .p3-poster-copy {
+    padding: 12px clamp(14px, 5vw, 24px) 22px;
+  }
+
+  .p3-root .p3-poster-title {
+    font-size: clamp(33px, 10.8vw, 66px);
+  }
+
+  .p3-poster .p3-actions {
+    gap: 8px;
+  }
+
+  .p3-poster .p3-actions .p3-btn {
+    padding-inline: 12px;
+  }
+
+  .p3-poster-tag {
+    margin-top: 12px;
+  }
+
+  .p3-poster .p3-poster-desc {
+    margin-bottom: 16px;
+  }
+
+  .p3-panel {
+    padding: clamp(12px, 4vw, 22px);
+  }
+
+  .p3-stepper {
+    gap: 5px;
+  }
+
+  .p3-stepper-item {
+    min-width: 0;
+    padding: 8px 6px;
+    letter-spacing: .045em;
+    overflow-wrap: anywhere;
+  }
+
+  .p3-root input:not([type='checkbox']):not([type='range']),
+  .p3-root select {
+    min-height: 44px;
+    font-size: 16px;
+  }
+
+  .p3-viewport-foot .p3-btn {
+    padding-inline: 12px;
+  }
+}
+
+@media (max-width: 360px) {
+  .p3-topbar {
+    height: 58px;
+  }
+
+  .p3-disclaimer {
+    font-size: 11px;
+    line-height: 1.35;
+  }
+
+  .p3-poster-kicker {
+    margin-bottom: 8px;
+  }
+
+  .p3-poster-tag {
+    font-size: 18px;
+    margin-block: 10px 8px;
+  }
+
+  .p3-poster .p3-poster-desc {
+    margin-bottom: 12px;
   }
 }
