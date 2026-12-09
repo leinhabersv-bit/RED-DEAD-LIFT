@@ -26,3 +26,10 @@
 - `npm run build`: passed (`dist/` generated).
 - `python .github/scripts/check_repository.py`: passed.
 - **Pending in live environment:** Live webcam MediaPipe inference and interactive browser screenshot review (Chrome DevTools remote debugging `DevToolsActivePort` unavailable in sandbox).
+
+## Safety and evidence hardening — follow-up
+
+- React `RedDeadLiftApp` accepts an optional `getToken` callback from P5's authenticated shell. Until P5 supplies it and P2 returns a real, permitted screening session, React permits synthetic squat playback only. Mock/offline decisions do not authorize live exercise. Real requests and captured landmarks use `data_mode: real`; no raw video is uploaded. Local blocking decisions take precedence. Persistent injury/pain records and professional safety review remain P2 responsibilities.
+- The standalone HTML is a local prototype: quick demo cannot open the camera, and volunteer live capture requires explicit local intake and consent. It is not an authoritative clinical screening or backend session and cannot hand off to P4.
+- Editing intake invalidates prior decisions and evidence. Assessment IDs remain attached to completed records; capture quality is accepted/observed inference frames, not clinical accuracy. Tracking side is locked during React capture. Missing replay evidence is reported instead of silently showing another timestamp.
+- Regression coverage added for consent, restrictions, capture quality and locked-side tracking. Hosted CI, full browser QA, live camera behavior, P5 authentication and P1/P2/P4 live integration still require verification. Earlier verification above refers to the initial implementation only.
