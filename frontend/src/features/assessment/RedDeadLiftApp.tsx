@@ -45,7 +45,7 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
   const assessmentId = bundle?.screening?.status === 'ready' ? bundle.screening.id : localId;
   const selectedSession = bundle?.screening?.status === 'ready' ? bundle.screening.sessions.find(s => s.movement === movement && s.data_mode === 'real') : undefined;
   const sessionId = selectedSession?.id ?? `${localId}-${movement}`;
-  const allowLive = bundle?.sourceMode === 'api' && !!selectedSession && draft.consent;
+  const allowLive = bundle?.sourceMode === 'api' && !!selectedSession && draft.consent && !!getToken?.();
 
   function invalidateAssessment(nextDraft?: OnboardingDraft) {
     requestVersion.current += 1;
@@ -72,6 +72,8 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
       const res = await submitOnboardingAndSafety(nextDraft, getToken);
       if (version !== requestVersion.current) return;
       setBundle(res);
+      setMovement('squat');
+      setView('side');
       setUnlocked(2);
       setScreen(2);
     } catch (err) {
@@ -429,7 +431,7 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
             assessmentId={completed.assessmentId}
             sessionId={completed.sessionId}
             result={completed}
-            onReassess={() => setScreen(3)}
+            onReassess={() => { setCompleted(null); setUnlocked(3); setScreen(3); }}
           />
         )}
       </main>
