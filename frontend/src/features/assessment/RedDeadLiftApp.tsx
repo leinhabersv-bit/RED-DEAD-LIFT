@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Movement } from '../../types/contracts.ts';
 import { OnboardingFlow } from '../onboarding/OnboardingFlow.tsx';
 import { CameraLab } from './CameraLab.tsx';
@@ -13,6 +13,7 @@ import type {
 } from './p3Types.ts';
 import { SafetyAndMovements } from './SafetyAndMovements.tsx';
 import './p3.css';
+import frontier from './art/frontier.webp';
 
 const INITIAL_DRAFT: OnboardingDraft = {
   classification: 'athlete',
@@ -28,10 +29,18 @@ const INITIAL_DRAFT: OnboardingDraft = {
   consent: false,
 };
 
+function makeLocalId() {
+  // File previews may lack randomUUID on some browser configurations.
+  return 'p3-' + Array.from(crypto.getRandomValues(new Uint32Array(4)), n => n.toString(36)).join('-');
+}
+
+type Screen = 0 | 1 | 2 | 3 | 4 | 5;
+
 export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) {
-  const [screen, setScreen] = useState<0 | 1 | 2 | 3 | 4>(0);
-  const [unlocked, setUnlocked] = useState<0 | 1 | 2 | 3 | 4>(0);
+  const [screen, setScreen] = useState<Screen>(0);
+  const [unlocked, setUnlocked] = useState<Screen>(0);
   const [draft, setDraft] = useState<OnboardingDraft>(INITIAL_DRAFT);
+  const [cameraCheck, setCameraCheck] = useState(false);
   const [busy, setBusy] = useState(false);
   const [submitError, setSubmitError] = useState('');
 
@@ -40,15 +49,26 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
   const [view, setView] = useState<LocalView>('side');
   const [completed, setCompleted] = useState<(CompletedAssessment & { assessmentId: string; sessionId: string }) | null>(null);
   const requestVersion = useRef(0);
-  const [localId, setLocalId] = useState(() => crypto.randomUUID());
+  const [localId, setLocalId] = useState(makeLocalId);
+  const screeningRequest = useRef<AbortController | null>(null);
 
   const assessmentId = bundle?.screening?.status === 'ready' ? bundle.screening.id : localId;
   const selectedSession = bundle?.screening?.status === 'ready' ? bundle.screening.sessions.find(s => s.movement === movement && s.data_mode === 'real') : undefined;
+  const selectedStep = bundle?.screening?.status === 'ready' ? bundle.screening.steps.find(step => step.movement === movement) : undefined;
   const sessionId = selectedSession?.id ?? `${localId}-${movement}`;
   const allowLive = bundle?.sourceMode === 'api' && !!selectedSession && draft.consent && !!getToken?.();
 
+  const navRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    navRef.current?.querySelector('[aria-current="step"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [screen, cameraCheck]);
+
   function invalidateAssessment(nextDraft?: OnboardingDraft) {
     requestVersion.current += 1;
+    screeningRequest.current?.abort();
+    screeningRequest.current = null;
     if (nextDraft) setDraft(nextDraft);
     setBundle(null);
     setCompleted(null);
@@ -56,20 +76,23 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
     setBusy(false);
   }
 
-  function navigate(next: 0 | 1 | 2 | 3 | 4) {
+  function navigate(next: Screen) {
+    setCameraCheck(false);
     if (next === 1 || (busy && next === 0)) invalidateAssessment();
-    if (next === 3 && (!bundle || !isMovementAllowed(bundle.safety, movement))) return;
+    if (next === 4 && (!bundle || !isMovementAllowed(bundle.safety, movement))) return;
     setScreen(next);
   }
 
   async function handleOnboardingSubmit(nextDraft: OnboardingDraft) {
     invalidateAssessment(nextDraft);
     const version = requestVersion.current;
-    setLocalId(crypto.randomUUID());
+    setLocalId(makeLocalId());
+    const request = new AbortController();
+    screeningRequest.current = request;
     setBusy(true);
     setSubmitError('');
     try {
-      const res = await submitOnboardingAndSafety(nextDraft, getToken);
+      const res = await submitOnboardingAndSafety(nextDraft, getToken, request.signal);
       if (version !== requestVersion.current) return;
       setBundle(res);
       setMovement('squat');
@@ -79,14 +102,17 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
     } catch (err) {
       if (version === requestVersion.current) setSubmitError(err instanceof Error ? err.message : 'Safety screening failed.');
     } finally {
-      if (version === requestVersion.current) setBusy(false);
+      if (version === requestVersion.current) {
+        screeningRequest.current = null;
+        setBusy(false);
+      }
     }
   }
 
   function handleQuickDemo() {
     const demoDraft = { ...INITIAL_DRAFT, consent: true };
     invalidateAssessment(demoDraft);
-    setLocalId(crypto.randomUUID());
+    setLocalId(makeLocalId());
     setBundle({
       safety: evaluateLocalSafety(demoDraft),
       screening: null,
@@ -94,12 +120,12 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
     });
     setMovement('squat');
     setView('side');
-    setUnlocked(3);
-    setScreen(3);
+    setUnlocked(4);
+    setScreen(4);
   }
 
   return (
-    <div className="p3-root">
+    <div className="p3-root" style={{ backgroundImage: `linear-gradient(#0d0b0af2, #0d0b0a), url(${frontier})` }}>
       <header className="p3-topbar">
         <div
           className="p3-wrap"
@@ -155,19 +181,20 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
         </div>
       </div>
 
-      <nav className="p3-nav" aria-label="Assessment steps">
+      <nav className="p3-nav" aria-label="Assessment steps" ref={navRef}>
         <div className="p3-wrap" style={{ display: 'flex', width: '100%', overflowX: 'auto' }}>
           {[
             { id: 0 as const, num: '00', label: 'Overview' },
             { id: 1 as const, num: '01', label: 'Onboarding' },
-            { id: 2 as const, num: '02', label: 'Safety & Movements' },
-            { id: 3 as const, num: '03', label: 'Calibration & Lab' },
-            { id: 4 as const, num: '04', label: 'Evidence & Replay' },
+            { id: 2 as const, num: '02', label: 'Safety' },
+            { id: 3 as const, num: '03', label: 'Movements' },
+            { id: 4 as const, num: '04–05', label: 'Calibration & Lab' },
+            { id: 5 as const, num: '06', label: 'Evidence & Replay' },
           ].map((tab) => (
             <button
               key={tab.id}
               type="button"
-              disabled={busy || tab.id > unlocked || (tab.id === 3 && !isMovementAllowed(bundle?.safety ?? null, movement))}
+              disabled={busy || tab.id > unlocked || (tab.id === 4 && !isMovementAllowed(bundle?.safety ?? null, movement))}
               aria-current={screen === tab.id ? 'step' : undefined}
               onClick={() => navigate(tab.id)}
             >
@@ -179,19 +206,17 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
       </nav>
 
       <main className="p3-wrap p3-stage-main">
-        {screen === 0 && (
+        {screen === 0 && !cameraCheck && (
           <section className="p3-screen" aria-label="Landing overview">
             <div className="p3-poster">
               <div className="p3-poster-copy">
-                <span className="p3-poster-kicker">UNSCRIPTED 2026 · PREVENTIVE BIOMECHANICS</span>
+                <span className="p3-poster-kicker">CHAPTER 00 / THE MOVEMENT FIELD GUIDE</span>
                 <h1 className="p3-poster-title">
-                  RED DEAD<span>LIFT.</span>
+                  RED DEAD<span>LIFT</span>
                 </h1>
                 <div className="p3-poster-tag">Catch the flaw before the fall.</div>
                 <p className="p3-poster-desc">
-                  Turn any laptop or smartphone camera into a privacy-first movement screening lab.
-                  Detect tracking quality, inspect real-time joint geometry, and link every
-                  observation to timestamped evidence.
+                  Use your camera to screen movement, check tracking quality and review the joint landmarks behind each observation.
                 </p>
                 <div className="p3-actions" style={{ marginTop: 0 }}>
                   <button
@@ -204,88 +229,15 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
                     Begin Assessment ↗
                   </button>
                   <button type="button" className="p3-btn" onClick={handleQuickDemo}>
-                    Jump to Squat Lab (Demo)
+                    Try Demo
                   </button>
                 </div>
+                <button type="button" className="p3-camera-link" onClick={() => setCameraCheck(true)}>
+                  Check camera setup
+                </button>
               </div>
-              <div className="p3-poster-art">
-                <svg viewBox="0 0 600 540" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-                  <defs>
-                    <pattern
-                      id="p3-woodcut"
-                      width="7"
-                      height="7"
-                      patternUnits="userSpaceOnUse"
-                      patternTransform="rotate(32)"
-                    >
-                      <line
-                        x1="0"
-                        y1="0"
-                        x2="0"
-                        y2="7"
-                        stroke="#8C310C"
-                        strokeOpacity="0.28"
-                        strokeWidth="2"
-                      />
-                    </pattern>
-                    <clipPath id="p3-sunclip">
-                      <circle cx="315" cy="245" r="215" />
-                    </clipPath>
-                  </defs>
-                  <circle cx="315" cy="245" r="215" fill="#FFB900" />
-                  <circle cx="315" cy="245" r="215" fill="url(#p3-woodcut)" />
-                  <circle
-                    cx="315"
-                    cy="245"
-                    r="226"
-                    fill="none"
-                    stroke="#FFB900"
-                    strokeWidth="2.5"
-                    strokeDasharray="38 10 6 10"
-                  />
-                  <g clipPath="url(#p3-sunclip)">
-                    <path
-                      d="M0 400L110 310 195 360 280 280 370 350 470 265 600 370V540H0Z"
-                      fill="#D85B20"
-                    />
-                    <path
-                      d="M0 440L130 390 240 420 350 360 480 410 600 375V540H0Z"
-                      fill="#8C1D11"
-                    />
-                  </g>
-                  <path
-                    d="M0 475L120 442 250 468 380 438 510 464 600 440V540H0Z"
-                    fill="#0D0B0A"
-                  />
-                  <g transform="translate(20,10)">
-                    <path
-                      d="M300 112c-18-14-42-10-52 8-9 16-5 36 10 46l2 22 38-4-2-24c14-12 18-35 4-48z"
-                      fill="#120E0D"
-                    />
-                    <path
-                      d="M266 178c-30 12-56 44-76 78l42 22 34-46 18 70 68-14-10-76-34-34z"
-                      fill="#15100F"
-                    />
-                    <path d="M312 192l44 34 52-10 12 20-58 18-48-34z" fill="#15100F" />
-                    <path d="M258 292l-78 46-38 86 24 12 42-68 62-34z" fill="#0D0B0A" />
-                    <path d="M332 290l64 56-10 82 26 8 18-98-70-62z" fill="#0D0B0A" />
-                    <g fill="none" stroke="#FFB900" strokeWidth="2.5" strokeDasharray="5 5">
-                      <path d="M286 184L296 296 202 344 152 426" />
-                      <path d="M296 296L392 346 388 430" />
-                      <path d="M286 184L352 228 408 220" />
-                    </g>
-                    <g fill="#F4EDE0" stroke="#0D0B0A" strokeWidth="2">
-                      <circle cx="286" cy="184" r="6" />
-                      <circle cx="296" cy="296" r="7" />
-                      <circle cx="202" cy="344" r="7" />
-                      <circle cx="392" cy="346" r="7" />
-                      <circle cx="152" cy="426" r="5" />
-                      <circle cx="388" cy="430" r="5" />
-                    </g>
-                    <path d="M216 320Q238 345 215 368" fill="none" stroke="#FFB900" strokeWidth="2" />
-                  </g>
-                </svg>
-                <span className="p3-poster-plate">PLATE 01 · SQUAT BIOMECHANICS</span>
+              <div className="p3-poster-art" aria-hidden="true">
+                <img src={frontier} alt="" fetchPriority="high" />
               </div>
             </div>
 
@@ -313,34 +265,12 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
               </div>
             </div>
 
-            <div className="p3-diff-grid">
-              <div className="p3-diff-card">
-                <span className="p3-cap p3-gold">01 · Reliability</span>
-                <strong>Reliability Engine</strong>
-                <p>Withholds unsupported angles and rejects poorly framed captures.</p>
-              </div>
-              <div className="p3-diff-card">
-                <span className="p3-cap p3-gold">02 · Baseline</span>
-                <strong>Movement Fingerprint</strong>
-                <p>Captures repeatable individual baselines for longitudinal comparison.</p>
-              </div>
-              <div className="p3-diff-card">
-                <span className="p3-cap p3-gold">03 · Evidence</span>
-                <strong>Explainable Findings</strong>
-                <p>Links every cue to exact frame indices, joint angles, and timestamps.</p>
-              </div>
-              <div className="p3-diff-card">
-                <span className="p3-cap p3-gold">04 · Loop</span>
-                <strong>P4 Coaching Handoff</strong>
-                <p>Exports structured records for corrective coaching and reassessment.</p>
-              </div>
-              <div className="p3-diff-card">
-                <span className="p3-cap p3-gold">05 · Privacy</span>
-                <strong>Local-First Camera</strong>
-                <p>All video frames stay in browser memory; zero raw video uploaded.</p>
-              </div>
-            </div>
           </section>
+        )}
+
+        {cameraCheck && (
+          <CameraLab sessionId="" allowLive={false} diagnostic movement="squat" view="side"
+            onPainStop={() => setCameraCheck(false)} onComplete={() => {}} />
         )}
 
         {screen === 1 && (
@@ -354,30 +284,35 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
           />
         )}
 
-        {screen === 2 && bundle && (
+        {(screen === 2 || screen === 3) && bundle && (
           <SafetyAndMovements
+            stage={screen === 2 ? 'safety' : 'movement'}
             safety={bundle.safety}
             sourceMode={bundle.sourceMode}
             selectedMovement={movement}
             selectedView={view}
+            screeningStep={selectedStep}
             onSelectMovement={(m, defaultView) => {
               setCompleted(null);
-              setUnlocked(2);
+              setUnlocked(3);
               setMovement(m);
               setView(defaultView);
             }}
-            onSelectView={(next) => { setCompleted(null); setUnlocked(2); setView(next); }}
-            onBack={() => navigate(1)}
+            onSelectView={(next) => { setCompleted(null); setUnlocked(3); setView(next); }}
+            onBack={() => navigate(screen === 2 ? 1 : 2)}
             onProceed={() => {
-              if (isMovementAllowed(bundle.safety, movement)) {
-                setUnlocked((prev) => (prev < 3 ? 3 : prev));
+              if (screen === 2) {
+                setUnlocked(prev => prev < 3 ? 3 : prev);
                 setScreen(3);
+              } else if (isMovementAllowed(bundle.safety, movement)) {
+                setUnlocked(prev => prev < 4 ? 4 : prev);
+                setScreen(4);
               }
             }}
           />
         )}
 
-        {screen === 3 && bundle && isMovementAllowed(bundle.safety, movement) && (
+        {screen === 4 && bundle && isMovementAllowed(bundle.safety, movement) && (
           <CameraLab
             sessionId={sessionId}
             allowLive={allowLive}
@@ -413,25 +348,25 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
                   data_mode: 'synthetic',
                 },
                 screening: null,
-                sourceMode: bundle.sourceMode,
+                sourceMode: 'synthetic_fallback',
               });
               setUnlocked(2);
               setScreen(2);
             }}
             onComplete={(res) => {
               setCompleted({ ...res, assessmentId, sessionId });
-              setUnlocked(4);
-              setScreen(4);
+              setUnlocked(5);
+              setScreen(5);
             }}
           />
         )}
 
-        {screen === 4 && completed && (
+        {screen === 5 && completed && (
           <EvidenceReport
             assessmentId={completed.assessmentId}
             sessionId={completed.sessionId}
             result={completed}
-            onReassess={() => { setCompleted(null); setUnlocked(3); setScreen(3); }}
+            onReassess={() => { setCompleted(null); setUnlocked(4); setScreen(4); }}
           />
         )}
       </main>

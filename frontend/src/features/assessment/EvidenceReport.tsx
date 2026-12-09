@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { captureQualityPercent, nearestFrameIndex } from './p3Logic.ts';
+import { captureQualityPercent, MOVEMENTS_META, nearestFrameIndex } from './p3Logic.ts';
 import { emitAssessmentComplete } from './p3Api.ts';
 import type { CompletedAssessment } from './p3Types.ts';
 
@@ -45,18 +45,21 @@ export function EvidenceReport({
   const frame = frames[Math.min(index, Math.max(0, frames.length - 1))];
 
   useEffect(() => {
-    if (!playing || frames.length <= 1) return;
-    const timer = window.setInterval(() => {
-      setIndex((prev) => {
-        if (prev >= frames.length - 1) {
-          setPlaying(false);
-          return prev;
-        }
-        return prev + 1;
-      });
-    }, 85);
-    return () => window.clearInterval(timer);
-  }, [playing, frames.length]);
+    if (!playing) return;
+    const current = frames[index];
+    const next = frames[index + 1];
+    if (!current || !next) return;
+    const timer = window.setTimeout(() => {
+      setIndex(index + 1);
+      if (index + 1 === frames.length - 1) setPlaying(false);
+    }, next.timestamp_ms - current.timestamp_ms);
+    return () => window.clearTimeout(timer);
+  }, [playing, frames, index]);
+
+  const analysis = result.backendAnalysis;
+  const measured = analysis?.outcome === 'measured' ? analysis : null;
+  const movementName = MOVEMENTS_META.find(m => m.id === result.movement)?.title;
+  const confidence = (value: number | null) => value === null ? 'uncertainty unavailable' : Math.round(value * 100) + '% confidence';
 
   const validAngles = frames.map((f) => f.angle).filter((a): a is number => a !== null);
   const minKnee = validAngles.length ? `${Math.min(...validAngles)}°` : '—';
@@ -77,13 +80,15 @@ export function EvidenceReport({
 
   function handleExport() {
     const payload = {
+      schema_version: 1,
+      data_mode: result.mode === 'live' ? 'real' : 'synthetic',
       product: 'RED DEAD Lift',
       assessment_id: assessmentId,
       session_id: sessionId,
       mode: result.mode,
       movement: result.movement,
       view: result.view,
-      repetitions: result.reps,
+      repetitions: validAngles.length ? result.reps : null,
       findings: result.findings,
       frames: result.frames,
       backend_analysis: result.backendAnalysis,
@@ -101,17 +106,16 @@ export function EvidenceReport({
   }
 
   return (
-    <section className="p3-screen" aria-label="Assessment report and landmark replay">
+    <section className="p3-screen p3-evidence" aria-label="Assessment report and landmark replay">
       <div className="p3-screen-head">
         <div>
-          <span className="p3-cap p3-gold">Chapter 04 / Explainable Movement Evidence</span>
-          <h1>Assessment Report &amp; Replay</h1>
+          <span className="p3-cap p3-gold">Chapter 06 / Field Dossier</span>
+          <h1>Movement Field Dossier</h1>
           <p>
-            Inspect retained landmark frames, joint-angle timeline, and timestamp-linked findings.
-            No clinical diagnosis is generated.
+            {movementName} · {result.view} view · {frames.length} retained landmark frames
           </p>
         </div>
-        <span className="p3-chapter-num" aria-hidden="true">04</span>
+        <span className="p3-chapter-num" aria-hidden="true">06</span>
       </div>
 
       <div className="p3-lab-layout">
@@ -220,7 +224,7 @@ export function EvidenceReport({
               </div>
               <div className="p3-metric-box">
                 <span>Completed Reps</span>
-                <strong>{result.reps}</strong>
+                <strong>{validAngles.length ? result.reps : '—'}</strong>
               </div>
               <div className="p3-metric-box">
                 <span>Calibrated observations</span>
@@ -228,12 +232,16 @@ export function EvidenceReport({
               </div>
             </div>
 
-            <span className="p3-cap">Joint-Angle Trace (Click bar to jump)</span>
+            <p>{result.captureQuality.accepted} accepted · {result.captureQuality.observed - result.captureQuality.accepted} excluded during calibration or tracking loss</p>
+            <span className="p3-cap">Joint-angle trace</span>
+            {!validAngles.length && <p>Projected angles are unavailable for this movement or camera view.</p>}
             <div className="p3-chart">
               {chartBars.map(({ f, i }) => (
-                <span
+                <button
+                  type="button"
                   key={i}
-                  className={Math.abs(i - index) <= chartStep ? 'active' : ''}
+                  aria-label={'Jump to ' + (f.timestamp_ms / 1000).toFixed(2) + ' seconds'}
+                  aria-pressed={Math.abs(i - index) < chartStep}
                   style={{
                     height: f.angle === null ? '4px' : `${Math.max(8, (f.angle / 180) * 100)}%`,
                   }}
@@ -246,12 +254,12 @@ export function EvidenceReport({
             </div>
           </div>
 
-          <div className="p3-panel">
+          <div className="p3-panel p3-dossier">
             <h3>Timestamp-Linked Findings</h3>
             <ul className="p3-findings-list">
               {result.findings.length === 0 ? (
                 <li>
-                  <span>No movement deviations flagged in retained frames.</span>
+                  <span>No local observations were recorded.</span>
                 </li>
               ) : (
                 result.findings.map((f, idx) => (
@@ -274,9 +282,51 @@ export function EvidenceReport({
               <strong>Limitations:</strong> 2D projected image geometry depends on camera
               alignment. Not a clinical or load-bearing measurement.
             </p>
-            <div className="p3-panel" style={{ marginTop: 12 }}>
+            <div className="p3-field-engine">
               <h3>Movement engine</h3>
-              {result.backendAnalysis?.outcome === 'measured' ? result.backendAnalysis.findings.map(f => <p key={f.id}>{f.observation} — {f.explanation}</p>) : <p>{result.backendAnalysis?.outcome === 'abstained' ? result.backendAnalysis.reason : 'Backend analysis unavailable. Local geometry only.'}</p>}
+              {analysis?.outcome === 'abstained' && <p>{analysis.reason} {analysis.retry_hint}</p>}
+              {!analysis && <p>{result.mode === 'synthetic' ? 'Generated landmarks and local measurements only.' : 'P1 analysis unavailable. The local record contains the retained evidence.'}</p>}
+              {measured && (
+                <>
+                  <p>Analysis · {confidence(measured.confidence)}</p>
+                  {measured.repetitions !== null && <p>P1 repetitions: {measured.repetitions}</p>}
+                  {measured.score?.value != null && <p>P1 movement score: {measured.score.value} ({confidence(measured.score.confidence)})</p>}
+                  {measured.findings.length === 0 && <p>P1 returned no findings.</p>}
+                  {measured.findings.map(f => (
+                    <div className="p3-engine-entry" key={f.id}>
+                      <strong>{f.observation}</strong>
+                      <p>{f.explanation} · {f.origin} · {confidence(f.confidence)}</p>
+                      {Array.from(new Set(f.frame_indices)).map(i => frames[i] && (
+                        <button key={i} type="button" className="p3-evidence-link" onClick={() => jumpToTimestamp(frames[i].timestamp_ms)}>
+                          {(frames[i].timestamp_ms / 1000).toFixed(2)}s ↗
+                        </button>
+                      ))}
+                    </div>
+                  ))}
+                  {!!measured.angles.length && (
+                    <div className="p3-engine-entry">
+                      <strong>P1 joint measurements</strong>
+                      {measured.angles.map((angle, i) => <p key={i}>{angle.joint} · {angle.side} · {angle.angle_degrees === null ? 'unavailable' : angle.angle_degrees + '°'} · {angle.origin} · {confidence(angle.confidence)}</p>)}
+                    </div>
+                  )}
+                  {measured.baseline && (
+                    <div className="p3-engine-entry">
+                      <strong>Personal movement baseline</strong>
+                      <p>{new Date(measured.baseline.measured_at).toLocaleDateString()} · {measured.baseline.source_session_ids.length} source sessions</p>
+                      {measured.baseline.score?.value != null && <p>Baseline score: {measured.baseline.score.value} ({confidence(measured.baseline.score.confidence)})</p>}
+                      {measured.baseline.angles.map((angle, i) => <p key={i}>{angle.joint} · {angle.side} · {angle.angle_degrees === null ? 'unavailable' : angle.angle_degrees + '°'}</p>)}
+                    </div>
+                  )}
+                  {measured.suggestions.length > 0 && (
+                    <div className="p3-engine-entry">
+                      <strong>Predicted effects</strong>
+                      {measured.suggestions.map((suggestion, i) => (
+                        <p key={i}>{suggestion.adjustment} · {suggestion.expected_effect} ({confidence(suggestion.confidence)})</p>
+                      ))}
+                    </div>
+                  )}
+                </>
+              )}
             </div>
             <div className="p3-actions">
               <button type="button" className="p3-btn primary" onClick={handleExport}>
@@ -288,9 +338,7 @@ export function EvidenceReport({
                 className="p3-btn crimson"
                 onClick={() => {
                   emitAssessmentComplete(assessmentId, sessionId, result.movement);
-                  setHandoffNotice(
-                    `P4 Coaching Handoff emitted (safemove:assessment-complete · ${sessionId}).`,
-                  );
+                  setHandoffNotice('Assessment and session identifiers sent to the coaching integration.');
                 }}
               >
                 Send to P4 Coaching

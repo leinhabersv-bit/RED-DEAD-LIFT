@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   appendReplay,
   captureQualityPercent,
+  captureIsReviewable,
   computeAngle,
   computeSideKneeAngle,
   evaluateLocalSafety,
@@ -11,6 +12,10 @@ import {
   isMovementAllowed,
   nearestFrameIndex,
   nextCalibration,
+  nextSquatCycle,
+  smoothAngle,
+  smoothVisibleLandmarks,
+  inspectPosition,
   validateOnboarding,
 } from '../src/features/assessment/p3Logic.ts';
 import type { OnboardingDraft } from '../src/features/assessment/p3Types.ts';
@@ -141,4 +146,59 @@ test('locked tracking side does not switch to the other leg', () => {
   assert.equal(inspectCapture(pts, 'side', 'left').usable, false);
   assert.equal(inspectCapture(pts, 'side', 'right').usable, true);
   assert.equal(computeSideKneeAngle(pts, 'side', 400, 250, 'left'), null);
+});
+
+test('repetition requires standing, believable phase durations, and a return to standing', () => {
+  let cycle = nextSquatCycle(null, 91, 0);
+  assert.equal(cycle.phase, 'SETUP');
+  cycle = nextSquatCycle(cycle, 160, 100);
+  cycle = nextSquatCycle(cycle, 102, 130);
+  assert.equal(cycle.completed, false);
+  cycle = nextSquatCycle(cycle, 168, 400);
+  cycle = nextSquatCycle(cycle, 141, 550);
+  cycle = nextSquatCycle(cycle, 104, 800);
+  cycle = nextSquatCycle(cycle, 111, 910);
+  assert.equal(cycle.phase, 'BOTTOM');
+  cycle = nextSquatCycle(cycle, 118, 980);
+  cycle = nextSquatCycle(cycle, 158, 1220);
+  assert.equal(cycle.completed, true);
+  assert.equal(nextSquatCycle(cycle, 160, 1300).completed, false);
+});
+
+test('poor capture coverage or a short window withholds the dossier', () => {
+  const frames = Array.from({ length: 13 }, (_, i) => ({
+    timestamp_ms: i * 90,
+    landmarks: generateSyntheticSquatFrame(i / 10),
+    aspect: 1.6,
+    angle: null,
+    phase: 'UNKNOWN',
+  }));
+  assert.equal(captureIsReviewable(frames, { observed: 150, accepted: 50 }), false);
+  assert.equal(captureIsReviewable(frames.slice(0, 5), { observed: 150, accepted: 140 }), false);
+  assert.equal(captureIsReviewable(frames, { observed: 150, accepted: 140 }), true);
+});
+
+test('the quality gate identifies missing landmarks and distant subjects', () => {
+  assert.match(inspectPosition([], 'side', 1.6).guidance ?? '', /head and feet/);
+  const distant = generateSyntheticSquatFrame(0).map(point => ({ ...point, y: 0.45 + point.y * 0.2 }));
+  assert.match(inspectPosition(distant, 'side', 1.6).guidance ?? '', /move closer/i);
+  assert.ok((smoothAngle(100, 160, 16) ?? 0) < 120);
+  assert.equal(smoothAngle(100, 160, 500), 160);
+  assert.equal(smoothAngle(100, null, 16), null);
+});
+
+test('out-of-range intake training values cannot reach safety submission', () => {
+  assert.match(validateOnboarding({ ...baseDraft, experienceMonths: 601 }) ?? '', /experience/);
+  assert.match(validateOnboarding({ ...baseDraft, sessionsPerWeek: -1 }) ?? '', /frequency/);
+});
+
+test('overlay smoothing preserves current visibility and resets on a tracking gap', () => {
+  const previous = [{ x: 0.3, y: 0.3, z: 0, visibility: 0.99 }];
+  const current = [{ x: 0.6, y: 0.4, z: 0, visibility: 0.8 }];
+  const [smoothed] = smoothVisibleLandmarks(previous, current, 25);
+  assert.ok(smoothed.x > 0.3 && smoothed.x < 0.6);
+  assert.equal(smoothed.visibility, 0.8);
+  assert.equal(smoothVisibleLandmarks(previous, current, 500), current);
+  const hidden = [{ ...current[0], visibility: 0.2 }];
+  assert.deepEqual(smoothVisibleLandmarks(previous, hidden, 25), hidden);
 });

@@ -26,11 +26,13 @@ function getClient(getToken?: TokenProvider) {
 export async function submitOnboardingAndSafety(
   draft: OnboardingDraft,
   getToken?: TokenProvider,
+  signal?: AbortSignal,
 ): Promise<AssessmentBundle> {
-  const invalid = validateOnboarding(draft);
-  if (invalid) throw new Error(invalid);
   const local = evaluateLocalSafety(draft);
   const fallback: AssessmentBundle = { safety: local, screening: null, sourceMode: 'synthetic_fallback' };
+  if (local.status === 'urgent') return fallback;
+  const invalid = validateOnboarding(draft);
+  if (invalid) throw new Error(invalid);
   if (local.status !== 'eligible' && local.status !== 'caution') return fallback;
   const client = getClient(getToken);
   const dataMode = 'real' as const;
@@ -57,7 +59,7 @@ export async function submitOnboardingAndSafety(
       data_mode: dataMode,
     };
 
-    const profileRes = await client.request('putProfile', { body: profileReq });
+    const profileRes = await client.request('putProfile', { body: profileReq }, { signal });
     if (profileRes.status === 'success') {
       const painReq: PainRequest | null =
         draft.painLevel > 0 || draft.painRegions.length > 0 || draft.worsening
@@ -85,7 +87,7 @@ export async function submitOnboardingAndSafety(
           critical_information_complete: true,
           data_mode: dataMode,
         },
-      });
+      }, { signal });
 
       if (safetyRes.status === 'success') {
         const safety: SafetyDecision = safetyRes.data;
@@ -99,8 +101,8 @@ export async function submitOnboardingAndSafety(
               goal: draft.sport || 'Movement screening',
               data_mode: dataMode,
             },
-          });
-          if (screenRes.status === 'success' && screenRes.data.data_mode === 'real') {
+          }, { signal });
+          if (screenRes.status === 'success' && screenRes.data.data_mode === 'real' && screenRes.data.safety?.data_mode === 'real') {
             screening = screenRes.data;
             if (screening.status === 'blocked') return { safety: screening.safety, screening, sourceMode: 'api' };
           }

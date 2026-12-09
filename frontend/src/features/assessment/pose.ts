@@ -7,7 +7,7 @@ import {
 
 const WASM_URL =
   import.meta.env.VITE_POSE_WASM_URL ||
-  'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21/wasm';
+  'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.3.0/wasm';
 const MODEL_URL =
   import.meta.env.VITE_POSE_MODEL_URL ||
   'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
@@ -21,12 +21,14 @@ export async function loadPoseLandmarker(): Promise<PoseLandmarker> {
     minPosePresenceConfidence: 0.5,
     minTrackingConfidence: 0.5,
   };
+  const delegate = import.meta.env.VITE_POSE_DELEGATE === 'GPU' ? 'GPU' : 'CPU';
   try {
     return await PoseLandmarker.createFromOptions(files, {
       ...base,
-      baseOptions: { modelAssetPath: MODEL_URL, delegate: 'GPU' },
+      baseOptions: { modelAssetPath: MODEL_URL, delegate },
     });
-  } catch {
+  } catch (error) {
+    if (delegate === 'CPU') throw error;
     return PoseLandmarker.createFromOptions(files, {
       ...base,
       baseOptions: { modelAssetPath: MODEL_URL, delegate: 'CPU' },
@@ -47,12 +49,14 @@ export function drawPoseOverlay(
   if (!ctx) return;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   const drawer = new DrawingUtils(ctx);
-  drawer.drawConnectors(points, PoseLandmarker.POSE_CONNECTIONS, {
+  const visible = (id: number) => points[id]?.visibility >= 0.65;
+  drawer.drawConnectors(points, PoseLandmarker.POSE_CONNECTIONS.filter(({ start, end }) => visible(start) && visible(end)), {
     color: '#FFB900',
     lineWidth: 3,
   });
-  drawer.drawLandmarks(points, {
-    color: '#F4EDE0',
+  drawer.drawLandmarks(points.filter(p => p.visibility >= 0.65), {
+    color: '#F3E7D3',
+    fillColor: '#D40810',
     radius: 3.5,
   });
 }

@@ -24,15 +24,17 @@ export const MOVEMENTS_META: Array<{
   supported: boolean;
   badge: string;
   cueId: string;
+  preparation: string;
 }> = [
   {
     id: 'squat',
     title: 'Bodyweight Squat',
-    desc: 'Controlled descent and return. Full live & synthetic biomechanics support.',
+    desc: 'Controlled descent and return. Side-view knee projection and repetition estimates.',
     defaultView: 'side',
     supported: true,
     badge: 'CORE SUPPORTED',
     cueId: 'assessment.squat.start',
+    preparation: 'Place the camera at hip height. Face across the frame and keep both feet in view.',
   },
   {
     id: 'lunge',
@@ -42,6 +44,7 @@ export const MOVEMENTS_META: Array<{
     supported: true,
     badge: 'CAPTURE PREVIEW',
     cueId: 'assessment.lunge.start',
+    preparation: 'Clear a step-length space and face the lens. Keep your full stance in frame.',
   },
   {
     id: 'deadlift',
@@ -51,6 +54,7 @@ export const MOVEMENTS_META: Array<{
     supported: true,
     badge: 'CAPTURE PREVIEW',
     cueId: 'assessment.hip_hinge.start',
+    preparation: 'Set the camera side-on at hip height and keep the movement unloaded.',
   },
   {
     id: 'running',
@@ -60,6 +64,7 @@ export const MOVEMENTS_META: Array<{
     supported: false,
     badge: 'UNAVAILABLE IN PREVIEW',
     cueId: 'assessment.running.start',
+    preparation: 'The protocol uses a fixed side view with room for a full stride.',
   },
   {
     id: 'jump',
@@ -69,6 +74,7 @@ export const MOVEMENTS_META: Array<{
     supported: false,
     badge: 'UNAVAILABLE IN PREVIEW',
     cueId: 'assessment.jump.start',
+    preparation: 'The protocol uses a front view that includes the full landing area.',
   },
 ];
 
@@ -84,6 +90,12 @@ const JOINT_LABELS: Record<number, string> = {
 };
 
 export function validateOnboarding(draft: OnboardingDraft): string | null {
+  if (!Number.isInteger(draft.experienceMonths) || draft.experienceMonths < 0 || draft.experienceMonths > 600) {
+    return 'Enter training experience as a whole number between 0 and 600 months.';
+  }
+  if (!Number.isInteger(draft.sessionsPerWeek) || draft.sessionsPerWeek < 0 || draft.sessionsPerWeek > 21) {
+    return 'Choose a valid weekly training frequency.';
+  }
   if (!draft.consent) {
     return 'Confirm consent to local camera-based movement screening.';
   }
@@ -415,4 +427,85 @@ export function generateSyntheticSquatFrame(tSec: number): NormalizedPoint[] {
   ];
   coords.forEach(([i, x, y]) => set(i, x, y));
   return pts;
+}
+
+export const CAPTURE_LIMIT_MS = 19000;
+
+export type SquatCycle = {
+  phase: 'SETUP' | 'TOP' | 'DESCENT' | 'BOTTOM' | 'ASCENT';
+  since: number;
+  completed: boolean;
+};
+
+export function nextSquatCycle(previous: SquatCycle | null, angle: number, elapsed: number): SquatCycle {
+  const state: SquatCycle = previous ?? { phase: 'SETUP', since: elapsed, completed: false };
+  const enter = (phase: SquatCycle['phase'], completed = false) => ({ phase, since: elapsed, completed });
+  switch (state.phase) {
+    case 'SETUP': return angle >= 155 ? enter('TOP') : state;
+    case 'TOP': return angle < 145 ? enter(elapsed - state.since >= 120 ? 'DESCENT' : 'SETUP') : { ...state, completed: false };
+    case 'DESCENT':
+      if (angle <= 105 && elapsed - state.since >= 180) return enter('BOTTOM');
+      return angle >= 155 ? enter('TOP') : state;
+    case 'BOTTOM':
+      return angle > 115 ? enter(elapsed - state.since >= 90 ? 'ASCENT' : 'DESCENT') : state;
+    case 'ASCENT':
+      if (angle >= 155) return enter('TOP', elapsed - state.since >= 180);
+      return angle <= 105 ? enter('BOTTOM') : state;
+  }
+}
+
+export function smoothVisibleLandmarks(
+  previous: NormalizedPoint[],
+  current: NormalizedPoint[],
+  deltaMs: number,
+): NormalizedPoint[] {
+  if (deltaMs <= 0 || deltaMs > 300 || previous.length !== current.length) return current;
+  const weight = 1 - Math.exp(-deltaMs / 60);
+  return current.map((point, index) => {
+    const last = previous[index];
+    if (pointQuality(point) < MIN_VISIBILITY || pointQuality(last) < MIN_VISIBILITY) return point;
+    return {
+      x: last.x + (point.x - last.x) * weight,
+      y: last.y + (point.y - last.y) * weight,
+      z: last.z + (point.z - last.z) * weight,
+      visibility: point.visibility,
+    };
+  });
+}
+
+export function smoothAngle(previous: number | null, measured: number | null, deltaMs: number): number | null {
+  if (previous === null || measured === null || deltaMs <= 0 || deltaMs > 300) return measured;
+  return previous + (measured - previous) * (1 - Math.exp(-deltaMs / 85));
+}
+
+export function captureIsReviewable(
+  frames: readonly LocalFrame[],
+  quality: { observed: number; accepted: number },
+): boolean {
+  return frames.length >= 12 && frames[frames.length - 1].timestamp_ms - frames[0].timestamp_ms >= 1000 &&
+    (captureQualityPercent(quality.observed, quality.accepted) ?? 0) >= 65;
+}
+
+export function inspectPosition(points: NormalizedPoint[], view: LocalView, aspect: number) {
+  const head = points[0];
+  const ankles = [points[27], points[28]].filter(p => pointQuality(p) >= MIN_VISIBILITY);
+  if (!head || pointQuality(head) < 0.5 || !ankles.length) {
+    return { orientation: 'unknown', guidance: 'Show your head and feet. Improve lighting and clear obstructions.' } as const;
+  }
+  const height = Math.max(...ankles.map(p => p.y)) - head.y;
+  if (height < 0.32) return { orientation: 'unknown', guidance: 'Move closer until your body fills more of the frame.' } as const;
+
+  const [left, right, hipLeft, hipRight] = [11, 12, 23, 24].map(id => points[id]);
+  if ([left, right, hipLeft, hipRight].some(p => pointQuality(p) < 0.5)) {
+    return { orientation: 'unknown', guidance: view === 'front' ? 'Face the lens with both shoulders and hips visible.' : null } as const;
+  }
+  const torso = Math.abs((hipLeft.y + hipRight.y - left.y - right.y) / 2);
+  const shoulderRatio = torso > 0.06 ? (Math.abs(left.x - right.x) * aspect) / torso : null;
+  const orientation = shoulderRatio === null ? 'unknown' : shoulderRatio < 0.4 ? 'side' : shoulderRatio > 0.67 ? 'front' : 'oblique';
+  return {
+    orientation,
+    guidance: orientation !== 'unknown' && orientation !== view
+      ? view === 'side' ? 'Turn side-on to the camera.' : 'Turn to face the camera.'
+      : null,
+  };
 }

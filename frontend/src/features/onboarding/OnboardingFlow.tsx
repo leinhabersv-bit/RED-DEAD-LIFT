@@ -2,7 +2,15 @@ import { useState } from 'react';
 import { validateOnboarding } from '../assessment/p3Logic.ts';
 import type { OnboardingDraft } from '../assessment/p3Types.ts';
 
-const BODY_ZONES = ['Neck', 'Shoulder', 'Back', 'Hip', 'Knee', 'Ankle'];
+const LIMBS = [
+  ['Neck', 'M52 36H68L72 48H48Z'],
+  ['Shoulders', 'M47 46Q25 45 21 61L32 72 45 62ZM73 46Q95 45 99 61L88 72 75 62Z'],
+  ['Arms', 'M21 64L32 74 26 96 19 123 9 120 12 94ZM99 64L88 74 94 96 101 123 111 120 108 94Z'],
+  ['Hips', 'M39 92Q60 100 81 92L84 116 68 126 60 120 52 126 36 116Z'],
+  ['Thighs', 'M36 118L52 128 58 124 54 153 35 153ZM84 118L68 128 62 124 66 153 85 153Z'],
+  ['Knees', 'M35 155H54L52 174H34ZM85 155H66L68 174H86Z'],
+  ['Ankles & feet', 'M34 176H52L47 204 48 214 22 217 19 212 31 201ZM86 176H68L73 204 72 214 98 217 101 212 89 201Z'],
+] as const;
 
 interface OnboardingFlowProps {
   draft: OnboardingDraft;
@@ -22,9 +30,11 @@ export function OnboardingFlow({
   onSubmit,
 }: OnboardingFlowProps) {
   const [substep, setSubstep] = useState<1 | 2 | 3>(1);
+  const [bodyView, setBodyView] = useState<'front' | 'back'>('front');
   const [localError, setLocalError] = useState('');
 
   function patch<K extends keyof OnboardingDraft>(key: K, value: OnboardingDraft[K]) {
+    setLocalError('');
     onChange({ ...draft, [key]: value });
   }
 
@@ -191,16 +201,18 @@ export function OnboardingFlow({
                   I have urgent symptoms (severe acute pain, dizziness, inability to bear weight).
                 </span>
               </label>
-              <div className="p3-callout danger">
-                If urgent symptoms or active restrictions are present, physical testing is blocked
-                immediately.
-              </div>
+              {draft.urgentSymptoms && <div className="p3-callout danger" role="alert">
+                Stop physical testing and seek immediate medical evaluation.
+              </div>}
               <div className="p3-actions">
                 <button type="button" className="p3-btn" onClick={() => setSubstep(1)}>
                   ← Activity
                 </button>
-                <button type="button" className="p3-btn primary" onClick={() => setSubstep(3)}>
-                  Next: Consent →
+                <button type="button" className="p3-btn primary" onClick={() => {
+                  if (draft.urgentSymptoms) onSubmit(draft);
+                  else setSubstep(3);
+                }}>
+                  {draft.urgentSymptoms ? 'View Safety Stop' : 'Next: Consent →'}
                 </button>
               </div>
             </div>
@@ -209,48 +221,22 @@ export function OnboardingFlow({
               <span className="p3-cap">Self-Reported Body Map</span>
               <h2 style={{ marginTop: 6 }}>Where does it hurt?</h2>
               <p>Click body regions or chips to mark current discomfort. Leave unselected if pain-free.</p>
+              <div className="p3-choice-row" aria-label="Body map view">
+                <button type="button" className="p3-choice-btn" aria-pressed={bodyView === 'front'} onClick={() => setBodyView('front')}>Front</button>
+                <button type="button" className="p3-choice-btn" aria-pressed={bodyView === 'back'} onClick={() => setBodyView('back')}>Back</button>
+              </div>
               <div className="p3-bodymap">
-                <svg viewBox="0 0 120 226" aria-label="Interactive anatomical body selector">
-                  <circle cx="60" cy="24" r="16" fill="#B6A07C" stroke="#6E573B" strokeWidth="1.5" />
-                  <path
-                    data-region="Neck"
-                    className={draft.painRegions.includes('Neck') ? 'active' : ''}
-                    onClick={() => toggleRegion('Neck')}
-                    d="M52 40H68V49H52Z"
-                  />
-                  <path
-                    data-region="Shoulder"
-                    className={draft.painRegions.includes('Shoulder') ? 'active' : ''}
-                    onClick={() => toggleRegion('Shoulder')}
-                    d="M40 48L24 54 14 92 27 97 41 69 79 69 93 97 106 92 96 54 80 48Z"
-                  />
-                  <path
-                    data-region="Back"
-                    className={draft.painRegions.includes('Back') ? 'active' : ''}
-                    onClick={() => toggleRegion('Back')}
-                    d="M42 50H78L84 112 60 122 36 112Z"
-                  />
-                  <path
-                    data-region="Hip"
-                    className={draft.painRegions.includes('Hip') ? 'active' : ''}
-                    onClick={() => toggleRegion('Hip')}
-                    d="M36 111H84L80 144H40Z"
-                  />
-                  <path
-                    data-region="Knee"
-                    className={draft.painRegions.includes('Knee') ? 'active' : ''}
-                    onClick={() => toggleRegion('Knee')}
-                    d="M40 145L58 145 55 182 38 182ZM62 145H80L82 182H65Z"
-                  />
-                  <path
-                    data-region="Ankle"
-                    className={draft.painRegions.includes('Ankle') ? 'active' : ''}
-                    onClick={() => toggleRegion('Ankle')}
-                    d="M38 183H55L51 207 35 219 22 214 37 202ZM65 183H82L83 202 98 214 85 219 69 207Z"
-                  />
+                <svg viewBox="0 0 120 224" aria-hidden="true">
+                  <path d="M44 23C44 0 76 0 76 23Q75 39 60 42 45 39 44 23Z" fill="#B6A07C" stroke="#6E573B" />
+                  {[...LIMBS, [bodyView === 'front' ? 'Chest & abdomen' : 'Back', 'M48 47Q60 52 72 47L80 72 80 91Q60 97 40 91L40 72Z']].map(([region, path]) => (
+                    <path key={region} d={path} data-region={region}
+                      className={draft.painRegions.includes(region) ? 'active' : ''}
+                      onClick={() => toggleRegion(region)} />
+                  ))}
+                  <path d={bodyView === 'front' ? 'M51 23H55M65 23H69M55 32Q60 33 65 32M43 71Q60 76 77 71' : 'M60 53V89M47 60Q52 69 58 71M73 60Q68 69 62 71'} fill="none" stroke="#6e573b" pointerEvents="none" />
                 </svg>
                 <div className="p3-regions">
-                  {BODY_ZONES.map((zone) => {
+                  {[LIMBS[0][0], LIMBS[1][0], bodyView === 'front' ? 'Chest & abdomen' : 'Back', ...LIMBS.slice(2).map(([region]) => region)].map((zone) => {
                     const active = draft.painRegions.includes(zone);
                     return (
                       <button
@@ -267,6 +253,7 @@ export function OnboardingFlow({
                 </div>
               </div>
 
+              {draft.painRegions.length > 0 && <p>Selected: {draft.painRegions.join(', ')}</p>}
               <label className="p3-cap" htmlFor="p3-pain-slider">
                 Discomfort Intensity (0–10)
               </label>
