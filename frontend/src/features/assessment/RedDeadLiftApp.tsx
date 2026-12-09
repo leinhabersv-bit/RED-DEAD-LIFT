@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { Movement } from '../../types/contracts.ts';
 import { OnboardingFlow } from '../onboarding/OnboardingFlow.tsx';
 import { CameraLab } from './CameraLab.tsx';
 import { EvidenceReport } from './EvidenceReport.tsx';
-import { submitOnboardingAndSafety } from './p3Api.ts';
+import { submitOnboardingAndSafety, type TokenProvider } from './p3Api.ts';
 import { evaluateLocalSafety, isMovementAllowed } from './p3Logic.ts';
 import type {
   AssessmentBundle,
@@ -28,7 +28,7 @@ const INITIAL_DRAFT: OnboardingDraft = {
   consent: false,
 };
 
-export function RedDeadLiftApp() {
+export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) {
   const [screen, setScreen] = useState<0 | 1 | 2 | 3 | 4>(0);
   const [unlocked, setUnlocked] = useState<0 | 1 | 2 | 3 | 4>(0);
   const [draft, setDraft] = useState<OnboardingDraft>(INITIAL_DRAFT);
@@ -38,34 +38,53 @@ export function RedDeadLiftApp() {
   const [bundle, setBundle] = useState<AssessmentBundle | null>(null);
   const [movement, setMovement] = useState<Movement>('squat');
   const [view, setView] = useState<LocalView>('side');
-  const [completed, setCompleted] = useState<CompletedAssessment | null>(null);
+  const [completed, setCompleted] = useState<(CompletedAssessment & { assessmentId: string; sessionId: string }) | null>(null);
+  const requestVersion = useRef(0);
+  const [localId, setLocalId] = useState(() => crypto.randomUUID());
 
-  const assessmentId =
-    bundle?.screening?.status === 'ready' ? bundle.screening.id : 'p3-local-assessment';
-  const sessionId =
-    bundle?.screening?.status === 'ready' && bundle.screening.sessions[0]
-      ? bundle.screening.sessions[0].id
-      : 'p3-local-session';
+  const assessmentId = bundle?.screening?.status === 'ready' ? bundle.screening.id : localId;
+  const selectedSession = bundle?.screening?.status === 'ready' ? bundle.screening.sessions.find(s => s.movement === movement && s.data_mode === 'real') : undefined;
+  const sessionId = selectedSession?.id ?? `${localId}-${movement}`;
+  const allowLive = bundle?.sourceMode === 'api' && !!selectedSession && draft.consent;
+
+  function invalidateAssessment(nextDraft?: OnboardingDraft) {
+    requestVersion.current += 1;
+    if (nextDraft) setDraft(nextDraft);
+    setBundle(null);
+    setCompleted(null);
+    setUnlocked(1);
+    setBusy(false);
+  }
+
+  function navigate(next: 0 | 1 | 2 | 3 | 4) {
+    if (next === 1 || (busy && next === 0)) invalidateAssessment();
+    if (next === 3 && (!bundle || !isMovementAllowed(bundle.safety, movement))) return;
+    setScreen(next);
+  }
 
   async function handleOnboardingSubmit(nextDraft: OnboardingDraft) {
-    setDraft(nextDraft);
+    invalidateAssessment(nextDraft);
+    const version = requestVersion.current;
+    setLocalId(crypto.randomUUID());
     setBusy(true);
     setSubmitError('');
     try {
-      const res = await submitOnboardingAndSafety(nextDraft);
+      const res = await submitOnboardingAndSafety(nextDraft, getToken);
+      if (version !== requestVersion.current) return;
       setBundle(res);
-      setUnlocked((prev) => (prev < 2 ? 2 : prev));
+      setUnlocked(2);
       setScreen(2);
     } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : 'Safety screening failed.');
+      if (version === requestVersion.current) setSubmitError(err instanceof Error ? err.message : 'Safety screening failed.');
     } finally {
-      setBusy(false);
+      if (version === requestVersion.current) setBusy(false);
     }
   }
 
   function handleQuickDemo() {
     const demoDraft = { ...INITIAL_DRAFT, consent: true };
-    setDraft(demoDraft);
+    invalidateAssessment(demoDraft);
+    setLocalId(crypto.randomUUID());
     setBundle({
       safety: evaluateLocalSafety(demoDraft),
       screening: null,
@@ -94,7 +113,7 @@ export function RedDeadLiftApp() {
             type="button"
             className="p3-brand"
             aria-label="Return to landing page"
-            onClick={() => setScreen(0)}
+            onClick={() => navigate(0)}
           >
             <span className="p3-brand-badge" aria-hidden="true">
               <svg viewBox="0 0 36 36" width="26" height="26">
@@ -146,9 +165,9 @@ export function RedDeadLiftApp() {
             <button
               key={tab.id}
               type="button"
-              disabled={tab.id > unlocked}
+              disabled={busy || tab.id > unlocked || (tab.id === 3 && !isMovementAllowed(bundle?.safety ?? null, movement))}
               aria-current={screen === tab.id ? 'step' : undefined}
-              onClick={() => setScreen(tab.id)}
+              onClick={() => navigate(tab.id)}
             >
               <b>{tab.num}</b>
               {tab.label}
@@ -177,8 +196,7 @@ export function RedDeadLiftApp() {
                     type="button"
                     className="p3-btn primary"
                     onClick={() => {
-                      setUnlocked((prev) => (prev < 1 ? 1 : prev));
-                      setScreen(1);
+                      navigate(1);
                     }}
                   >
                     Begin Assessment ↗
@@ -328,8 +346,8 @@ export function RedDeadLiftApp() {
             draft={draft}
             busy={busy}
             error={submitError}
-            onChange={setDraft}
-            onBackToLanding={() => setScreen(0)}
+            onChange={invalidateAssessment}
+            onBackToLanding={() => navigate(0)}
             onSubmit={handleOnboardingSubmit}
           />
         )}
@@ -341,11 +359,13 @@ export function RedDeadLiftApp() {
             selectedMovement={movement}
             selectedView={view}
             onSelectMovement={(m, defaultView) => {
+              setCompleted(null);
+              setUnlocked(2);
               setMovement(m);
               setView(defaultView);
             }}
-            onSelectView={setView}
-            onBack={() => setScreen(1)}
+            onSelectView={(next) => { setCompleted(null); setUnlocked(2); setView(next); }}
+            onBack={() => navigate(1)}
             onProceed={() => {
               if (isMovementAllowed(bundle.safety, movement)) {
                 setUnlocked((prev) => (prev < 3 ? 3 : prev));
@@ -358,9 +378,12 @@ export function RedDeadLiftApp() {
         {screen === 3 && bundle && isMovementAllowed(bundle.safety, movement) && (
           <CameraLab
             sessionId={sessionId}
+            allowLive={allowLive}
+            getToken={getToken}
             movement={movement}
             view={view}
             onPainStop={() => {
+              setCompleted(null);
               setBundle({
                 safety: {
                   id: 'local-pain-stop',
@@ -394,7 +417,7 @@ export function RedDeadLiftApp() {
               setScreen(2);
             }}
             onComplete={(res) => {
-              setCompleted(res);
+              setCompleted({ ...res, assessmentId, sessionId });
               setUnlocked(4);
               setScreen(4);
             }}
@@ -403,8 +426,8 @@ export function RedDeadLiftApp() {
 
         {screen === 4 && completed && (
           <EvidenceReport
-            assessmentId={assessmentId}
-            sessionId={sessionId}
+            assessmentId={completed.assessmentId}
+            sessionId={completed.sessionId}
             result={completed}
             onReassess={() => setScreen(3)}
           />
