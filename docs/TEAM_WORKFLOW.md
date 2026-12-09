@@ -13,6 +13,8 @@ Use this reference to find the owner for a change. Follow the
 
 Branch names and paths describe assignments. Some branches may be unpublished,
 and some directories may be placeholders or may still need to be created.
+See [team readiness](TEAM_READINESS.md) for the branch audit, safe setup
+commands, individual onboarding guides, and Codex starter prompts.
 
 ## Handoffs
 

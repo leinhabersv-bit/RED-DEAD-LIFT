@@ -1,0 +1,54 @@
+{
+  "data_mode": "synthetic",
+  "cases": {
+    "root": {
+      "schema": "RootResponse",
+      "value": {
+        "message": "Welcome to SafeMove",
+        "status": "running",
+        "version": "0.1.0"
+      }
+    },
+    "health": {
+      "schema": "HealthResponse",
+      "value": {
+        "status": "healthy",
+        "service": "safemove-api"
+      }
+    },
+    "info": {
+      "schema": "InfoResponse",
+      "value": {
+        "name": "SafeMove",
+        "tagline": "Predict. Prevent. Perform.",
+        "movements": [
+          "Squat",
+          "Lunge",
+          "Running",
+          "Jump",
+          "Deadlift"
+        ],
+        "integrations": {
+          "adaption_ai": "pending",
+          "elevenlabs": "pending",
+          "supabase": "pending"
+        }
+      }
+    },
+    "validation_error": {
+      "schema": "ApiError",
+      "value": {
+        "code": "validation_failed",
+        "message": "Invalid fixture input.",
+        "request_id": "00000000-0000-4000-8000-000000000037",
+        "details": [
+          {
+            "path": "/intensity",
+            "message": "Expected an integer from 0 to 10."
+          }
+        ],
+        "retry_after_seconds": null
+      }
+    }
+  }
+}

@@ -1,0 +1,3 @@
+# Contract tooling only. Pydantic, pytest, and PyYAML come from backend/requirements.txt.
+jsonschema==4.26.0
+openapi-spec-validator==0.9.0
