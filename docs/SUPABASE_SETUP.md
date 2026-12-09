@@ -102,20 +102,16 @@ could not establish an appropriate gateway response.
   Keep credentials and sensitive database error bodies out of logs, issues,
   screenshots, and chat. Vite exposes an explicit allowlist and rejects
   privileged Supabase keys supplied through browser variables.
-- **P2:** Use `load_supabase_settings()` when a future real operation needs
-  Supabase. Open `user_client(settings, access_token)` as a context manager
-  with a JWT already verified by the future auth boundary. The helper scopes
-  the SDK to that token and does not verify its signature. Use
-  `privileged_client(settings)` only in a separately authorized backend
-  operation. Keep both clients local to the operation. Fixture mode and CI
-  use no credentials.
+- **P2:** Use the [shared authentication dependency and scoped client](AUTHENTICATION.md)
+  for future real user operations. The lower-level Supabase client factories
+  are transport helpers. Fixture mode and CI use no credentials.
 - **P3:** Use `getBrowserSupabase()` from
   `frontend/src/services/supabase.ts`. Handle its `ready`, `disabled`,
   or `invalid` state. It returns disabled in mock API mode without opening
   an SDK client. The browser SDK receives only the publishable key.
-- Authentication UI, server-side JWT and ownership enforcement, database
-  schema and migrations, row-level security, and live feature integration
-  remain separate milestones. Key acceptance verifies gateway configuration.
+- Authentication UI, route-level enforcement, database schema and migrations,
+  row-level security, and live feature integration remain separate milestones.
+  Key acceptance verifies gateway configuration.
   Table access and user isolation require their own checks after approval.
 
 The [mock development guide](MOCK_DEVELOPMENT.md) still applies. Automated
