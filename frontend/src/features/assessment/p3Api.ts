@@ -1,6 +1,8 @@
 import { createConfiguredApiClient } from '../../services/api.ts';
 import type {
   AnalysisResponse,
+  ForecastResponse,
+  MovementAnalysis,
   Movement,
   PainRequest,
   ProfileRequest,
@@ -149,6 +151,30 @@ export async function analyzeCapturedBatch(
     { signal },
   );
   return res.status === 'success' && res.data.data_mode === 'real' && res.data.session_id === sessionId && res.data.movement === movement ? res.data : null;
+}
+
+export async function requestMovementForecast(
+  analysis: MovementAnalysis,
+  signal: AbortSignal,
+  getToken?: TokenProvider,
+): Promise<ForecastResponse | null> {
+  const client = getClient(getToken);
+  if (signal.aborted || client?.mode !== 'real' || analysis.data_mode !== 'real' || !getToken?.()) return null;
+
+  const response = await client.request('predictMovement', {
+    body: {
+      session_id: analysis.session_id,
+      analysis_id: analysis.analysis_id,
+      movement: analysis.movement,
+      horizon_ms: 1000,
+      data_mode: 'real',
+    },
+  }, { signal });
+  if (response.status !== 'success') return null;
+
+  const forecast = response.data;
+  if (forecast.data_mode !== 'real' || forecast.session_id !== analysis.session_id || forecast.movement !== analysis.movement) return null;
+  return forecast;
 }
 
 export function emitVoiceCue(

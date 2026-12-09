@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile, mkdir } from 'node:fs/promises';
 import { test } from 'node:test';
 import { join } from 'node:path';
+import { createServer } from 'vite';
 
 const { chromium } = await import(process.env.P3_PLAYWRIGHT_MODULE || 'playwright');
 const base = process.env.P3_TEST_URL || 'http://localhost:3000';
@@ -20,7 +21,10 @@ async function openApp(page, url = base) {
 }
 
 async function capture(page, name) {
-  await page.evaluate(() => document.fonts.ready);
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    window.scrollTo(0, 0);
+  });
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
   assert.equal(overflow, false, name + ' viewport overflow');
   if (screenshots && !name.startsWith('standalone')) await page.screenshot({ path: join(screenshots, name + '.png'), fullPage: true, animations: 'disabled' });
@@ -101,6 +105,11 @@ for (const [name, width, height, url] of [
       await page.getByRole('slider', { name: /scrub replay frame/i }).focus();
       await page.keyboard.press('End');
       assert.ok(Number(await page.getByRole('slider', { name: /scrub replay frame/i }).inputValue()) > 20);
+      const lastFrame = Number(await page.getByRole('slider', { name: /scrub replay frame/i }).inputValue());
+      await page.getByRole('button', { name: 'Previous frame' }).click();
+      assert.equal(Number(await page.getByRole('slider', { name: /scrub replay frame/i }).inputValue()), lastFrame - 1);
+      await page.getByRole('button', { name: 'Next frame' }).click();
+      assert.equal(Number(await page.getByRole('slider', { name: /scrub replay frame/i }).inputValue()), lastFrame);
       await page.getByRole('button', { name: /jump to .* seconds/i }).first().click();
       assert.equal(await page.getByRole('slider', { name: /scrub replay frame/i }).inputValue(), '0');
       await page.getByRole('button', { name: /play replay/i }).click();
@@ -112,6 +121,8 @@ for (const [name, width, height, url] of [
       const record = JSON.parse(await readFile(await download.path(), 'utf8'));
       assert.equal(record.data_mode, 'synthetic');
       assert.equal(record.backend_analysis, null);
+      assert.equal(record.backend_forecast, null);
+      assert.equal(await page.getByRole('button', { name: /request .* forecast/i }).count(), 0);
       assert.ok(record.frames.every(frame => frame.landmarks.length === 33));
       assert.ok(record.repetitions >= 1 && record.repetitions <= 3);
       assert.ok(await page.getByRole('button', { name: /send to p4 coaching/i }).isDisabled());
@@ -239,6 +250,74 @@ test('MediaPipe video inference sees the vendor pose fixture, loses tracking and
     assert.equal(await page.evaluate(() => window.fixtureTrack.readyState), 'ended');
   } finally {
     await page.close();
+  }
+});
+
+test('forecast uses the measured P1 identifiers and displays only matching real responses', async () => {
+  const fixtures = JSON.parse(await readFile(new URL('../../contracts/fixtures/movement.json', import.meta.url), 'utf8')).cases;
+  const analysis = { ...fixtures.squat.value, data_mode: 'real' };
+  const forecast = { ...fixtures.forecast.value, data_mode: 'real' };
+  const vite = await createServer({
+    envDir: false,
+    define: { 'import.meta.env.VITE_API_MODE': '"real"' },
+    server: { host: '127.0.0.1', port: 0 },
+  });
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  let requests = 0;
+  try {
+    await vite.listen();
+    const url = 'http://127.0.0.1:' + vite.httpServer.address().port;
+    await page.route(url + '/__p3-forecast-test', async route => {
+      const html = await vite.transformIndexHtml('/__p3-forecast-test', `<!doctype html>
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <div id="root"></div>
+        <script type="module">
+          import React from 'react';
+          import { createRoot } from 'react-dom/client';
+          import { EvidenceReport } from '/src/features/assessment/EvidenceReport.tsx';
+          import '/src/features/assessment/p3.css';
+          createRoot(document.getElementById('root')).render(React.createElement(EvidenceReport, {
+            assessmentId: 'test-assessment',
+            sessionId: ${JSON.stringify(analysis.session_id)},
+            getToken: () => 'test-bearer',
+            result: {
+              movement: 'squat', mode: 'live', view: 'side',
+              reps: 0, frames: [], findings: [], captureQuality: { observed: 0, accepted: 0 },
+              backendAnalysis: ${JSON.stringify(analysis)}
+            }
+          }));
+        </script>`);
+      await route.fulfill({ contentType: 'text/html', body: html });
+    });
+    await page.route(url + '/api/movement/predict', async route => {
+      const request = route.request();
+      assert.equal(request.headers().authorization, 'Bearer test-bearer');
+      assert.deepEqual(request.postDataJSON(), {
+        session_id: analysis.session_id,
+        analysis_id: analysis.analysis_id,
+        movement: 'squat',
+        horizon_ms: 1000,
+        data_mode: 'real',
+      });
+      requests++;
+      await route.fulfill({ json: requests === 1 ? { ...forecast, data_mode: 'synthetic' } : forecast });
+    });
+    await openApp(page, url + '/__p3-forecast-test');
+    await page.getByRole('button', { name: 'Request 1-second forecast' }).click();
+    await page.getByText(/P1 forecast unavailable/).waitFor();
+    await page.getByRole('button', { name: 'Retry forecast' }).click();
+    const table = page.getByRole('table', { name: 'Predicted joint angles' });
+    await table.waitFor();
+    assert.match(await table.innerText(), /500 ms.*80°.*85% confidence/s);
+    assert.equal(requests, 2);
+
+    const downloadEvent = page.waitForEvent('download');
+    await page.getByRole('button', { name: /export record/i }).click();
+    const record = JSON.parse(await readFile(await (await downloadEvent).path(), 'utf8'));
+    assert.deepEqual(record.backend_forecast, forecast);
+  } finally {
+    await page.close();
+    await vite.close();
   }
 });
 

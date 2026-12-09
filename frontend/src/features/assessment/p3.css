@@ -23,7 +23,7 @@
   color: var(--ivory);
   font: 15px/1.55 var(--body);
   position: relative;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 .p3-root::before {
@@ -1300,4 +1300,42 @@
   .p3-movement-body { padding: 10px 12px; }
   .p3-movement-body p { margin: 6px 0; }
   .p3-movement-meta { flex-wrap: wrap; }
+}
+
+.p3-forecast-table {
+  width: 100%;
+  margin-top: 12px;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 0.875rem;
+}
+
+.p3-forecast-table caption {
+  text-align: left;
+  font-weight: 700;
+  padding-block: 6px;
+}
+
+.p3-forecast-table th,
+.p3-forecast-table td {
+  padding: 6px 4px;
+  border-bottom: 1px solid currentColor;
+  overflow-wrap: anywhere;
+}
+
+.p3-frame-controls {
+  display: flex;
+  gap: 4px;
+}
+
+.p3-frame-controls .p3-btn {
+  min-width: 36px;
+  padding-inline: 8px;
+}
+
+@media (min-width: 981px) and (min-height: 760px) {
+  .p3-evidence .p3-lab-layout > .p3-viewport {
+    position: sticky;
+    top: 16px;
+  }
 }

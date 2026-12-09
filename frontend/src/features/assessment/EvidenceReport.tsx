@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { captureQualityPercent, MOVEMENTS_META, nearestFrameIndex } from './p3Logic.ts';
-import { emitAssessmentComplete } from './p3Api.ts';
+import { emitAssessmentComplete, requestMovementForecast, type TokenProvider } from './p3Api.ts';
+import type { ForecastResponse } from '../../types/contracts.ts';
 import type { CompletedAssessment } from './p3Types.ts';
 
 const SKELETON_LINKS: Array<[number, number]> = [
@@ -27,6 +28,7 @@ interface EvidenceReportProps {
   sessionId: string;
   result: CompletedAssessment;
   onReassess: () => void;
+  getToken?: TokenProvider;
 }
 
 export function EvidenceReport({
@@ -34,11 +36,17 @@ export function EvidenceReport({
   sessionId,
   result,
   onReassess,
+  getToken,
 }: EvidenceReportProps) {
   const [index, setIndex] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [handoffNotice, setHandoffNotice] = useState('');
   const [replayNotice, setReplayNotice] = useState('');
+  const forecastRequest = useRef<AbortController | null>(null);
+  const [forecast, setForecast] = useState<ForecastResponse | null>(null);
+  const [forecastStatus, setForecastStatus] = useState<'idle' | 'loading' | 'unavailable'>('idle');
+  useEffect(() => () => forecastRequest.current?.abort(), []);
+
   const quality = captureQualityPercent(result.captureQuality.observed, result.captureQuality.accepted);
 
   const frames = result.frames;
@@ -78,6 +86,18 @@ export function EvidenceReport({
     setIndex(best);
   }
 
+  async function loadForecast() {
+    if (!measured || result.mode !== 'live' || forecastRequest.current) return;
+    const request = new AbortController();
+    forecastRequest.current = request;
+    setForecastStatus('loading');
+    const response = await requestMovementForecast(measured, request.signal, getToken).catch(() => null);
+    if (request.signal.aborted) return;
+    forecastRequest.current = null;
+    setForecast(response);
+    setForecastStatus(response ? 'idle' : 'unavailable');
+  }
+
   function handleExport() {
     const payload = {
       schema_version: 1,
@@ -92,6 +112,7 @@ export function EvidenceReport({
       findings: result.findings,
       frames: result.frames,
       backend_analysis: result.backendAnalysis,
+      backend_forecast: forecast,
       capture_quality: result.captureQuality,
       disclaimer: 'Experimental preventive screening record. Not medical diagnosis or clearance.',
     };
@@ -204,6 +225,16 @@ export function EvidenceReport({
               }}
               style={{ flex: 1, minWidth: 100 }}
             />
+            <div className="p3-frame-controls">
+              <button type="button" className="p3-btn" aria-label="Previous frame" disabled={index === 0} onClick={() => {
+                setPlaying(false);
+                setIndex(index - 1);
+              }}>←</button>
+              <button type="button" className="p3-btn" aria-label="Next frame" disabled={index >= frames.length - 1} onClick={() => {
+                setPlaying(false);
+                setIndex(index + 1);
+              }}>→</button>
+            </div>
             <span className="p3-mono">
               {frames.length ? `${index + 1} / ${frames.length}` : '0 / 0'}
             </span>
@@ -328,6 +359,41 @@ export function EvidenceReport({
                 </>
               )}
             </div>
+            {result.mode === 'live' && measured && (
+              <section className="p3-field-engine" aria-label="P1 movement forecast">
+                <h3>Movement forecast</h3>
+                {!forecast && (
+                  <button type="button" className="p3-btn" disabled={forecastStatus === 'loading'} onClick={loadForecast}>
+                    {forecastStatus === 'unavailable' ? 'Retry forecast' : 'Request 1-second forecast'}
+                  </button>
+                )}
+                {forecastStatus === 'loading' && <p role="status">Requesting P1 forecast…</p>}
+                {forecastStatus === 'unavailable' && <p role="status">P1 forecast unavailable. Your measured evidence is still available.</p>}
+                {forecast?.outcome === 'abstained' && <p>P1 withheld the prediction. {forecast.reason} · {confidence(forecast.confidence)}</p>}
+                {forecast?.outcome === 'predicted' && (
+                  <>
+                    <p>Predicted movement over {(forecast.horizon_ms / 1000).toFixed(2)} s after the final captured frame · {confidence(forecast.confidence)}</p>
+                    {forecast.deterioration && <p>{forecast.deterioration.explanation} · {confidence(forecast.deterioration.confidence)}</p>}
+                    {forecast.points.length > 0 && (
+                      <table className="p3-forecast-table">
+                        <caption>Predicted joint angles</caption>
+                        <thead><tr><th scope="col">Offset</th><th scope="col">Joint</th><th scope="col">Angle</th><th scope="col">Uncertainty</th></tr></thead>
+                        <tbody>
+                          {forecast.points.flatMap((point, pointIndex) => point.joint_angles.map((angle, angleIndex) => (
+                            <tr key={pointIndex + '-' + angleIndex}>
+                              <td>+{point.offset_ms} ms</td>
+                              <td>{angle.joint} · {angle.side}</td>
+                              <td>{angle.angle_degrees === null ? 'Unavailable' : angle.angle_degrees + '°'}</td>
+                              <td>{confidence(angle.confidence)}</td>
+                            </tr>
+                          )))}
+                        </tbody>
+                      </table>
+                    )}
+                  </>
+                )}
+              </section>
+            )}
             <div className="p3-actions">
               <button type="button" className="p3-btn primary" onClick={handleExport}>
                 Export Record (JSON)

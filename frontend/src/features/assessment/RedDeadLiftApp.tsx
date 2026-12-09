@@ -363,6 +363,7 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
 
         {screen === 5 && completed && (
           <EvidenceReport
+            getToken={getToken}
             assessmentId={completed.assessmentId}
             sessionId={completed.sessionId}
             result={completed}
