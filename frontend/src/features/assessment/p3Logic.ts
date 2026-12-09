@@ -134,6 +134,7 @@ export function evaluateLocalSafety(draft: OnboardingDraft): SafetyDecision {
   }
 
   if (
+    !draft.consent ||
     draft.worsening ||
     draft.restrictions.trim().length > 0 ||
     draft.injuryHistory.trim().length > 0 ||
@@ -141,6 +142,7 @@ export function evaluateLocalSafety(draft: OnboardingDraft): SafetyDecision {
     draft.painRegions.length > 0
   ) {
     const reasons: string[] = [];
+    if (!draft.consent) reasons.push('Consent has not been granted.');
     if (draft.painLevel > 0 || draft.painRegions.length > 0) {
       reasons.push(
         `Current discomfort reported (${draft.painRegions.join(', ') || 'unspecified'}, ${draft.painLevel}/10).`,
@@ -218,9 +220,9 @@ export function isMovementAllowed(
   safety: SafetyDecision | null,
   movement: Movement,
 ): boolean {
-  if (!safety) return false;
+  if (!safety || !safety.critical_information_complete) return false;
   if (safety.status !== 'eligible' && safety.status !== 'caution') return false;
-  return safety.permitted_movements.includes(movement);
+  return safety.permitted_movements.includes(movement) && !safety.restricted_movements.includes(movement);
 }
 
 function pointQuality(p: NormalizedPoint | undefined): number {
@@ -233,6 +235,7 @@ function pointQuality(p: NormalizedPoint | undefined): number {
 export function inspectCapture(
   landmarks: NormalizedPoint[],
   view: LocalView,
+  lockedSide?: 'left' | 'right' | null,
 ): CaptureInspection {
   const groups =
     view === 'front'
@@ -244,7 +247,7 @@ export function inspectCapture(
   const scores = groups.map((ids) =>
     ids.length ? Math.min(...ids.map((id) => pointQuality(landmarks[id]))) : 0,
   );
-  const bestIdx = scores.indexOf(Math.max(...scores));
+  const bestIdx = view === 'side' && lockedSide ? (lockedSide === 'left' ? 0 : 1) : scores.indexOf(Math.max(...scores));
   const bestGroup = groups[bestIdx];
   const joints = bestGroup.map((id) => {
     const q = pointQuality(landmarks[id]);
@@ -305,9 +308,10 @@ export function computeSideKneeAngle(
   view: LocalView,
   width: number,
   height: number,
+  lockedSide?: 'left' | 'right' | null,
 ): number | null {
   if (view !== 'side' || width <= 0 || height <= 0) return null;
-  const inspection = inspectCapture(landmarks, 'side');
+  const inspection = inspectCapture(landmarks, 'side', lockedSide);
   if (!inspection.usable) return null;
   const ids = inspection.side === 'right' ? [24, 26, 28] : [23, 25, 27];
   const pts = ids.map((id) => ({
@@ -315,6 +319,11 @@ export function computeSideKneeAngle(
     y: landmarks[id].y * height,
   }));
   return computeAngle(pts[0], pts[1], pts[2]);
+}
+
+export function captureQualityPercent(observed: number, accepted: number): number | null {
+  if (!Number.isFinite(observed) || !Number.isFinite(accepted) || observed <= 0 || accepted < 0 || accepted > observed) return null;
+  return Math.round(100 * accepted / observed);
 }
 
 export function appendReplay(
@@ -355,7 +364,7 @@ export function toContractLandmarkFrames(
   dataMode: 'real' | 'synthetic',
 ): LandmarkFrame[] {
   return frames.map((f, idx) => ({
-    captured_at: new Date(Date.now() + f.timestamp_ms).toISOString(),
+    captured_at: f.capturedAt ?? new Date(Date.now() - (frames[frames.length - 1].timestamp_ms - f.timestamp_ms)).toISOString(),
     frame_index: idx,
     coordinate_system: 'image_normalized_mediapipe',
     orientation: {
