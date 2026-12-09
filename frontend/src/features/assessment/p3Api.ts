@@ -7,13 +7,15 @@ import type {
   SafetyDecision,
   ScreeningResponse,
 } from '../../types/contracts.ts';
-import { evaluateLocalSafety, toContractLandmarkFrames } from './p3Logic.ts';
+import { evaluateLocalSafety, isMovementAllowed, toContractLandmarkFrames, validateOnboarding } from './p3Logic.ts';
 import type { AssessmentBundle, LocalFrame, LocalView, OnboardingDraft } from './p3Types.ts';
 
-function getClient() {
+export type TokenProvider = () => string | null | undefined;
+
+function getClient(getToken?: TokenProvider) {
   try {
     return createConfiguredApiClient({
-      getToken: () => null,
+      getToken,
       timeoutMs: 3500,
     });
   } catch {
@@ -23,11 +25,17 @@ function getClient() {
 
 export async function submitOnboardingAndSafety(
   draft: OnboardingDraft,
+  getToken?: TokenProvider,
 ): Promise<AssessmentBundle> {
-  const client = getClient();
-  const dataMode = 'synthetic' as const;
+  const invalid = validateOnboarding(draft);
+  if (invalid) throw new Error(invalid);
+  const local = evaluateLocalSafety(draft);
+  const fallback: AssessmentBundle = { safety: local, screening: null, sourceMode: 'synthetic_fallback' };
+  if (local.status !== 'eligible' && local.status !== 'caution') return fallback;
+  const client = getClient(getToken);
+  const dataMode = 'real' as const;
 
-  if (client && client.mode === 'mock') {
+  if (client?.mode === 'real' && getToken?.()) {
     const now = new Date().toISOString();
     const profileReq: ProfileRequest = {
       training: {
@@ -81,6 +89,7 @@ export async function submitOnboardingAndSafety(
 
       if (safetyRes.status === 'success') {
         const safety: SafetyDecision = safetyRes.data;
+        if (safety.data_mode !== 'real' || !Array.isArray(safety.permitted_movements) || !Array.isArray(safety.restricted_movements)) throw new Error('Invalid safety response.');
         let screening: ScreeningResponse | null = null;
         if (safety.status === 'eligible' || safety.status === 'caution') {
           const screenRes = await client.request('generateScreening', {
@@ -91,22 +100,24 @@ export async function submitOnboardingAndSafety(
               data_mode: dataMode,
             },
           });
-          if (screenRes.status === 'success') {
+          if (screenRes.status === 'success' && screenRes.data.data_mode === 'real') {
             screening = screenRes.data;
+            if (screening.status === 'blocked') return { safety: screening.safety, screening, sourceMode: 'api' };
           }
+        }
+        if (safety.status === 'eligible' || safety.status === 'caution') {
+          if (screening?.status !== 'ready') return fallback;
+          const ready = screening;
+          const permitted = safety.permitted_movements.filter(m => isMovementAllowed(safety, m) && isMovementAllowed(ready.safety, m) && ready.sessions.some(s => s.movement === m && s.data_mode === 'real'));
+          return { safety: { ...ready.safety, permitted_movements: permitted }, screening: ready, sourceMode: 'api' };
         }
         return { safety, screening, sourceMode: 'api' };
       }
     }
   }
 
-  // Fallback to conservative local synthetic safety evaluation
-  const safety = evaluateLocalSafety(draft);
-  return {
-    safety,
-    screening: null,
-    sourceMode: 'synthetic_fallback',
-  };
+  // Offline or unauthenticated: synthetic playback only.
+  return fallback;
 }
 
 export async function analyzeCapturedBatch(
@@ -115,9 +126,10 @@ export async function analyzeCapturedBatch(
   view: LocalView,
   frames: LocalFrame[],
   signal?: AbortSignal,
+  getToken?: TokenProvider,
 ): Promise<AnalysisResponse | null> {
-  const client = getClient();
-  if (!client || client.mode !== 'mock' || frames.length === 0) {
+  const client = getClient(getToken);
+  if (!client || client.mode !== 'real' || !getToken?.() || frames.length === 0) {
     return null;
   }
   const res = await client.request(
@@ -126,15 +138,15 @@ export async function analyzeCapturedBatch(
       body: {
         session_id: sessionId,
         movement,
-        frames: toContractLandmarkFrames(frames, view, 'synthetic'),
+        frames: toContractLandmarkFrames(frames, view, 'real'),
         baseline_id: null,
         wearable: null,
-        data_mode: 'synthetic',
+        data_mode: 'real',
       },
     },
     { signal },
   );
-  return res.status === 'success' ? res.data : null;
+  return res.status === 'success' && res.data.data_mode === 'real' && res.data.session_id === sessionId && res.data.movement === movement ? res.data : null;
 }
 
 export function emitVoiceCue(
