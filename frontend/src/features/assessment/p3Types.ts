@@ -52,6 +52,7 @@ export interface CalibrationState {
 
 export interface LocalFrame {
   timestamp_ms: number;
+  capturedAt?: string;
   landmarks: NormalizedPoint[];
   aspect: number;
   angle: number | null;
@@ -78,4 +79,5 @@ export interface CompletedAssessment {
   frames: LocalFrame[];
   findings: LocalFinding[];
   backendAnalysis: AnalysisResponse | null;
+  captureQuality: { observed: number; accepted: number };
 }
