@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "test:api": "node --test tests/api-client.test.ts",
+    "test:api": "node --test tests/api-client.test.ts tests/supabase.test.ts",
     "preview": "vite preview"
   },
   "dependencies": {
