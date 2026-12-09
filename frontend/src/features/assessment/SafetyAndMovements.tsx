@@ -110,6 +110,7 @@ export function SafetyAndMovements({
               type="button"
               className="p3-choice-btn"
               aria-pressed={selectedView === 'front'}
+              disabled={sourceMode !== 'api'}
               onClick={() => onSelectView('front')}
               style={{ minWidth: 110, padding: '8px 12px' }}
             >
@@ -120,7 +121,7 @@ export function SafetyAndMovements({
 
         <div className="p3-movement-grid">
           {MOVEMENTS_META.map((m) => {
-            const allowed = !blocked && m.supported && isMovementAllowed(safety, m.id);
+            const allowed = !blocked && m.supported && (sourceMode === 'api' || m.id === 'squat') && isMovementAllowed(safety, m.id);
             const active = selectedMovement === m.id && allowed;
             return (
               <button
@@ -155,7 +156,7 @@ export function SafetyAndMovements({
           <button
             type="button"
             className="p3-btn primary"
-            disabled={blocked || !isMovementAllowed(safety, selectedMovement)}
+            disabled={blocked || !isMovementAllowed(safety, selectedMovement) || (sourceMode !== 'api' && (selectedMovement !== 'squat' || selectedView !== 'side'))}
             onClick={onProceed}
           >
             Enter Calibration &amp; Lab →
