@@ -41,6 +41,7 @@ const output = html
 const noticePaths = [
   'src/features/assessment/art/Alfa-Slab-One-OFL.txt',
   'src/features/assessment/art/Barlow-Condensed-OFL.txt',
+  'src/features/assessment/art/Source-Sans-3-OFL.txt',
   'node_modules/react/LICENSE',
   'node_modules/react-dom/LICENSE',
   'node_modules/scheduler/LICENSE',

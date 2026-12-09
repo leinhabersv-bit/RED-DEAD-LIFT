@@ -1,6 +1,11 @@
 import type { Movement, SafetyDecision, ScreeningStep } from '../../types/contracts.ts';
 import { isMovementAllowed, MOVEMENTS_META } from './p3Logic.ts';
 import type { LocalView } from './p3Types.ts';
+import squatArt from './art/movement-squat.webp';
+import lungeArt from './art/movement-lunge.webp';
+import runningArt from './art/movement-run.webp';
+import jumpArt from './art/movement-land.webp';
+import hingeArt from './art/movement-hinge.webp';
 
 interface SafetyAndMovementsProps {
   stage: 'safety' | 'movement';
@@ -15,36 +20,13 @@ interface SafetyAndMovementsProps {
   onProceed: () => void;
 }
 
-function MovementIllustration({ id }: { id: Movement }) {
-  const paths: Record<Movement, string> = {
-    squat: 'M100 22L82 58 106 84 94 112 M82 58L50 86 48 112 M92 38L128 48',
-    lunge: 'M100 22L100 58 134 78 144 112 M100 58L64 94 40 112 M100 38L130 54',
-    deadlift: 'M135 38L84 62 92 90 90 112 M84 62L70 90 69 112 M120 46L144 76',
-    running: 'M100 22L88 57 125 77 108 112 M88 57L57 79 29 73 M95 36L125 48 148 32',
-    jump: 'M100 22L100 55 124 82 119 111 M100 55L74 83 79 111 M100 36L67 14 M100 36L133 14',
-  };
-  return (
-    <svg viewBox="0 0 200 124" aria-hidden="true">
-      <circle cx="100" cy="60" r="46" fill="#FFB900" opacity="0.9" />
-      <path d="M0 112H200" stroke="#7A5A3A" />
-      <g
-        stroke="#18110E"
-        strokeWidth="8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        fill="none"
-      >
-        <circle
-          cx={id === 'deadlift' ? 142 : 100}
-          cy={id === 'deadlift' ? 25 : 11}
-          r="7.5"
-          fill="#18110E"
-        />
-        <path d={paths[id]} />
-      </g>
-    </svg>
-  );
-}
+const movementArt: Record<Movement, string> = {
+  squat: squatArt,
+  lunge: lungeArt,
+  running: runningArt,
+  jump: jumpArt,
+  deadlift: hingeArt,
+};
 
 export function SafetyAndMovements({
   stage,
@@ -157,8 +139,8 @@ export function SafetyAndMovements({
                 disabled={!allowed}
                 onClick={() => onSelectMovement(m.id, m.defaultView)}
               >
-                <div className="p3-movement-art" data-movement={m.id}>
-                  <MovementIllustration id={m.id} />
+                <div className="p3-movement-art">
+                  <img src={movementArt[m.id]} alt="" decoding="async" />
                 </div>
                 <div className="p3-movement-body">
                   <span className="p3-cap p3-gold">{m.badge}</span>

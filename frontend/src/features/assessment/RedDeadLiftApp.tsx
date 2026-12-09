@@ -59,12 +59,29 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
   const sessionId = selectedSession?.id ?? `${localId}-${movement}`;
   const allowLive = bundle?.sourceMode === 'api' && !!selectedSession && draft.consent && !!getToken?.();
 
-  const navRef = useRef<HTMLElement>(null);
+  const navRef = useRef<HTMLDivElement>(null);
+  const mainRef = useRef<HTMLElement>(null);
+  const chapter = cameraCheck ? 'camera' : screen;
+  const previousChapter = useRef(chapter);
+
   useEffect(() => {
+    if (previousChapter.current === chapter) return;
+    previousChapter.current = chapter;
+
+    const nav = navRef.current;
+    const active = nav?.querySelector('[aria-current="step"]');
+    if (nav && active) {
+      const rail = nav.getBoundingClientRect();
+      const tab = active.getBoundingClientRect();
+      if (tab.left < rail.left || tab.right > rail.right) {
+        const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        nav.scrollBy({ left: tab.left - rail.left - (rail.width - tab.width) / 2, behavior: reduceMotion ? 'instant' : 'smooth' });
+      }
+    }
+
     window.scrollTo({ top: 0, behavior: 'instant' });
-    navRef.current?.querySelector('[aria-current="step"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-    window.scrollTo({ top: 0, behavior: 'instant' });
-  }, [screen, cameraCheck]);
+    mainRef.current?.focus({ preventScroll: true });
+  }, [chapter]);
 
   function invalidateAssessment(nextDraft?: OnboardingDraft) {
     requestVersion.current += 1;
@@ -182,8 +199,8 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
         </div>
       </div>
 
-      <nav className="p3-nav" aria-label="Assessment steps" ref={navRef}>
-        <div className="p3-wrap" style={{ display: 'flex', width: '100%', overflowX: 'auto' }}>
+      <nav className="p3-nav" aria-label="Assessment steps">
+        <div className="p3-wrap p3-nav-rail" ref={navRef}>
           {[
             { id: 0 as const, num: '00', label: 'Overview' },
             { id: 1 as const, num: '01', label: 'Onboarding' },
@@ -206,8 +223,8 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
         </div>
       </nav>
 
-      <main className="p3-wrap p3-stage-main" data-chapter={cameraCheck ? 'camera' : screen}>
-        <div key={cameraCheck ? 'camera' : screen} className="p3-ink-wipe" aria-hidden="true" />
+      <main className="p3-wrap p3-stage-main" data-chapter={chapter} ref={mainRef} tabIndex={-1}>
+        <div key={chapter} className="p3-ink-wipe" aria-hidden="true" />
         {screen === 0 && !cameraCheck && (
           <section className="p3-screen" aria-label="Landing overview">
             <div className="p3-poster">
