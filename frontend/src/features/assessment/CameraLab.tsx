@@ -333,8 +333,11 @@ export function CameraLab({
         if (v.readyState >= 2 && v.currentTime !== lastVideoTime) {
           lastFresh = now;
           lastVideoTime = v.currentTime;
-          let res: ReturnType<PoseLandmarker['detectForVideo']>;
-          try { res = detector.detectForVideo(v, now); } catch { stopAll(); setKneeAngle(null); setIsError(true); setStatusMsg('Pose tracking failed. Retry capture.'); return; }
+          const res = (() => {
+            try { return detector.detectForVideo(v, now); }
+            catch { stopAll(); setKneeAngle(null); setIsError(true); setStatusMsg('Pose tracking failed. Retry capture.'); return null; }
+          })();
+          if (!res) return;
           const rawPts = res.landmarks[0] ?? [];
           if (canvasRef.current) {
             if (rawPts.length) drawPoseOverlay(canvasRef.current, v, rawPts);
