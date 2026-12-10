@@ -1803,15 +1803,32 @@
 }
 
 .p3-workbench .p3-paper .p3-btn.primary:hover:not(:disabled) { background: #aa3e2c; }
-.p3-workbench .p3-paper .p3-btn.primary:disabled { box-shadow: none; }
-
-.p3-workbench .p3-paper .p3-btn.stop {
-  color: #8c291d;
-  background: #f2d7cb;
-  border-color: #ad6453;
+.p3-workbench .p3-paper .p3-btn.primary:disabled {
+  opacity: 1;
+  color: #6c5142;
+  background: #e4d4b9;
+  border-color: #bfa586;
+  box-shadow: none;
 }
 
-.p3-workbench .p3-paper .p3-btn.stop:hover { background: #eac1b1; }
+.p3-workbench .p3-paper .p3-btn:not(.primary):disabled {
+  opacity: 0.78;
+  color: #785b49;
+  background: #efe2c8;
+  border-color: #c5ad8c;
+}
+
+.p3-workbench .p3-paper .p3-btn.stop {
+  color: #7a1b12;
+  background: #f9e1d8;
+  border-color: #b95343;
+}
+
+.p3-workbench .p3-paper .p3-btn.stop:hover {
+  color: #fff4de;
+  background: #922c20;
+  border-color: #7a1b12;
+}
 
 .p3-workbench .p3-capture-summary {
   display: flex;
@@ -1987,12 +2004,26 @@
 }
 
 .p3-camera-controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
   gap: 10px;
-  align-items: stretch;
+}
+
+.p3-controls-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
 }
 
 .p3-camera-controls :is(.p3-btn, .p3-camera-select) {
   min-height: 44px;
+}
+
+.p3-camera-controls .stop {
+  margin-inline-start: auto;
 }
 
 .p3-camera-controls .p3-camera-select {
@@ -2204,15 +2235,23 @@
   }
   .p3-camera-controls {
     display: grid;
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .p3-controls-group {
+    display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
+  }
+  .p3-controls-group :is(.p3-camera-select, .p3-btn.primary) {
+    grid-column: 1 / -1;
   }
   .p3-camera-controls :is(.p3-btn, .p3-camera-select) {
     width: 100%;
     min-height: 44px;
     justify-content: center;
   }
-  .p3-camera-controls :is(.p3-camera-select, .p3-btn.primary, .p3-btn.stop) {
-    grid-column: 1 / -1;
+  .p3-camera-controls .stop {
+    margin-inline-start: 0;
   }
 }
