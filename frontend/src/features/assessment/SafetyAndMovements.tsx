@@ -1,3 +1,4 @@
+import { ShieldAlert, ShieldCheck } from 'lucide-react';
 import type { Movement, SafetyDecision, ScreeningStep } from '../../types/contracts.ts';
 import { isMovementAllowed, MOVEMENTS_META } from './p3Logic.ts';
 import type { LocalView } from './p3Types.ts';
@@ -43,8 +44,17 @@ export function SafetyAndMovements({
   const blocked = !safety.critical_information_complete || (safety.status !== 'eligible' && safety.status !== 'caution');
 
   if (stage === 'safety') {
+    const DecisionIcon = blocked || safety.status === 'caution' ? ShieldAlert : ShieldCheck;
+    const statusLabel = {
+      eligible: 'Eligible',
+      caution: 'Use caution',
+      consult: 'Consult before continuing',
+      urgent: 'Stop the assessment',
+    }[safety.status];
+    const modeText = sourceMode === 'api' ? 'Screening decision' : blocked ? 'Local safety stop' : 'Synthetic demo only';
+
     return (
-      <section className="p3-screen" aria-label="Safety screening">
+      <section className="p3-screen p3-safety-screen" aria-label="Safety screening">
         <div className="p3-screen-head">
           <div>
             <span className="p3-cap p3-gold">Safety check</span>
@@ -52,25 +62,33 @@ export function SafetyAndMovements({
             <p>Review the screening decision before selecting a movement protocol.</p>
           </div>
         </div>
-        <div className={`p3-callout p3-safety-result ${blocked ? 'danger' : 'ok'}`} data-safety={safety.status} role="status">
-          <strong>
-            SAFETY STATUS: {safety.status.toUpperCase()} (
-            {sourceMode === 'api' ? 'CONTRACT API' : blocked ? 'LOCAL SAFETY STOP' : 'SYNTHETIC DEMO ONLY'})
-          </strong>
-          <p>{safety.reasons.join(' ')}</p>
-          {safety.referral && <p>{safety.referral.message}</p>}
-          {safety.alert && <p>{safety.alert.action}</p>}
-          {sourceMode !== 'api' && !blocked && <p>Authenticated screening is unavailable. You can review a generated squat sequence.</p>}
-          {sourceMode === 'api' && !blocked && <p>Permitted: {safety.permitted_movements.map(id => MOVEMENTS_META.find(m => m.id === id)?.title ?? id).join(', ') || 'None'}.</p>}
-          {safety.restrictions.length > 0 && (
-            <ul>{safety.restrictions.map((restriction, index) => (
-              <li key={index}>{restriction.movement ? `${MOVEMENTS_META.find(m => m.id === restriction.movement)?.title ?? restriction.movement} · ` : ''}{restriction.reason}</li>
-            ))}</ul>
-          )}
-        </div>
-        <div className="p3-actions p3-step-actions">
-          <button type="button" className="p3-btn" onClick={onBack}>← Edit Profile</button>
-          <button type="button" className="p3-btn primary" disabled={blocked} onClick={onProceed}>Choose Movement →</button>
+        <div className="p3-panel p3-paper p3-safety-board" data-safety={safety.status}>
+          <div className="p3-safety-decision" role="status">
+            <span className="p3-decision-icon"><DecisionIcon size={25} aria-hidden="true" /></span>
+            <div>
+              <p className="p3-decision-mode">{safety.status} · {modeText}</p>
+              <h2>{statusLabel}</h2>
+            </div>
+          </div>
+          <div className="p3-safety-notes">
+            {safety.reasons.length > 0 && <p>{safety.reasons.join(' ')}</p>}
+            {safety.referral && <p><strong>Next step:</strong> {safety.referral.message}</p>}
+            {safety.alert && safety.alert.action !== safety.referral?.message && <p>{safety.alert.action}</p>}
+            {sourceMode !== 'api' && !blocked && <p>The demo uses a generated squat sequence and does not require a camera.</p>}
+            {sourceMode === 'api' && !blocked && <p><strong>Permitted movements:</strong> {safety.permitted_movements.map(id => MOVEMENTS_META.find(m => m.id === id)?.title ?? id).join(', ') || 'None'}.</p>}
+            {safety.restrictions.length > 0 && (
+              <details className="p3-safety-restrictions">
+                <summary>Movement restrictions</summary>
+                <ul>{safety.restrictions.map((restriction, index) => (
+                  <li key={index}>{restriction.movement ? `${MOVEMENTS_META.find(m => m.id === restriction.movement)?.title ?? restriction.movement} · ` : ''}{restriction.reason}</li>
+                ))}</ul>
+              </details>
+            )}
+          </div>
+          <div className="p3-actions p3-step-actions">
+            <button type="button" className="p3-btn" onClick={onBack}>← Edit profile</button>
+            <button type="button" className="p3-btn primary" disabled={blocked} onClick={onProceed}>Choose movement →</button>
+          </div>
         </div>
       </section>
     );
@@ -85,7 +103,7 @@ export function SafetyAndMovements({
           <p>Choose a movement and review its camera setup.</p>
         </div>
       </div>
-      <div className="p3-panel p3-movement-panel">
+      <div className="p3-panel p3-paper p3-movement-panel">
         <h2>Choose a movement</h2>
         <div className="p3-movement-grid">
           {MOVEMENTS_META.map((m) => {

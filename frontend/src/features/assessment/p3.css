@@ -1619,3 +1619,118 @@
   .p3-replay-controls { grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; }
   .p3-replay-scrubber { grid-area: 1 / 1 / 2 / -1; }
 }
+
+/* Readable, compact stage navigation without a clipped rail on phones. */
+.p3-nav-rail {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 1px;
+  padding-block: 4px;
+  overflow: visible;
+}
+
+.p3-nav button {
+  justify-content: center;
+  min-width: 0;
+  min-height: 42px;
+  padding: 8px;
+  border: 1px solid transparent;
+  letter-spacing: .025em;
+}
+
+.p3-nav button[aria-current='step'] { border-color: #b68962; }
+.p3-nav button:disabled { opacity: .58; }
+
+.p3-intake:not(.p3-intake-wide),
+.p3-safety-screen { max-width: 800px; margin-inline: auto; }
+
+.p3-intake-form > .p3-panel { max-width: none; }
+
+.p3-panel.p3-paper {
+  color: #2e1912;
+  background: repeating-linear-gradient(0deg, #613c1d09 0 1px, transparent 1px 4px), #f7ecd5;
+  border: 3px double #a9835f;
+  box-shadow: 3px 4px #a9835f30;
+}
+
+.p3-paper h2 {
+  font: 400 clamp(1.3rem, 3vw, 1.8rem)/1.2 Rye, Georgia, serif;
+  text-transform: none;
+}
+
+.p3-paper p { color: #5e4337; }
+
+.p3-paper :is(label, legend) { font-size: .95rem; font-weight: 650; }
+
+.p3-paper :is(input:not([type='checkbox']):not([type='range']), select) {
+  color: #2e1912;
+  background: #fffbef;
+  border-color: #ab8767;
+}
+
+.p3-paper input::placeholder { color: #776151; }
+.p3-paper input[type='checkbox'], .p3-paper input[type='range'] { accent-color: #922c20; }
+
+.p3-classification { padding: 0; border: 0; min-width: 0; }
+.p3-classification .p3-choice-row { margin: 8px 0 0; }
+
+.p3-paper .p3-choice-btn {
+  min-height: 44px;
+  background: #fffbef;
+  border-color: #ab8767;
+  color: #4d3023;
+}
+
+.p3-paper .p3-choice-btn[aria-pressed='true'] { background: #922c20; color: #fff5df; border-color: #922c20; }
+.p3-paper .p3-check { padding: 12px; border: 1px solid #c6a280; background: #fff8e7; }
+.p3-paper .p3-field-note { font-size: .82rem; }
+.p3-paper .p3-callout:not(.danger) { background: #fff8e7; color: #432a1c; border-color: #a9835f; }
+.p3-paper .p3-btn:not(.primary), .p3-injury-actions .p3-btn:not(.primary) {
+  color: #532c20;
+  background: #fff8e7;
+  border-color: #a9835f;
+}
+
+.p3-paper .p3-btn:not(.primary):hover, .p3-injury-actions .p3-btn:not(.primary):hover { background: #f0dcc0; }
+.p3-injury-actions { grid-column: 1 / -1; margin-top: 0; }
+.p3-step-actions { border-color: #b9926e; }
+
+.p3-safety-board { --decision: #2f684c; --decision-bg: #e6eddb; }
+.p3-safety-board[data-safety='caution'] { --decision: #783e10; --decision-bg: #f7e4bb; }
+.p3-safety-board[data-safety='consult'] { --decision: #80431f; --decision-bg: #f3decd; }
+.p3-safety-board[data-safety='urgent'] { --decision: #8f281d; --decision-bg: #f2d7cb; }
+
+.p3-safety-decision {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--decision);
+  background: var(--decision-bg);
+  border-inline-start: 4px solid var(--decision);
+  padding: 14px;
+}
+
+.p3-decision-icon { display: grid; flex: none; place-items: center; width: 38px; height: 38px; }
+.p3-safety-decision .p3-decision-mode { color: inherit; font: 700 .72rem/1.4 var(--mono); text-transform: uppercase; }
+.p3-root .p3-safety-decision h2 { margin: 5px 0 0; }
+.p3-safety-notes { display: grid; gap: 10px; padding-top: 16px; }
+.p3-safety-restrictions { padding: 10px 12px; border: 1px solid #c6a280; }
+.p3-safety-restrictions summary { cursor: pointer; font-weight: 700; }
+.p3-safety-restrictions ul { margin: 8px 0 0; padding-inline-start: 20px; }
+
+@media (max-width: 780px) {
+  .p3-nav-rail { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .p3-nav button { min-height: 36px; padding: 5px 3px; gap: 5px; }
+  .p3-nav b { font-size: .66rem; }
+  .p3-intake-wide .p3-grid-2 { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+}
+
+.p3-urgent-notice {
+  padding: 12px;
+  border: 1px solid #aa5545;
+  background: #f2d7cb;
+}
+.p3-urgent-notice p { color: #7d251b; font-weight: 650; }
+.p3-urgent-notice .p3-btn { margin-top: 8px; }
+
+.p3-paper .p3-movement-body p { color: #d0b69a; }

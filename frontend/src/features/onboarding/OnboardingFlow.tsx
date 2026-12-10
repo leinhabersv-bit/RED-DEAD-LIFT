@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { validateOnboarding } from '../assessment/p3Logic.ts';
 import type { OnboardingDraft } from '../assessment/p3Types.ts';
 
@@ -30,6 +30,15 @@ export function OnboardingFlow({
   onSubmit,
 }: OnboardingFlowProps) {
   const [substep, setSubstep] = useState<1 | 2 | 3>(1);
+  const stepHeading = useRef<HTMLHeadingElement>(null);
+  const previousStep = useRef(substep);
+
+  useEffect(() => {
+    if (previousStep.current === substep) return;
+    previousStep.current = substep;
+    stepHeading.current?.focus();
+  }, [substep]);
+
   const [bodyView, setBodyView] = useState<'front' | 'back'>('front');
   const [localError, setLocalError] = useState('');
 
@@ -58,7 +67,7 @@ export function OnboardingFlow({
   }
 
   return (
-    <section className="p3-screen" aria-label="Onboarding">
+    <section className={`p3-screen p3-intake ${substep === 2 ? 'p3-intake-wide' : ''}`} aria-label="Onboarding">
       <div className="p3-screen-head">
         <div>
           <span className="p3-cap p3-gold">Assessment intake</span>
@@ -83,10 +92,10 @@ export function OnboardingFlow({
 
       <form className="p3-intake-form" onSubmit={handleSubmit}>
         {substep === 1 && (
-          <div className="p3-panel">
-            <h2>Activity &amp; Training Background</h2>
-            <div className="p3-field">
-              <label>Classification</label>
+          <div className="p3-panel p3-paper">
+            <h2 ref={stepHeading} tabIndex={-1}>Your training</h2>
+            <fieldset className="p3-field p3-classification">
+              <legend>How do you train?</legend>
               <div className="p3-choice-row">
                 <button
                   type="button"
@@ -94,7 +103,7 @@ export function OnboardingFlow({
                   aria-pressed={draft.classification === 'athlete'}
                   onClick={() => patch('classification', 'athlete')}
                 >
-                  Athlete / Competitive Sport
+                  Competitive sport
                 </button>
                 <button
                   type="button"
@@ -102,10 +111,10 @@ export function OnboardingFlow({
                   aria-pressed={draft.classification === 'non_athlete'}
                   onClick={() => patch('classification', 'non_athlete')}
                 >
-                  General Fitness / Everyday
+                  General fitness
                 </button>
               </div>
-            </div>
+            </fieldset>
 
             <div className="p3-row2">
               <div className="p3-field">
@@ -157,11 +166,11 @@ export function OnboardingFlow({
 
         {substep === 2 && (
           <div className="p3-grid-2">
-            <div className="p3-panel">
-              <h2>Injury History &amp; Flags</h2>
+            <div className="p3-panel p3-paper">
+              <h2 ref={stepHeading} tabIndex={-1}>Injuries and restrictions</h2>
               <div className="p3-field">
                 <label htmlFor="p3-injury">
-                  Previous Injuries (optional — avoid personal identifiers)
+                  Previous injuries
                 </label>
                 <input
                   id="p3-injury"
@@ -169,7 +178,9 @@ export function OnboardingFlow({
                   maxLength={240}
                   placeholder="e.g. Mild left ankle sprain (resolved)"
                   onChange={(e) => patch('injuryHistory', e.target.value)}
+                  aria-describedby="p3-injury-note"
                 />
+                <p id="p3-injury-note" className="p3-field-note">Optional. Leave out names and identifying details.</p>
               </div>
               <div className="p3-field">
                 <label htmlFor="p3-restrict">Current Medical / Activity Restrictions</label>
@@ -199,23 +210,15 @@ export function OnboardingFlow({
                   I have urgent symptoms (severe acute pain, dizziness, inability to bear weight).
                 </span>
               </label>
-              {draft.urgentSymptoms && <div className="p3-callout danger" role="alert">
-                Stop physical testing and seek immediate medical evaluation.
-              </div>}
-              <div className="p3-actions p3-step-actions">
-                <button type="button" className="p3-btn" onClick={() => setSubstep(1)}>
-                  ← Activity
-                </button>
-                <button type="button" className="p3-btn primary" onClick={() => {
-                  if (draft.urgentSymptoms) onSubmit(draft);
-                  else setSubstep(3);
-                }}>
-                  {draft.urgentSymptoms ? 'View Safety Stop' : 'Next: Consent →'}
-                </button>
-              </div>
+              {draft.urgentSymptoms && (
+                <div className="p3-urgent-notice">
+                  <p role="alert">Stop physical testing and seek immediate medical evaluation.</p>
+                  <button type="button" className="p3-btn stop" onClick={() => onSubmit(draft)}>View Safety Stop</button>
+                </div>
+              )}
             </div>
 
-            <div className="p3-panel p3-ledger">
+            <div className="p3-panel p3-ledger p3-paper">
               <span className="p3-cap">Self-Reported Body Map</span>
               <h2 style={{ marginTop: 6 }}>Where does it hurt?</h2>
               <p>Click body regions or chips to mark current discomfort. Leave unselected if pain-free.</p>
@@ -267,12 +270,22 @@ export function OnboardingFlow({
                 <output className="p3-pain-num">{draft.painLevel}</output>
               </div>
             </div>
+            <div className="p3-actions p3-step-actions p3-injury-actions">
+              <button type="button" className="p3-btn" onClick={() => setSubstep(1)}>
+                ← Activity
+              </button>
+              {!draft.urgentSymptoms && (
+                <button type="button" className="p3-btn primary" onClick={() => setSubstep(3)}>
+                  Next: Consent →
+                </button>
+              )}
+            </div>
           </div>
         )}
 
         {substep === 3 && (
-          <div className="p3-panel">
-            <h2>Privacy, Consent &amp; Camera Permissions</h2>
+          <div className="p3-panel p3-paper">
+            <h2 ref={stepHeading} tabIndex={-1}>Camera consent</h2>
             <div className="p3-callout">
               <strong>Camera privacy</strong>
               <p>Your browser processes video locally. Raw video stays on this device. The replay uses skeletal landmarks held in memory.</p>
