@@ -6,7 +6,16 @@ integrated staging, authenticated data, and production each require separate
 approval and evidence. See the [integration audit](INTEGRATION_READINESS.md)
 and [release gates](RELEASE_CHECKLIST.md).
 
-## Recommended topology
+## Current Frontier deployment
+
+[Red Dead Lift Frontier](https://red-dead-lift-frontier.vercel.app/) builds from GitHub's
+`main` branch using the repository-root `vercel.json`. It serves the Vite frontend
+and the public FastAPI health and movement metadata routes on the same origin.
+The assessment supports local camera setup and an explicitly synthetic demo.
+The provider modules and offline tools are available in the repository for
+staging integration. They are not attached to the public assessment or API.
+
+## Proposed staging topology
 
 ```text
 HTTPS browser -> Vercel static React/Vite application

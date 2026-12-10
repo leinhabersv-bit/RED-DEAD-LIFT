@@ -8,6 +8,7 @@ const frontendRoot = fileURLToPath(new URL('.', import.meta.url))
 const publicVariables = [
   'VITE_API_MODE', 'VITE_API_BASE_URL', 'VITE_MOCK_API_BASE_URL', 'VITE_MOCK_SCENARIO',
   'VITE_SUPABASE_URL', 'VITE_SUPABASE_PUBLISHABLE_KEY',
+  'VITE_POSE_WASM_URL', 'VITE_POSE_MODEL_URL', 'VITE_POSE_DELEGATE',
 ]
 const providerSecrets = ['ADAPTION_API_KEY', 'ELEVENLABS_API_KEY']
 

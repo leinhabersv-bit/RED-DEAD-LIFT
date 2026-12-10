@@ -97,6 +97,9 @@ test("a compiled browser entry exposes the publishable key and excludes backend 
         const result = viteBuild(root, {
             SUPABASE_SECRET_KEY: secret, VITE_UNLISTED_FIXTURE: unlisted,
             ADAPTION_API_KEY: adaptionCanary, ELEVENLABS_API_KEY: elevenCanary,
+            VITE_POSE_WASM_URL: '/pose-fixture/wasm',
+            VITE_POSE_MODEL_URL: '/pose-fixture/pose.task',
+            VITE_POSE_DELEGATE: 'GPU',
         });
         assert.ifError(result.error);
         assert.equal(result.status, 0, result.stderr);
@@ -104,6 +107,9 @@ test("a compiled browser entry exposes the publishable key and excludes backend 
         const output = readdirSync(assets).filter(file => file.endsWith(".js"))
             .map(file => readFileSync(join(assets, file), "utf-8")).join("\n");
         assert.ok(output.includes(publishable));
+        assert.ok(output.includes('/pose-fixture/wasm'));
+        assert.ok(output.includes('/pose-fixture/pose.task'));
+        assert.ok(/["'\x60]GPU["'\x60]/.test(output), "The browser build includes the configured pose delegate");
         assert.ok(!output.includes(secret));
         assert.ok(!output.includes(unlisted));
         assert.ok(!output.includes(adaptionCanary));
