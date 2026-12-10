@@ -1,26 +1,33 @@
 
-from fastapi import FastAPI
+from pathlib import Path
+
+from fastapi import APIRouter, FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
-app = FastAPI(
-    title="SafeMove API",
-    description="Personalized movement intelligence platform",
-    version="0.1.0"
+from .integrations.adaption.provider import CoachingProvider, coaching_provider_from_env
+from .integrations.elevenlabs.provider import ElevenLabsSpeech
+from .integrations.router import create_integration_router
+from .longitudinal.analysis import LongitudinalRules
+from .longitudinal.router import create_longitudinal_router
+from .personalization.data_access import SupabaseAccess
+from .personalization.recommendation_router import create_recommendation_router
+from .personalization.recommendation_schemas import PracticeLibrary
+from .personalization.repository import (
+    InMemoryUserIntelligenceRepository,
+    RepositoryUnavailableError,
+    UserIntelligenceRepository,
 )
+from .personalization.router import create_user_intelligence_router
+from .personalization.safe_gate import SafeGate, SafetyRules
+from .personalization.screening_router import create_screening_router
+from .personalization.sport_dna import SportDNA
+from .reports.router import create_report_router
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173",
-        "http://127.0.0.1:5173"
-    ],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"]
-)
+info_router = APIRouter()
 
 
-@app.get("/")
+@info_router.get("/")
 def root():
     return {
         "message": "Welcome to SafeMove",
@@ -29,7 +36,7 @@ def root():
     }
 
 
-@app.get("/health")
+@info_router.get("/health")
 def health():
     return {
         "status": "healthy",
@@ -37,23 +44,90 @@ def health():
     }
 
 
-@app.get("/api/info")
-def project_info():
-    return {
+@info_router.get("/api/info")
+def project_info(request: Request, response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    info = {
         "name": "SafeMove",
         "tagline": "Predict. Prevent. Perform.",
-        "movements": [
-            "Squat",
-            "Lunge",
-            "Running",
-            "Jump",
-            "Deadlift"
-        ],
-        "integrations": {
-            "adaption_ai": "pending",
-            "elevenlabs": "pending",
-            "supabase": "pending"
-        }
+        "movements": ["Squat", "Lunge", "Running", "Jump", "Deadlift"],
+        "integrations": {"adaption_ai": "pending", "elevenlabs": "pending", "supabase": "pending"},
     }
+    if not request.app.state.enable_personalization:
+        return info
+
+    coaching = request.app.state.coaching_provider.status
+    speech = request.app.state.speech_provider.status
+    return {
+        **info,
+        "integrations": {"adaption_ai": coaching.state, "elevenlabs": speech.state, "supabase": "pending"},
+        "provider_status": {"adaption_ai": coaching, "elevenlabs": speech},
+    }
+
+
+def create_app(
+    repository: UserIntelligenceRepository | None = None,
+    sport_dna: SportDNA | None = None,
+    *,
+    enable_personalization: bool = True,
+    safety_rules: SafetyRules | None = None,
+    supabase: SupabaseAccess | None = None,
+    practice_library: PracticeLibrary | None = None,
+    longitudinal_rules: LongitudinalRules | None = None,
+    coaching_provider: CoachingProvider | None = None,
+    speech_provider: ElevenLabsSpeech | None = None,
+) -> FastAPI:
+    if repository is not None and supabase is not None:
+        raise ValueError("Choose one data adapter.")
+    app = FastAPI(
+        title="SafeMove API",
+        description="Personalized movement intelligence platform",
+        version="0.1.0",
+    )
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+        expose_headers=["Content-Disposition"],
+    )
+    app.state.enable_personalization = enable_personalization
+    app.include_router(info_router)
+    if not enable_personalization:
+        return app
+
+    app.state.supabase = supabase if supabase is not None or repository is not None else SupabaseAccess.from_environment()
+    app.state.repository = repository
+    if repository is None and app.state.supabase is None:
+        app.state.repository = InMemoryUserIntelligenceRepository()
+    app.state.coaching_provider = coaching_provider if coaching_provider is not None else coaching_provider_from_env()
+    app.state.speech_provider = speech_provider if speech_provider is not None else ElevenLabsSpeech.from_env()
+
+    @app.exception_handler(RepositoryUnavailableError)
+    def repository_unavailable(request: Request, error: RepositoryUnavailableError) -> JSONResponse:
+        return JSONResponse(
+            status_code=503,
+            content={"code": "data_unavailable", "message": "SafeMove data is temporarily unavailable."},
+        )
+
+    sport_dna = sport_dna if sport_dna is not None else SportDNA()
+    safe_gate = SafeGate(safety_rules or SafetyRules())
+    if practice_library is None:
+        practice_library = PracticeLibrary.load(Path(__file__).with_name("personalization") / "practice_library.json")
+    app.include_router(create_user_intelligence_router(sport_dna, safe_gate))
+    app.include_router(create_screening_router(safe_gate, sport_dna))
+    app.include_router(create_recommendation_router(safe_gate, sport_dna, practice_library))
+    longitudinal_rules = longitudinal_rules or LongitudinalRules()
+    app.include_router(create_longitudinal_router(safe_gate, sport_dna, longitudinal_rules))
+    app.include_router(create_report_router(safe_gate, longitudinal_rules))
+    app.include_router(create_integration_router(
+        safe_gate, sport_dna, practice_library, app.state.coaching_provider, app.state.speech_provider,
+    ))
+    return app
+
+
+# Keep the public app on the agreed contract until the P2 and client contracts align.
+app = create_app(enable_personalization=False)
 
 

@@ -1,0 +1,165 @@
+{
+  "version": "synthetic-v1",
+  "practices": [
+    {
+      "id": "supported_shallow_squat",
+      "assessment_movement": "squat",
+      "finding_codes": [
+        "bilateral_asymmetry",
+        "movement_instability",
+        "limited_range_of_motion",
+        "movement_control_deviation",
+        "repetition_inconsistency",
+        "movement_deterioration"
+      ],
+      "required_movements": [],
+      "contraindicated_regions": ["lower_back", "hip", "groin", "thigh", "knee", "lower_leg", "ankle", "foot", "wrist", "hand", "forearm", "elbow", "shoulder"],
+      "details": {
+        "name": "Supported shallow squat",
+        "objective": "Practice a steady lowering and standing rhythm.",
+        "instructions": [
+          "Stand near a stable counter and use it lightly for support.",
+          "Bend your hips and knees a little, then stand tall again."
+        ],
+        "suggested_amount": {
+          "repetitions": 4
+        },
+        "rest_guidance": "Pause after the practice. Rest until you feel ready before any repeat.",
+        "progression_conditions": [
+          "Consider more repetitions once you can finish the current amount comfortably and steadily."
+        ],
+        "safety_restrictions": [
+          "Keep the squat shallow and unloaded."
+        ]
+      }
+    },
+    {
+      "id": "supported_split_stance_bend",
+      "assessment_movement": "lunge",
+      "finding_codes": [
+        "bilateral_asymmetry",
+        "movement_instability",
+        "limited_range_of_motion",
+        "movement_control_deviation",
+        "repetition_inconsistency",
+        "movement_deterioration"
+      ],
+      "required_movements": [],
+      "contraindicated_regions": ["lower_back", "hip", "groin", "thigh", "knee", "lower_leg", "ankle", "foot", "wrist", "hand", "forearm", "elbow", "shoulder"],
+      "details": {
+        "name": "Supported split-stance bend",
+        "objective": "Practice a small, steady bend with one foot ahead of the other.",
+        "instructions": [
+          "Use a stable counter for support and place one foot ahead of the other.",
+          "Bend both knees a little, stand back up, then change stance when steady."
+        ],
+        "suggested_amount": {
+          "repetitions": 4
+        },
+        "rest_guidance": "Pause after the practice. Rest until you feel ready before any repeat.",
+        "progression_conditions": [
+          "Consider more repetitions once you can finish the current amount comfortably and steadily on both sides."
+        ],
+        "safety_restrictions": [
+          "Use four repetitions total, two with each foot forward. Keep both feet planted."
+        ]
+      }
+    },
+    {
+      "id": "easy_walking_rhythm",
+      "assessment_movement": "running",
+      "finding_codes": [
+        "bilateral_asymmetry",
+        "movement_instability",
+        "limited_range_of_motion",
+        "movement_control_deviation",
+        "repetition_inconsistency",
+        "movement_deterioration"
+      ],
+      "required_movements": [],
+      "contraindicated_regions": ["lower_back", "hip", "groin", "thigh", "knee", "lower_leg", "ankle", "foot"],
+      "details": {
+        "name": "Easy walking rhythm",
+        "objective": "Practice even step timing at an easy walking pace.",
+        "instructions": [
+          "Walk on a level, clear surface at an easy pace.",
+          "Let each step land at a steady rhythm and end the walk if the rhythm becomes hard to maintain."
+        ],
+        "suggested_amount": {
+          "duration_seconds": 20
+        },
+        "rest_guidance": "Pause after the practice. Rest until you feel ready before any repeat.",
+        "progression_conditions": [
+          "Consider a longer walk once you can finish the current duration comfortably and at a steady pace."
+        ],
+        "safety_restrictions": [
+          "Keep the practice at walking pace on a level surface."
+        ]
+      }
+    },
+    {
+      "id": "landing_position_rehearsal",
+      "assessment_movement": "jump",
+      "finding_codes": [
+        "bilateral_asymmetry",
+        "movement_instability",
+        "limited_range_of_motion",
+        "movement_control_deviation",
+        "repetition_inconsistency",
+        "movement_deterioration"
+      ],
+      "required_movements": ["squat"],
+      "contraindicated_regions": ["lower_back", "hip", "groin", "thigh", "knee", "lower_leg", "ankle", "foot"],
+      "details": {
+        "name": "Landing position rehearsal",
+        "objective": "Practice a steady landing position with both feet on the floor.",
+        "instructions": [
+          "Stand with both feet on the floor and soften your hips and knees a little.",
+          "Pause in the position, then stand up smoothly before the next repetition."
+        ],
+        "suggested_amount": {
+          "repetitions": 4
+        },
+        "rest_guidance": "Pause after the practice. Rest until you feel ready before any repeat.",
+        "progression_conditions": [
+          "Consider more rehearsals once you can hold a steady position comfortably on every repetition."
+        ],
+        "safety_restrictions": [
+          "Keep both feet on the floor throughout and keep knee bend comfortable."
+        ]
+      }
+    },
+    {
+      "id": "unloaded_hip_hinge",
+      "assessment_movement": "deadlift",
+      "finding_codes": [
+        "bilateral_asymmetry",
+        "movement_instability",
+        "limited_range_of_motion",
+        "movement_control_deviation",
+        "repetition_inconsistency",
+        "movement_deterioration"
+      ],
+      "required_movements": [],
+      "contraindicated_regions": ["lower_back", "hip", "groin", "thigh", "knee", "lower_leg", "ankle", "foot", "upper_back"],
+      "details": {
+        "name": "Unloaded hip hinge",
+        "objective": "Practice a steady hip hinge without external load.",
+        "instructions": [
+          "Stand with feet comfortably apart and soften your knees.",
+          "Move your hips back a little, then return to standing at the same steady pace."
+        ],
+        "suggested_amount": {
+          "repetitions": 4
+        },
+        "rest_guidance": "Pause after the practice. Rest until you feel ready before any repeat.",
+        "progression_conditions": [
+          "Consider more repetitions once each unloaded hinge feels comfortable and stays steady."
+        ],
+        "safety_restrictions": [
+          "Keep the hinge unloaded and within a comfortable range."
+        ]
+      }
+    }
+  ]
+}

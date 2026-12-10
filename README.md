@@ -9,6 +9,18 @@
 - [Draft API contracts, validation, and team handoff](contracts/API_CONTRACTS.md)
 - [Independent mock development and scenario guide](docs/MOCK_DEVELOPMENT.md)
 - [Team readiness, branch plan, onboarding, and Codex prompts](docs/TEAM_READINESS.md)
+- [Secure Supabase setup and connectivity verification](docs/SUPABASE_SETUP.md)
+- [Authentication and authorization handoff](docs/AUTHENTICATION.md)
+- [Database architecture proposal](docs/DATABASE_ARCHITECTURE.md)
+- [Database migration and local validation plan](docs/DATABASE_MIGRATION_PLAN.md)
+- [Database and private Storage security matrix](docs/DATABASE_SECURITY_MATRIX.md)
+
+- [Onboarding and movement assessment](docs/P3_INTEGRATION.md)
+- [Personalization and user intelligence API](docs/user-intelligence-api.md)
+- [Screening and movement guidance API](docs/movement-guidance-api.md)
+- [Longitudinal progress API](docs/longitudinal-progress-api.md)
+- [Coaching and voice integration](docs/external-ai-integration.md)
+- [Assessment PDF downloads](docs/reports-api.md)
 
 ## Mock development quick start
 

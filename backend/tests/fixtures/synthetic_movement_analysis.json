@@ -1,0 +1,93 @@
+{
+  "source": "synthetic",
+  "contract": "proposed P1 analysis input for SafeMove P2 Milestone 3",
+  "analyses": [
+    {
+      "movement": "squat",
+      "phase": "ascent",
+      "reps": 4,
+      "confidence": 0.94,
+      "status": "ok",
+      "metrics": {},
+      "findings": [
+        {
+          "code": "bilateral_asymmetry",
+          "confidence": 0.92
+        },
+        {
+          "code": "limited_range_of_motion",
+          "confidence": 0.86
+        }
+      ],
+      "forecast": null
+    },
+    {
+      "movement": "lunge",
+      "phase": "bottom",
+      "reps": 4,
+      "confidence": 0.91,
+      "status": "ok",
+      "metrics": {},
+      "findings": [
+        {
+          "code": "movement_instability",
+          "confidence": 0.88
+        }
+      ],
+      "forecast": null
+    },
+    {
+      "movement": "running",
+      "phase": "stance",
+      "reps": 8,
+      "confidence": 0.93,
+      "status": "ok",
+      "metrics": {},
+      "findings": [
+        {
+          "code": "repetition_inconsistency",
+          "confidence": 0.87
+        },
+        {
+          "code": "movement_deterioration",
+          "confidence": 0.88
+        }
+      ],
+      "forecast": null
+    },
+    {
+      "movement": "jump",
+      "phase": "landing",
+      "reps": 3,
+      "confidence": 0.9,
+      "status": "ok",
+      "metrics": {},
+      "findings": [
+        {
+          "code": "movement_control_deviation",
+          "confidence": 0.89
+        }
+      ],
+      "forecast": null
+    },
+    {
+      "movement": "deadlift",
+      "phase": "ascent",
+      "reps": 4,
+      "confidence": 0.95,
+      "status": "ok",
+      "metrics": {},
+      "findings": [
+        {
+          "code": "movement_control_deviation",
+          "confidence": 0.92
+        },
+        {
+          "code": "repetition_inconsistency",
+          "confidence": 0.91
+        }
+      ],
+      "forecast": null
+    }
+  ]
+}

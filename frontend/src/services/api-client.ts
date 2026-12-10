@@ -19,9 +19,10 @@ export interface ApiClientOptions {
     baseUrl: string;
     allowMock?: boolean;
     mockScenario?: string;
+    mockBaseUrl?: string;
     timeoutMs?: number;
     retryReads?: boolean;
-    getToken?: () => string | null | undefined;
+    getToken?: () => string | null | undefined | Promise<string | null | undefined>;
     fetch?: typeof fetch;
 }
 
@@ -48,6 +49,11 @@ const errorCodes: Record<ApiError["code"], true> = {
     internal_error: true, unavailable: true,
 };
 const retryableHttp = new Set([429, 502, 503, 504]);
+const loopbackHosts = new Set(["127.0.0.1", "localhost", "[::1]"]);
+
+function endpoint(url: URL): string {
+    return loopbackHosts.has(url.hostname) ? url.protocol + "//loopback:" + url.port : url.origin;
+}
 
 function readError(value: unknown): ApiError | null {
     if (!value || typeof value !== "object") return null;
@@ -82,6 +88,20 @@ function eligibleForRetry(response: Response, error: ApiError | null): boolean {
     return response.status !== 429;
 }
 
+async function resolveToken(getToken: NonNullable<ApiClientOptions["getToken"]>, signal: AbortSignal) {
+    signal.throwIfAborted();
+    let cancel: () => void = () => {};
+    const stopped = new Promise<never>((_, reject) => {
+        cancel = () => reject(signal.reason);
+        signal.addEventListener("abort", cancel, { once: true });
+    });
+    try {
+        return await Promise.race([getToken(), stopped]);
+    } finally {
+        signal.removeEventListener("abort", cancel);
+    }
+}
+
 export function createApiClient(config: ApiClientOptions) {
     if (config.mode === "mock" && (!config.allowMock || import.meta.env?.PROD)) {
         throw new Error("Mock mode requires an explicit development opt-in.");
@@ -93,18 +113,35 @@ export function createApiClient(config: ApiClientOptions) {
     if (config.mode === "mock" && (base.protocol !== "http:" || !["127.0.0.1", "localhost"].includes(base.hostname))) {
         throw new Error("Mock API base URL must use loopback HTTP.");
     }
+    if (config.mode === "real" && config.getToken && base.protocol !== "https:" &&
+        !loopbackHosts.has(base.hostname)) {
+        throw new Error("Authenticated APIs require HTTPS outside loopback.");
+    }
+    if (config.mode === "real" && config.getToken &&
+        endpoint(base) === endpoint(new URL(config.mockBaseUrl || "http://127.0.0.1:8010"))) {
+        throw new Error("Authenticated requests cannot use the mock API origin.");
+    }
     base.pathname = base.pathname.replace(/\/+$/, "") + "/";
     const defaultTimeout = checkedTimeout(config.timeoutMs ?? 4_000);
     const transport = config.fetch ?? globalThis.fetch.bind(globalThis);
 
     async function attempt<T>(
-        url: URL, init: RequestInit, timeoutMs: number, callerSignal?: AbortSignal,
+        url: URL, init: RequestInit, authenticated: boolean, timeoutMs: number, callerSignal?: AbortSignal,
     ): Promise<Attempt<T>> {
         if (callerSignal?.aborted) return { result: { status: "cancelled" }, retry: false };
         const timeout = AbortSignal.timeout(timeoutMs);
         const signal = callerSignal ? AbortSignal.any([callerSignal, timeout]) : timeout;
         try {
-            const response = await transport(url, { ...init, signal });
+            const headers = new Headers(init.headers);
+            if (authenticated && config.mode === "real" && config.getToken) {
+                const token = await resolveToken(config.getToken, signal);
+                signal.throwIfAborted();
+                if (!token) {
+                    return { result: { status: "error", reason: "http", httpStatus: 401, error: null }, retry: false };
+                }
+                headers.set("Authorization", "Bearer " + token);
+            }
+            const response = await transport(url, { ...init, headers, signal });
             signal.throwIfAborted();
             const mockResponse = response.headers.get("X-SafeMove-Mode") === "mock";
             if (mockResponse !== (config.mode === "mock")) {
@@ -152,10 +189,7 @@ export function createApiClient(config: ApiClientOptions) {
                 if (value !== undefined) url.searchParams.set(key, String(value));
             }
             const headers = new Headers({ Accept: "application/json" });
-            if (route.authenticated) {
-                const token = config.mode === "mock" ? "mock-user" : config.getToken?.();
-                if (token) headers.set("Authorization", "Bearer " + token);
-            }
+            if (route.authenticated && config.mode === "mock") headers.set("Authorization", "Bearer mock-user");
             if (config.mode === "mock" && config.mockScenario) {
                 headers.set("X-SafeMove-Mock-Scenario", config.mockScenario);
             }
@@ -165,9 +199,9 @@ export function createApiClient(config: ApiClientOptions) {
             const timeout = checkedTimeout(options.timeoutMs ?? defaultTimeout);
 
             options.onState?.({ status: "loading" });
-            let outcome = await attempt<OperationOutput[K]>(url, init, timeout, options.signal);
+            let outcome = await attempt<OperationOutput[K]>(url, init, route.authenticated, timeout, options.signal);
             if (outcome.retry && route.method === "GET" && config.retryReads !== false) {
-                outcome = await attempt<OperationOutput[K]>(url, init, timeout, options.signal);
+                outcome = await attempt<OperationOutput[K]>(url, init, route.authenticated, timeout, options.signal);
             }
             options.onState?.(outcome.result);
             return outcome.result;

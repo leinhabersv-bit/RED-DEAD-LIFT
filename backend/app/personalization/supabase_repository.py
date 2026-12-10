@@ -1,0 +1,276 @@
+from datetime import datetime
+from typing import TypeVar
+from uuid import UUID
+
+import httpx
+from fastapi.encoders import jsonable_encoder
+from pydantic import ValidationError
+
+from ..longitudinal.schemas import Alert, Assessment, MovementObservation, PracticeLog
+from .repository import DuplicateRecordError, RepositoryUnavailableError, ScreeningHistory
+from .schemas import InjuryRecord, InjuryUpdate, PainRecord, ProfileRecord, ProfileUpdate, Schema
+
+
+Record = TypeVar("Record", bound=Schema)
+
+
+def read_record(model: type[Record], row: dict) -> Record:
+    try:
+        return model.model_validate({key: row[key] for key in model.model_fields if key in row})
+    except ValidationError:
+        raise RepositoryUnavailableError from None
+
+
+def response_json(response: httpx.Response):
+    try:
+        return response.json()
+    except (ValueError, RecursionError):
+        raise RepositoryUnavailableError from None
+
+
+def row_array(value: object) -> list[dict]:
+    if not isinstance(value, list) or any(not isinstance(row, dict) for row in value):
+        raise RepositoryUnavailableError
+    return value
+
+
+def error_code(response: httpx.Response) -> str | None:
+    payload = response_json(response)
+    if isinstance(payload, dict) and isinstance(payload.get("code"), str):
+        return payload["code"]
+    return None
+
+
+ASSESSMENT_COLUMNS = (
+    "id,completed_at,safety_status,safety_reason_codes,allowed_movements,completion_fingerprint,"
+    "movement_results(movement,score,observations)"
+)
+ALERT_COLUMNS = ("id,session_id,evidence_id,source,severity:safety_status,reason_codes,created_at,"
+                 "recommended_next_action:escalation_message,acknowledged_at")
+
+
+def read_assessment(row: dict) -> Assessment:
+    try:
+        return _validate_assessment(row)
+    except (KeyError, TypeError, ValidationError):
+        raise RepositoryUnavailableError from None
+
+
+def _validate_assessment(row: dict) -> Assessment:
+    movements = []
+    for result in row_array(row["movement_results"]):
+        observations = result["observations"] if row["completion_fingerprint"] is not None else {}
+        movements.append(MovementObservation.model_validate({
+            **observations, "movement": result["movement"], "score": result["score"],
+        }))
+    return Assessment(
+        session_id=row["id"], completed_at=row["completed_at"], movements=tuple(sorted(movements, key=lambda x: x.movement)),
+        safety_status=row["safety_status"], safety_reason_codes=row["safety_reason_codes"],
+        allowed_movements=row["allowed_movements"],
+    )
+
+
+def alert_row(record: Alert) -> dict:
+    data = record.model_dump(mode="json", exclude={"severity", "recommended_next_action", "acknowledged_at"})
+    return {**data, "safety_status": record.severity, "escalation_message": record.recommended_next_action}
+
+
+class SupabaseUserIntelligenceRepository:
+    """A request-scoped adapter using the verified user's access token and database RLS."""
+
+    def __init__(self, client: httpx.Client, user_id: UUID, writer: httpx.Client | None = None):
+        self._client = client
+        self._user_id = user_id
+        self._writer = writer
+
+    @property
+    def can_write_safety_alerts(self) -> bool:
+        return self._writer is not None
+
+    def _scope(self, user_id: UUID) -> dict[str, str]:
+        if user_id != self._user_id:
+            raise PermissionError("Repository access is limited to the authenticated user.")
+        return {"user_id": f"eq.{user_id}"}
+
+    def _request(self, method: str, path: str, *, write_longitudinal: bool = False, **kwargs) -> httpx.Response:
+        client = self._writer if write_longitudinal else self._client
+        if client is None:
+            raise RepositoryUnavailableError
+        try:
+            return client.request(method, f"/rest/v1/{path}", **kwargs)
+        except httpx.RequestError:
+            raise RepositoryUnavailableError from None
+
+    @staticmethod
+    def _require_success(response: httpx.Response) -> None:
+        if not response.is_success:
+            raise RepositoryUnavailableError
+
+    def _insert(self, table: str, user_id: UUID, record: Schema) -> httpx.Response:
+        self._scope(user_id)
+        data = record.model_dump(mode="json", exclude={"id", "recorded_at"})
+        return self._request(
+            "POST", table, json={**data, "user_id": str(user_id)},
+            params={"select": ",".join(type(record).model_fields)},
+            headers={"Prefer": "return=representation"},
+        )
+
+    def _inserted(self, model: type[Record], response: httpx.Response) -> Record:
+        self._require_success(response)
+        rows = row_array(response_json(response))
+        if len(rows) != 1:
+            raise RepositoryUnavailableError
+        return read_record(model, rows[0])
+
+    def _one(
+        self, model: type[Record], table: str, filters: dict[str, str], changes: dict | None = None,
+    ) -> Record | None:
+        params = {**filters, "select": ",".join(model.model_fields)}
+        if changes:
+            response = self._request(
+                "PATCH", table, params=params, json=jsonable_encoder(changes),
+                headers={"Prefer": "return=representation"},
+            )
+        else:
+            response = self._request("GET", table, params={**params, "limit": 1})
+        self._require_success(response)
+        rows = row_array(response_json(response))
+        return read_record(model, rows[0]) if rows else None
+
+    def _list(
+        self, model: type[Record], table: str, user_id: UUID, order: str, select: str | None = None,
+    ) -> tuple[Record, ...]:
+        params = {**self._scope(user_id), "select": select or ",".join(model.model_fields), "order": order}
+        return tuple(read_record(model, row) for row in self._rows(table, params))
+
+    def _rows(self, table: str, params: dict[str, str]):
+        offset = 0
+        # PostgREST can cap each response at a project-configured size.
+        while True:
+            response = self._request("GET", table, params={**params, "offset": offset})
+            self._require_success(response)
+            rows = row_array(response_json(response))
+            if not rows:
+                return
+            yield from rows
+            offset += len(rows)
+
+    def add_profile(self, user_id: UUID, record: ProfileRecord) -> ProfileRecord | None:
+        response = self._insert("user_profiles", user_id, record)
+        if response.status_code == 409 and error_code(response) == "23505":
+            return None
+        return self._inserted(ProfileRecord, response)
+
+    def get_profile(self, user_id: UUID) -> ProfileRecord | None:
+        return self._one(ProfileRecord, "user_profiles", self._scope(user_id))
+
+    def update_profile(self, user_id: UUID, changes: ProfileUpdate) -> ProfileRecord | None:
+        return self._one(ProfileRecord, "user_profiles", self._scope(user_id), changes)
+
+    def add_injury(self, user_id: UUID, record: InjuryRecord) -> InjuryRecord:
+        return self._inserted(InjuryRecord, self._insert("injury_history", user_id, record))
+
+    def list_injuries(self, user_id: UUID) -> tuple[InjuryRecord, ...]:
+        return self._list(InjuryRecord, "injury_history", user_id, "created_at.asc,id.asc")
+
+    def update_injury(self, user_id: UUID, injury_id: UUID, changes: InjuryUpdate) -> InjuryRecord | None:
+        filters = {**self._scope(user_id), "id": f"eq.{injury_id}"}
+        return self._one(InjuryRecord, "injury_history", filters, changes)
+
+    def add_pain(self, user_id: UUID, record: PainRecord) -> PainRecord:
+        return self._inserted(PainRecord, self._insert("pain_logs", user_id, record))
+
+    def list_pain(self, user_id: UUID) -> tuple[PainRecord, ...]:
+        return self._list(PainRecord, "pain_logs", user_id, "recorded_at.desc,id.asc")
+
+    def screening_history(self, user_id: UUID, since: datetime) -> ScreeningHistory:
+        self._scope(user_id)
+        # This RPC derives ownership from auth.uid() and reads all three inputs in one snapshot.
+        response = self._request("POST", "rpc/safemove_screening_history", json={"since": since.isoformat()})
+        self._require_success(response)
+        data = response_json(response)
+        if not isinstance(data, dict) or not {"profile", "injuries", "recent_pain"} <= data.keys():
+            raise RepositoryUnavailableError
+        if data["profile"] is not None and not isinstance(data["profile"], dict):
+            raise RepositoryUnavailableError
+        return ScreeningHistory(
+            profile=read_record(ProfileRecord, data["profile"]) if data["profile"] is not None else None,
+            injuries=tuple(read_record(InjuryRecord, row) for row in row_array(data["injuries"])),
+            recent_pain=tuple(read_record(PainRecord, row) for row in row_array(data["recent_pain"])),
+        )
+
+    def complete_assessment(
+        self, user_id: UUID, assessment: Assessment, fingerprint: str, alert: Alert | None,
+    ) -> Assessment:
+        filters = self._scope(user_id)
+        response = self._request(
+            "POST", "rpc/safemove_complete_assessment", write_longitudinal=True,
+            json={
+                "owner_id": str(user_id), "assessment": assessment.model_dump(mode="json"),
+                "fingerprint": fingerprint, "alert": alert_row(alert) if alert else None,
+            },
+        )
+        if response.status_code == 409 and error_code(response) == "23505":
+            raise DuplicateRecordError("This assessment ID is already in use.")
+        self._require_success(response)
+        response = self._request("GET", "assessment_sessions", params={
+            **filters, "id": f"eq.{assessment.session_id}", "select": ASSESSMENT_COLUMNS,
+        })
+        self._require_success(response)
+        rows = row_array(response_json(response))
+        if not rows:
+            raise RepositoryUnavailableError
+        return read_assessment(rows[0])
+
+    def list_assessments(self, user_id: UUID) -> tuple[Assessment, ...]:
+        params = {**self._scope(user_id), "select": ASSESSMENT_COLUMNS,
+                  "completed_at": "not.is.null", "order": "completed_at.asc,id.asc"}
+        return tuple(read_assessment(row) for row in self._rows("assessment_sessions", params))
+
+    def add_practice(self, user_id: UUID, record: PracticeLog) -> PracticeLog | None:
+        filters = self._scope(user_id)
+        response = self._request(
+            "POST", "progress_records", write_longitudinal=True,
+            json={"user_id": str(user_id), **record.model_dump(mode="json")},
+        )
+        if response.status_code == 409:
+            code = error_code(response)
+            if code == "23503" and record.plan_id is not None:
+                return None
+            if code == "23505":
+                existing = self._one(PracticeLog, "progress_records", {**filters, "id": f"eq.{record.id}"})
+                if existing == record:
+                    return existing
+                raise DuplicateRecordError("This practice record ID is already in use.")
+        self._require_success(response)
+        return record
+
+    def list_practice(self, user_id: UUID) -> tuple[PracticeLog, ...]:
+        return self._list(PracticeLog, "progress_records", user_id, "recorded_at.asc,id.asc")
+
+    def add_alerts(self, user_id: UUID, records: tuple[Alert, ...]) -> None:
+        self._scope(user_id)
+        if records:
+            response = self._request(
+                "POST", "safety_alerts", write_longitudinal=True, params={"on_conflict": "id"},
+                json=[{"user_id": str(user_id), **alert_row(record)} for record in records],
+                headers={"Prefer": "resolution=ignore-duplicates"},
+            )
+            self._require_success(response)
+
+    def list_alerts(self, user_id: UUID) -> tuple[Alert, ...]:
+        return self._list(Alert, "safety_alerts", user_id, "created_at.desc,id.asc", ALERT_COLUMNS)
+
+    def acknowledge_alert(self, user_id: UUID, alert_id: UUID, at: datetime) -> Alert | None:
+        params = {**self._scope(user_id), "id": f"eq.{alert_id}", "select": ALERT_COLUMNS}
+        response = self._request(
+            "PATCH", "safety_alerts", write_longitudinal=True, params={**params, "acknowledged_at": "is.null"},
+            json={"acknowledged_at": at.isoformat()}, headers={"Prefer": "return=representation"},
+        )
+        self._require_success(response)
+        rows = row_array(response_json(response))
+        if not rows:
+            response = self._request("GET", "safety_alerts", params=params)
+            self._require_success(response)
+            rows = row_array(response_json(response))
+        return read_record(Alert, rows[0]) if rows else None

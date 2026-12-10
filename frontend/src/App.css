@@ -20,8 +20,8 @@
 .brand > span:last-child { color: var(--red); }
 .site-header .brand > span:last-child { color: var(--rust); }
 .brand-mark { display: grid; place-items: center; width: 36px; height: 36px; border: 3px double #e2a47f; margin-right: 5px; background: var(--red); color: var(--cream); }
-nav { display: flex; gap: 30px; color: #e3c7a1; font: 700 .78rem var(--label); text-transform: uppercase; letter-spacing: .06em; }
-nav a:hover, .explore:hover { color: #fff2d8; text-decoration: underline; text-underline-offset: 4px; }
+.site-header nav { display: flex; gap: 30px; color: #e3c7a1; font: 700 .78rem var(--label); text-transform: uppercase; letter-spacing: .06em; }
+.site-header nav a:hover, .explore:hover { color: #fff2d8; text-decoration: underline; text-underline-offset: 4px; }
 .button { display: inline-flex; align-items: center; justify-content: center; gap: 10px; border: 1px solid transparent; font: 700 .77rem var(--label); letter-spacing: .045em; text-transform: uppercase; transition: background-color .15s, border-color .15s; }
 .button-outline { padding: 10px 13px; color: var(--cream); background: transparent; border-color: #a9845f; }
 .button-outline:hover { background: #42271c; }
@@ -91,8 +91,8 @@ dialog::backdrop { background: #170b08cc; }
   .site-header .brand { font-size: .9rem; }
   .site-header .brand-mark { width: 30px; height: 30px; margin-right: 2px; }
   .site-header .button-outline { display: none; }
-  nav { gap: 14px; font-size: .69rem; letter-spacing: 0; }
-  nav a { padding-block: 12px; }
+  .site-header nav { gap: 14px; font-size: .69rem; letter-spacing: 0; }
+  .site-header nav a { padding-block: 12px; }
 
   .hero-inner { min-height: 0; padding-block: 27px 26px; }
   .hero-copy { max-width: 100%; }
@@ -145,7 +145,7 @@ dialog::backdrop { background: #170b08cc; }
 @media (max-width: 360px) {
   .shell { width: calc(100% - 32px); }
   .hero-visual { margin-inline: -16px; }
-  nav { gap: 9px; }
+  .site-header nav { gap: 9px; }
   .hero-actions { align-items: flex-start; flex-direction: column; gap: 12px; }
   .site-footer p { font-size: .75rem; }
 }
