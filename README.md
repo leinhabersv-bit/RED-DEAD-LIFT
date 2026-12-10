@@ -1,5 +1,7 @@
 # RED-DEAD-LIFT
 
+[Red Dead Lift Frontier](https://red-dead-lift-frontier.vercel.app/) is the production site. See the [frontend guide](frontend/README.md) for the live API and local development commands.
+
 ## Team engineering
 
 - [Shared agent instructions and engineering standards](AGENTS.md)
@@ -29,7 +31,7 @@ VITE_API_MODE=mock npm --prefix frontend run dev -- --host 127.0.0.1 --port 5173
 
 The fixture API listens on `127.0.0.1:8010` and Vite listens on
 `127.0.0.1:5173`. Feature modules opt into the shared API client when they are
-ready. The starter page remains available while teams develop their modules.
+ready. The Frontier homepage includes the movement library and camera setup guides.
 
 ## Backend setup and tests
 

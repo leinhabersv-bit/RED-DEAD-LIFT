@@ -52,7 +52,8 @@ main { background: var(--paper-grain), radial-gradient(ellipse at center, #f8eed
 .movements { padding-block: 47px 58px; }
 .section-label { color: var(--red); }
 h2 { font-size: clamp(1.8rem, 3.5vw, 3rem); line-height: 1.12; margin-block: 10px; }
-.movements > p:last-of-type, dialog > p:not(.eyebrow) { color: var(--muted); }
+.movements > p:not(.section-label), dialog > p:not(.eyebrow) { color: var(--muted); }
+.catalog-status { margin-top: 8px; font-size: .85rem; }
 .movement-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; margin-top: 25px; }
 .movement-card { display: flex; flex-direction: column; text-align: left; min-width: 0; padding: 16px; background: var(--paper-grain), #f7e9cd; border: 3px double #aa815c; color: inherit; transition: background-color .15s, border-color .15s; }
 .movement-card:hover { background-color: #f2d5af; border-color: var(--red); }

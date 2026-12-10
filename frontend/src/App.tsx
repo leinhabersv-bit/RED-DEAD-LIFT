@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Activity, ArrowDown, ArrowRight, ArrowUpRight, Check, Crosshair, Dumbbell, Footprints, ScanLine, X, Zap } from 'lucide-react'
 import './App.css'
 
@@ -16,6 +16,37 @@ function App() {
   const dialog = useRef<HTMLDialogElement>(null)
   const [movement, setMovement] = useState<Movement>(movements[0])
   const [ready, setReady] = useState(false)
+  const [catalog, setCatalog] = useState<Movement[]>([...movements])
+  const [catalogStatus, setCatalogStatus] = useState<'loading' | 'live' | 'offline'>('loading')
+
+  useEffect(() => {
+    const controller = new AbortController()
+
+    async function loadCatalog() {
+      try {
+        const response = await fetch('/api/info', {
+          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(5000)]),
+        })
+        if (!response.ok) throw new Error('Movement catalog request failed')
+
+        const data: { movements?: unknown } = await response.json()
+        if (!Array.isArray(data?.movements)) throw new Error('Invalid movement catalog')
+
+        const names = new Set<unknown>(data.movements)
+        const available = movements.filter((item) => names.has(item.name))
+        if (available.length === 0) throw new Error('No supported movements returned')
+
+        setCatalog(available)
+        setMovement((selected) => available.includes(selected) ? selected : available[0])
+        setCatalogStatus('live')
+      } catch {
+        if (!controller.signal.aborted) setCatalogStatus('offline')
+      }
+    }
+
+    void loadCatalog()
+    return () => controller.abort()
+  }, [])
 
   function openSetup(selected: Movement) {
     setMovement(selected)
@@ -46,7 +77,7 @@ function App() {
             <div className="hero-copy">
               <p className="eyebrow"><span className="signal" /> Movement assessment</p>
               <h1>Red Dead<br /><em>Lift.</em></h1>
-              <p className="intro">Five training movements. Learn how to frame each one for a form assessment.</p>
+              <p className="intro">Explore the movement library and learn how to frame each exercise for a form assessment.</p>
               <div className="hero-actions">
                 <button className="button button-accent" onClick={() => openSetup(movement)}>
                   Try the setup demo <ArrowRight size={18} />
@@ -67,8 +98,13 @@ function App() {
           <p className="eyebrow section-label"><Crosshair size={16} /> Movement library</p>
           <h2>Choose your movement.</h2>
           <p>Pick an exercise to see its camera setup.</p>
+          <p className="catalog-status" role="status">
+            {catalogStatus === 'loading' && 'Loading the movement catalog…'}
+            {catalogStatus === 'live' && `${catalog.length} movements from the live catalog`}
+            {catalogStatus === 'offline' && 'Live catalog unavailable. Showing built-in setup guides.'}
+          </p>
           <div className="movement-grid">
-            {movements.map((item) => (
+            {catalog.map((item) => (
               <button key={item.name} className="movement-card" onClick={() => openSetup(item)}>
                 <span className="card-icons"><span className="tile"><item.icon size={24} /></span><ArrowUpRight size={18} /></span>
                 <strong>{item.name}</strong>
