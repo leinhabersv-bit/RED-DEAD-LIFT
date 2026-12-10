@@ -518,7 +518,7 @@ export function CameraLab({
     <section className="p3-screen" aria-label="Calibration and live assessment laboratory">
       <div className="p3-screen-head">
         <div>
-          <span className="p3-cap p3-gold">{diagnostic ? 'Camera diagnostics' : capturing || framesCount > 0 ? 'Chapter 05 / Live Laboratory' : 'Chapter 04 / Camera Calibration'}</span>
+          <span className="p3-cap p3-gold">{diagnostic ? 'Camera diagnostics' : capturing || framesCount > 0 ? 'Capture and tracking' : 'Camera calibration'}</span>
           <h1>{diagnostic ? 'Check your camera' : meta?.title ?? 'Assessment'}</h1>
           <p>
             {diagnostic
@@ -526,7 +526,6 @@ export function CameraLab({
               : 'Keep your entire body in frame. Tracking locks after 1.2 seconds of usable frames.'}
           </p>
         </div>
-        <span className="p3-chapter-num" aria-hidden="true">{diagnostic ? null : capturing || framesCount > 0 ? '05' : '04'}</span>
       </div>
 
       {diagnostic && (
@@ -604,7 +603,7 @@ export function CameraLab({
               </span>
             </div>
 
-            <div className="p3-viewport-foot">
+            <div className="p3-viewport-foot p3-camera-controls">
               {(allowLive || diagnostic) && <select
                 aria-label="Camera selection"
                 value={facing}

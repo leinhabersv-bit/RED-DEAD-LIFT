@@ -47,13 +47,12 @@ export function SafetyAndMovements({
       <section className="p3-screen" aria-label="Safety screening">
         <div className="p3-screen-head">
           <div>
-            <span className="p3-cap p3-gold">Chapter 02</span>
+            <span className="p3-cap p3-gold">Safety check</span>
             <h1>Safety Screening</h1>
             <p>Review the screening decision before selecting a movement protocol.</p>
           </div>
-          <span className="p3-chapter-num" aria-hidden="true">02</span>
         </div>
-        <div className={`p3-callout ${blocked ? 'danger' : 'ok'}`} role="status">
+        <div className={`p3-callout p3-safety-result ${blocked ? 'danger' : 'ok'}`} data-safety={safety.status} role="status">
           <strong>
             SAFETY STATUS: {safety.status.toUpperCase()} (
             {sourceMode === 'api' ? 'CONTRACT API' : blocked ? 'LOCAL SAFETY STOP' : 'SYNTHETIC DEMO ONLY'})
@@ -69,7 +68,7 @@ export function SafetyAndMovements({
             ))}</ul>
           )}
         </div>
-        <div className="p3-actions">
+        <div className="p3-actions p3-step-actions">
           <button type="button" className="p3-btn" onClick={onBack}>← Edit Profile</button>
           <button type="button" className="p3-btn primary" disabled={blocked} onClick={onProceed}>Choose Movement →</button>
         </div>
@@ -81,51 +80,13 @@ export function SafetyAndMovements({
     <section className="p3-screen" aria-label="Movement selection">
       <div className="p3-screen-head">
         <div>
-          <span className="p3-cap p3-gold">Chapter 03</span>
+          <span className="p3-cap p3-gold">Movement selection</span>
           <h1>Movement Protocols</h1>
           <p>Choose a movement and review its camera setup.</p>
         </div>
-        <span className="p3-chapter-num" aria-hidden="true">03</span>
       </div>
-      <div className="p3-panel" style={{ marginTop: 18 }}>
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            flexWrap: 'wrap',
-            gap: 12,
-          }}
-        >
-          <div>
-            <h2>Camera orientation</h2>
-            <p>
-              Squat supports side-view measurements. Lunge and hip hinge support landmark capture.
-            </p>
-          </div>
-          <div className="p3-choice-row" style={{ margin: 0 }}>
-            <button
-              type="button"
-              className="p3-choice-btn"
-              aria-pressed={selectedView === 'side'}
-              onClick={() => onSelectView('side')}
-              style={{ minWidth: 110, padding: '8px 12px' }}
-            >
-              Side View
-            </button>
-            <button
-              type="button"
-              className="p3-choice-btn"
-              aria-pressed={selectedView === 'front'}
-              disabled={sourceMode !== 'api'}
-              onClick={() => onSelectView('front')}
-              style={{ minWidth: 110, padding: '8px 12px' }}
-            >
-              Front View
-            </button>
-          </div>
-        </div>
-
+      <div className="p3-panel p3-movement-panel">
+        <h2>Choose a movement</h2>
         <div className="p3-movement-grid">
           {MOVEMENTS_META.map((m) => {
             const allowed = !blocked && m.supported && (sourceMode === 'api' || m.id === 'squat') && isMovementAllowed(safety, m.id);
@@ -149,12 +110,40 @@ export function SafetyAndMovements({
                   <p>{m.preparation}</p>
                   <div className="p3-movement-meta">
                     <span>VIEW: {m.defaultView.toUpperCase()}</span>
-                    <span>{allowed ? 'READY' : 'LOCKED'}</span>
+                    <span>{active ? 'SELECTED' : allowed ? 'READY' : 'LOCKED'}</span>
                   </div>
                 </div>
               </button>
             );
           })}
+        </div>
+
+        <div className="p3-orientation">
+          <div>
+            <h2>Camera orientation</h2>
+            <p>
+              Squat supports side-view measurements. Lunge and hip hinge support landmark capture.
+            </p>
+          </div>
+          <div className="p3-choice-row" aria-label="Camera orientation">
+            <button
+              type="button"
+              className="p3-choice-btn"
+              aria-pressed={selectedView === 'side'}
+              onClick={() => onSelectView('side')}
+            >
+              Side View
+            </button>
+            <button
+              type="button"
+              className="p3-choice-btn"
+              aria-pressed={selectedView === 'front'}
+              disabled={sourceMode !== 'api'}
+              onClick={() => onSelectView('front')}
+            >
+              Front View
+            </button>
+          </div>
         </div>
 
         {screeningStep && !blocked && <div className="p3-callout">
@@ -163,7 +152,7 @@ export function SafetyAndMovements({
           <ul>{screeningStep.instructions.map((instruction, i) => <li key={i}>{instruction}</li>)}</ul>
           {screeningStep.target_repetitions !== null && <p>Requested repetitions: {screeningStep.target_repetitions}</p>}
         </div>}
-        <div className="p3-actions">
+        <div className="p3-actions p3-step-actions">
           <button type="button" className="p3-btn" onClick={onBack}>
             ← Safety Screening
           </button>
