@@ -53,6 +53,23 @@ paths:
           content:
             application/json:
               schema: {$ref: ./schemas/models.yaml#/$defs/ReplayReview}
+  /api/replay/measure:
+    post:
+      operationId: measureReplay
+      x-status: implemented
+      security: []
+      description: Compute projected joint measurements from six lower-body landmarks per camera sample. Samples use increasing relative timestamps and span at least one second.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: ./schemas/models.yaml#/$defs/ReplayMeasureRequest}
+      responses:
+        '200':
+          description: Per-frame measurements and estimated side-view squat repetition timestamps.
+          content:
+            application/json:
+              schema: {$ref: ./schemas/models.yaml#/$defs/ReplayMeasureResult}
   /api/profile:
     get:
       operationId: getProfile

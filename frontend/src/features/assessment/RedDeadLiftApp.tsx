@@ -6,7 +6,7 @@ import { AccountAssessment } from './AccountAssessment.tsx';
 import { CameraLab } from './CameraLab.tsx';
 import { EvidenceReport } from './EvidenceReport.tsx';
 import { submitOnboardingAndSafety, type TokenProvider } from './p3Api.ts';
-import { evaluateLocalSafety, isMovementAllowed, MOVEMENTS_META } from './p3Logic.ts';
+import { isMovementAllowed, MOVEMENTS_META } from './p3Logic.ts';
 import type {
   AssessmentBundle,
   CompletedAssessment,
@@ -70,9 +70,7 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
   const selectedSession = bundle?.screening?.status === 'ready' ? bundle.screening.sessions.find(s => s.movement === movement && s.data_mode === 'real') : undefined;
   const selectedStep = bundle?.screening?.status === 'ready' ? bundle.screening.steps.find(step => step.movement === movement) : undefined;
   const sessionId = selectedSession?.id ?? `${localId}-${movement}`;
-  const synthetic = bundle?.sourceMode === 'synthetic_fallback';
-  const canEnterLab = isMovementAllowed(bundle?.safety ?? null, movement)
-    && (!synthetic || (movement === 'squat' && view === 'side'));
+  const canEnterLab = isMovementAllowed(bundle?.safety ?? null, movement);
   const requiresSession = bundle?.sourceMode === 'api';
   const allowLive = draft.consent && (bundle?.sourceMode === 'local' || (requiresSession && !!selectedSession && !!getToken?.()));
 
@@ -119,7 +117,7 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
       const res = await submitOnboardingAndSafety(nextDraft, getToken, request.signal);
       if (version !== requestVersion.current) return;
       setBundle(res);
-      const preferred = res.sourceMode !== 'synthetic_fallback' && preferredMovement
+      const preferred = preferredMovement
         && isMovementAllowed(res.safety, preferredMovement.id) ? preferredMovement : undefined;
       setMovement(preferred?.id ?? 'squat');
       setView(preferred?.defaultView ?? 'side');
@@ -133,21 +131,6 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
         setBusy(false);
       }
     }
-  }
-
-  function handleQuickDemo() {
-    const demoDraft = { ...INITIAL_DRAFT, consent: true };
-    invalidateAssessment();
-    setLocalId(makeLocalId());
-    setBundle({
-      safety: evaluateLocalSafety(demoDraft),
-      screening: null,
-      sourceMode: 'synthetic_fallback',
-    });
-    setMovement('squat');
-    setView('side');
-    setUnlocked(4);
-    setScreen(4);
   }
 
   return (
@@ -172,13 +155,7 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
         </div>
       </div>
 
-      {!accountOpen && chapter !== 0 && synthetic && (screen === 4 || screen === 5) && (
-        <div className="p3-wrap p3-mode-banner">
-          <p><strong>Synthetic squat demo</strong> · Plays sample landmarks without a camera.</p>
-          <button type="button" className="p3-btn primary" onClick={() => navigate(1)}>Start live assessment <ArrowRight size={16} aria-hidden="true" /></button>
-        </div>
-      )}
-      {!accountOpen && chapter !== 0 && !(synthetic && (screen === 4 || screen === 5)) && <nav className="p3-nav" aria-label="Assessment steps">
+      {!accountOpen && chapter !== 0 && <nav className="p3-nav" aria-label="Assessment steps">
         <div className="p3-wrap p3-nav-rail">
           {[
             { id: 0 as const, num: '00', label: 'Overview' },
@@ -223,12 +200,11 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
                 />
               </figure>
               <div className="p3-poster-details">
-                <p>Check your camera setup, explore a guided assessment, or review a sample squat without using your camera.</p>
+                <p>Choose an exercise, capture it with your camera, and review measurements calculated by SafeMove.</p>
                 <div className="p3-actions">
                   <button type="button" className="p3-btn primary" onClick={() => navigate(1)}>
                     Begin camera assessment <ArrowRight size={16} aria-hidden="true" />
                   </button>
-                  <button type="button" className="p3-btn" onClick={handleQuickDemo}>Try synthetic demo</button>
                 </div>
                 <button type="button" className="p3-camera-link" onClick={() => setCameraCheck(true)}>
                   Check camera setup
@@ -261,8 +237,7 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
                   </picture>
                   <Film className="protocol-icon" size={24} aria-hidden="true" />
                   <h3>Review the evidence</h3>
-                  <p>Replay a camera capture or explore sample squat landmarks.</p>
-                  <button type="button" className="guide-action" onClick={() => handleQuickDemo()}>Explore synthetic demo <ArrowRight size={15} aria-hidden="true" /></button>
+                  <p>Review server-calculated angles and landmarks from your capture.</p>
                 </li>
               </ol>
             </section>
@@ -270,7 +245,7 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
         )}
 
         {cameraCheck && (
-          <CameraLab sessionId="" allowLive={false} diagnostic movement="squat" view="side"
+          <CameraLab allowLive={false} diagnostic movement="squat" view="side"
             onPainStop={() => setCameraCheck(false)} onComplete={() => {}} />
         )}
 
@@ -316,13 +291,12 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
 
         {screen === 4 && bundle && canEnterLab && (
           <CameraLab
-            sessionId={sessionId}
             allowLive={allowLive}
             requiresSession={requiresSession}
             getToken={getToken}
             movement={movement}
             view={view}
-            onChangeMovement={synthetic ? undefined : () => navigate(3)}
+            onChangeMovement={() => navigate(3)}
             onPainStop={() => {
               setCompleted(null);
               setBundle({
@@ -349,10 +323,10 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
                   },
                   alert: null,
                   critical_information_complete: true,
-                  data_mode: allowLive ? 'real' : 'synthetic',
+                  data_mode: 'real',
                 },
                 screening: null,
-                sourceMode: allowLive ? 'local' : 'synthetic_fallback',
+                sourceMode: 'local',
               });
               setUnlocked(2);
               setScreen(2);
@@ -367,7 +341,6 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
 
         {screen === 5 && completed && (
           <EvidenceReport
-            getToken={getToken}
             assessmentId={completed.assessmentId}
             sessionId={completed.sessionId}
             result={completed}

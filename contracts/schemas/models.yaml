@@ -1088,3 +1088,45 @@ $defs:
       duration_ms: {type: integer, minimum: 0, maximum: 30000}
       longest_gap_ms: {type: integer, minimum: 0, maximum: 30000}
       measurements: {$ref: '#/$defs/ReplayMeasurements'}
+  ReplayJoint:
+    type: object
+    additionalProperties: false
+    required: [x, y, visibility]
+    properties:
+      x: {type: number, minimum: 0, maximum: 1}
+      y: {type: number, minimum: 0, maximum: 1}
+      visibility: {type: number, minimum: 0, maximum: 1}
+  ReplayJoints:
+    type: object
+    additionalProperties: false
+    required: [left_hip, right_hip, left_knee, right_knee, left_ankle, right_ankle]
+    properties:
+      left_hip: {anyOf: [{$ref: '#/$defs/ReplayJoint'}, {type: "null"}]}
+      right_hip: {anyOf: [{$ref: '#/$defs/ReplayJoint'}, {type: "null"}]}
+      left_knee: {anyOf: [{$ref: '#/$defs/ReplayJoint'}, {type: "null"}]}
+      right_knee: {anyOf: [{$ref: '#/$defs/ReplayJoint'}, {type: "null"}]}
+      left_ankle: {anyOf: [{$ref: '#/$defs/ReplayJoint'}, {type: "null"}]}
+      right_ankle: {anyOf: [{$ref: '#/$defs/ReplayJoint'}, {type: "null"}]}
+  ReplayPoseSample:
+    type: object
+    additionalProperties: false
+    required: [timestamp_ms, aspect, joints]
+    properties:
+      timestamp_ms: {type: integer, minimum: 0, maximum: 30000}
+      aspect: {type: number, minimum: 0.1, maximum: 10}
+      joints: {$ref: '#/$defs/ReplayJoints'}
+  ReplayMeasureRequest:
+    type: object
+    additionalProperties: false
+    required: [movement, view, samples]
+    properties:
+      movement: {$ref: '#/$defs/Movement'}
+      view: {type: string, enum: [front, side]}
+      samples: {type: array, minItems: 12, maxItems: 240, items: {$ref: '#/$defs/ReplayPoseSample'}}
+  ReplayMeasureResult:
+    type: object
+    additionalProperties: false
+    required: [samples, repetition_timestamps_ms]
+    properties:
+      samples: {type: array, minItems: 12, maxItems: 240, items: {$ref: '#/$defs/ReplaySample'}}
+      repetition_timestamps_ms: {type: array, maxItems: 240, items: {type: integer, minimum: 0, maximum: 30000}}

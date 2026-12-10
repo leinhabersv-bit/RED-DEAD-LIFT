@@ -301,7 +301,7 @@ export function OnboardingFlow({
             </dl>
             <div className="p3-callout">
               <strong>Camera privacy</strong>
-              <p>Your browser processes video locally. Raw video stays on this device. The replay uses skeletal landmarks held in memory.</p>
+              <p>Your browser processes video locally. When you finish capture, SafeMove receives the hip, knee, and ankle coordinates, visibility, and relative timing needed to calculate your measurements. Raw video stays on this device.</p>
             </div>
             <label className="p3-check">
               <input
@@ -310,7 +310,7 @@ export function OnboardingFlow({
                 onChange={(e) => patch('consent', e.target.checked)}
               />
               <span>
-                I consent to local camera-based movement screening and understand this prototype
+                I consent to camera-based screening and sending those joint coordinates for server analysis. This prototype
                 provides movement observations, not medical diagnosis or clinical clearance.
               </span>
             </label>

@@ -124,6 +124,8 @@ class Responses:
                 return load_fixture("http/health")
             case "getInfo":
                 return load_fixture("http/info")
+            case "measureReplay":
+                return load_fixture("http/measure")
             case "reviewReplay":
                 return load_fixture("http/review")
             case "getProfile":

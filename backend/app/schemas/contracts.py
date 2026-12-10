@@ -900,3 +900,35 @@ class ReplayReview(WireModel):
     duration_ms: Annotated[JsonInteger, Field(ge=0, le=30000)]
     longest_gap_ms: Annotated[JsonInteger, Field(ge=0, le=30000)]
     measurements: ReplayMeasurements
+
+
+class ReplayJoint(WireModel):
+    x: Annotated[float, Field(ge=0, le=1, allow_inf_nan=False)]
+    y: Annotated[float, Field(ge=0, le=1, allow_inf_nan=False)]
+    visibility: Annotated[float, Field(ge=0, le=1, allow_inf_nan=False)]
+
+
+class ReplayJoints(WireModel):
+    left_hip: ReplayJoint | None
+    right_hip: ReplayJoint | None
+    left_knee: ReplayJoint | None
+    right_knee: ReplayJoint | None
+    left_ankle: ReplayJoint | None
+    right_ankle: ReplayJoint | None
+
+
+class ReplayPoseSample(WireModel):
+    timestamp_ms: Annotated[JsonInteger, Field(ge=0, le=30000)]
+    aspect: Annotated[float, Field(ge=0.1, le=10, allow_inf_nan=False)]
+    joints: ReplayJoints
+
+
+class ReplayMeasureRequest(WireModel):
+    movement: Movement
+    view: Literal['front', 'side']
+    samples: Annotated[list[ReplayPoseSample], Field(min_length=12, max_length=240)]
+
+
+class ReplayMeasureResult(WireModel):
+    samples: Annotated[list[ReplaySample], Field(min_length=12, max_length=240)]
+    repetition_timestamps_ms: Annotated[list[Annotated[JsonInteger, Field(ge=0, le=30000)]], Field(max_length=240)]

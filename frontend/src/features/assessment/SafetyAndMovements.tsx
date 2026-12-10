@@ -52,7 +52,7 @@ export function SafetyAndMovements({
       consult: 'Consult before continuing',
       urgent: 'Stop the assessment',
     }[safety.status];
-    const modeText = sourceMode === 'api' ? 'Screening decision' : blocked ? 'Local safety stop' : sourceMode === 'local' ? 'On-device assessment' : 'Synthetic demo only';
+    const modeText = sourceMode === 'api' ? 'Screening decision' : blocked ? 'Local safety stop' : 'Camera assessment';
 
     return (
       <section className="p3-screen p3-safety-screen" aria-label="Safety screening">
@@ -75,8 +75,7 @@ export function SafetyAndMovements({
             {safety.reasons.length > 0 && <p>{safety.reasons.join(' ')}</p>}
             {safety.referral && <p><strong>Next step:</strong> {safety.referral.message}</p>}
             {safety.alert && safety.alert.action !== safety.referral?.message && <p>{safety.alert.action}</p>}
-            {sourceMode === 'local' && !blocked && <p>Your browser tracks landmarks for local replay. You can export the record or request a server review of projected measurements afterward.</p>}
-            {sourceMode === 'synthetic_fallback' && !blocked && <p>The demo uses a generated squat sequence and does not require a camera.</p>}
+            {sourceMode === 'local' && !blocked && <p>Your browser tracks the pose. When you finish capture, the server calculates measurements from six lower-body joints.</p>}
             {sourceMode === 'api' && !blocked && <p><strong>Permitted movements:</strong> {safety.permitted_movements.map(id => MOVEMENTS_META.find(m => m.id === id)?.title ?? id).join(', ') || 'None'}.</p>}
             {safety.restrictions.length > 0 && (
               <details className="p3-safety-restrictions">
@@ -107,10 +106,10 @@ export function SafetyAndMovements({
       </div>
       <div className="p3-panel p3-paper p3-movement-panel">
         <h2>Choose a movement</h2>
-        {sourceMode === 'local' && <p>Squat, Running, and Jump include on-device measurements. Forward Lunge and Hip Hinge include landmark replay.</p>}
+        {sourceMode === 'local' && <p>The server calculates knee angles from side views, front-view alignment for Lunge, and hip travel for Jump.</p>}
         <div className="p3-movement-grid">
           {MOVEMENTS_META.map((m) => {
-            const allowed = !blocked && (sourceMode !== 'synthetic_fallback' || m.id === 'squat') && isMovementAllowed(safety, m.id);
+            const allowed = !blocked && isMovementAllowed(safety, m.id);
             const active = selectedMovement === m.id && allowed;
             return (
               <button
@@ -159,7 +158,6 @@ export function SafetyAndMovements({
               type="button"
               className="p3-choice-btn"
               aria-pressed={selectedView === 'front'}
-              disabled={sourceMode === 'synthetic_fallback'}
               onClick={() => onSelectView('front')}
             >
               Front View
@@ -180,7 +178,7 @@ export function SafetyAndMovements({
           <button
             type="button"
             className="p3-btn primary"
-            disabled={blocked || !isMovementAllowed(safety, selectedMovement) || (sourceMode === 'synthetic_fallback' && (selectedMovement !== 'squat' || selectedView !== 'side'))}
+            disabled={blocked || !isMovementAllowed(safety, selectedMovement)}
             onClick={onProceed}
           >
             Open camera lab →

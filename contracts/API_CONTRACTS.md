@@ -1,7 +1,7 @@
 # SafeMove API contracts
 
 **Version 1.0.0-draft.1 is open for team review.** The API currently serves
-`GET /`, `GET /health`, `GET /api/info`, and `POST /api/replay/review`. All other operations below
+`GET /`, `GET /health`, `GET /api/info`, `POST /api/replay/review`, and `POST /api/replay/measure`. All other operations below
 are proposed wire contracts. [Changelog](CHANGELOG.md)
 
 ## Sources and generated bindings
@@ -39,6 +39,7 @@ would expose private data. Use `403` for a known, disallowed operation.
 | `GET /health` | — | 200 `HealthResponse`, implemented and public |
 | `GET /api/info` | — | 200 `InfoResponse`, implemented and public |
 | `POST /api/replay/review` | `ReplayReviewRequest` | 200 `ReplayReview`, implemented and public |
+| `POST /api/replay/measure` | `ReplayMeasureRequest` | 200 `ReplayMeasureResult`, implemented and public |
 | `GET /api/profile` | — | 200 `UserProfile` |
 | `PUT /api/profile` | `ProfileRequest` | 200 `UserProfile` |
 | `GET /api/injury-history` | — | 200 `InjuryPage` |

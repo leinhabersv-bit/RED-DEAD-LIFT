@@ -1,6 +1,4 @@
 import type {
-  CameraView,
-  LandmarkFrame,
   Movement,
   SafetyDecision,
 } from '../../types/contracts.ts';
@@ -111,7 +109,7 @@ export function validateOnboarding(draft: OnboardingDraft): string | null {
     (draft.consent ? null : 'Confirm consent to local camera-based movement screening.');
 }
 
-export function evaluateLocalSafety(draft: OnboardingDraft, dataMode: SafetyDecision['data_mode'] = 'synthetic'): SafetyDecision {
+export function evaluateLocalSafety(draft: OnboardingDraft): SafetyDecision {
   const now = new Date().toISOString();
   if (draft.urgentSymptoms) {
     return {
@@ -138,10 +136,10 @@ export function evaluateLocalSafety(draft: OnboardingDraft, dataMode: SafetyDeci
         message: 'Urgent symptoms reported during pre-screening.',
         action: 'Do not perform movement tests.',
         session_id: null,
-        data_mode: dataMode,
+        data_mode: 'real',
       },
       critical_information_complete: true,
-      data_mode: dataMode,
+      data_mode: 'real',
     };
   }
 
@@ -192,10 +190,10 @@ export function evaluateLocalSafety(draft: OnboardingDraft, dataMode: SafetyDeci
         message: 'Assessment paused due to reported symptoms or restrictions.',
         action: 'Review with a professional before testing.',
         session_id: null,
-        data_mode: dataMode,
+        data_mode: 'real',
       },
       critical_information_complete: true,
-      data_mode: dataMode,
+      data_mode: 'real',
     };
   }
 
@@ -204,18 +202,16 @@ export function evaluateLocalSafety(draft: OnboardingDraft, dataMode: SafetyDeci
     status: 'eligible',
     assessed_at: now,
     session_id: null,
-    permitted_movements: dataMode === 'real' ? MOVEMENTS_META.map(item => item.id) : ['squat'],
-    restricted_movements: dataMode === 'real' ? [] : ['lunge', 'deadlift', 'running', 'jump'],
+    permitted_movements: MOVEMENTS_META.map(item => item.id),
+    restricted_movements: [],
     restrictions: [],
     reasons: [
-      dataMode === 'real'
-        ? 'No discomfort or restrictions reported. This screening cannot provide clinical clearance.'
-        : 'Synthetic demo pre-screen passed (no discomfort or restrictions reported). Not clinical clearance.',
+      'No discomfort or restrictions reported. This screening cannot provide clinical clearance.',
     ],
     referral: null,
     alert: null,
     critical_information_complete: true,
-    data_mode: dataMode,
+    data_mode: 'real',
   };
 }
 
@@ -293,37 +289,6 @@ export function nextCalibration(
   };
 }
 
-export function computeAngle(
-  a: { x: number; y: number },
-  b: { x: number; y: number },
-  c: { x: number; y: number },
-): number | null {
-  const u = [a.x - b.x, a.y - b.y];
-  const v = [c.x - b.x, c.y - b.y];
-  const denom = Math.hypot(u[0], u[1]) * Math.hypot(v[0], v[1]);
-  if (!denom || !Number.isFinite(denom)) return null;
-  const cos = Math.max(-1, Math.min(1, (u[0] * v[0] + u[1] * v[1]) / denom));
-  return Math.round((Math.acos(cos) * 180) / Math.PI);
-}
-
-export function computeSideKneeAngle(
-  landmarks: NormalizedPoint[],
-  view: LocalView,
-  width: number,
-  height: number,
-  lockedSide?: 'left' | 'right' | null,
-): number | null {
-  if (view !== 'side' || width <= 0 || height <= 0) return null;
-  const inspection = inspectCapture(landmarks, 'side', lockedSide);
-  if (!inspection.usable) return null;
-  const ids = inspection.side === 'right' ? [24, 26, 28] : [23, 25, 27];
-  const pts = ids.map((id) => ({
-    x: landmarks[id].x * width,
-    y: landmarks[id].y * height,
-  }));
-  return computeAngle(pts[0], pts[1], pts[2]);
-}
-
 export function captureQualityPercent(observed: number, accepted: number): number | null {
   if (!Number.isFinite(observed) || !Number.isFinite(accepted) || observed <= 0 || accepted < 0 || accepted > observed) return null;
   return Math.round(100 * accepted / observed);
@@ -361,89 +326,7 @@ export function nearestFrameIndex(
   return Math.abs(frames[best].timestamp_ms - targetMs) <= maxGapMs ? best : null;
 }
 
-export function toContractLandmarkFrames(
-  frames: readonly LocalFrame[],
-  view: CameraView,
-  dataMode: 'real' | 'synthetic',
-): LandmarkFrame[] {
-  return frames.map((f, idx) => ({
-    captured_at: f.capturedAt ?? new Date(Date.now() - (frames[frames.length - 1].timestamp_ms - f.timestamp_ms)).toISOString(),
-    frame_index: idx,
-    coordinate_system: 'image_normalized_mediapipe',
-    orientation: {
-      view,
-      rotation_degrees: 0,
-      mirrored: false,
-    },
-    landmarks: f.landmarks.map((pt) => ({
-      position: { x: pt.x, y: pt.y, z: pt.z },
-      visibility: pt.visibility,
-      confidence: pt.visibility,
-    })),
-    data_mode: dataMode,
-  }));
-}
-
-export function generateSyntheticSquatFrame(tSec: number): NormalizedPoint[] {
-  const cycle = (1 - Math.cos(((tSec % 3) * 2 * Math.PI) / 3)) / 2;
-  const pts: NormalizedPoint[] = Array.from({ length: 33 }, () => ({
-    x: 0,
-    y: 0,
-    z: 0,
-    visibility: 0,
-  }));
-  const set = (i: number, x: number, y: number) => {
-    pts[i] = { x: x / 400, y: y / 250, z: 0, visibility: 0.96 };
-  };
-  const hx = 194 - 44 * cycle;
-  const hy = 122 + 44 * cycle;
-  const kx = 207 + 38 * cycle;
-  const ky = 178 + 10 * cycle;
-  const coords: Array<[number, number, number]> = [
-    [0, hx + 22 * cycle, hy - 88 + 14 * cycle],
-    [11, hx + 14 * cycle, hy - 62],
-    [12, hx + 22 * cycle, hy - 60],
-    [13, hx + 44 * cycle, hy - 48],
-    [14, hx + 50 * cycle, hy - 46],
-    [15, hx + 80 * cycle, hy - 42],
-    [16, hx + 86 * cycle, hy - 40],
-    [23, hx, hy],
-    [24, hx + 8, hy + 2],
-    [25, kx, ky],
-    [26, kx + 8, ky + 2],
-    [27, 206, 226],
-    [28, 214, 226],
-    [31, 231, 230],
-    [32, 239, 230],
-  ];
-  coords.forEach(([i, x, y]) => set(i, x, y));
-  return pts;
-}
-
 export const CAPTURE_LIMIT_MS = 19000;
-
-export type SquatCycle = {
-  phase: 'SETUP' | 'TOP' | 'DESCENT' | 'BOTTOM' | 'ASCENT';
-  since: number;
-  completed: boolean;
-};
-
-export function nextSquatCycle(previous: SquatCycle | null, angle: number, elapsed: number): SquatCycle {
-  const state: SquatCycle = previous ?? { phase: 'SETUP', since: elapsed, completed: false };
-  const enter = (phase: SquatCycle['phase'], completed = false) => ({ phase, since: elapsed, completed });
-  switch (state.phase) {
-    case 'SETUP': return angle >= 155 ? enter('TOP') : state;
-    case 'TOP': return angle < 145 ? enter(elapsed - state.since >= 120 ? 'DESCENT' : 'SETUP') : { ...state, completed: false };
-    case 'DESCENT':
-      if (angle <= 105 && elapsed - state.since >= 180) return enter('BOTTOM');
-      return angle >= 155 ? enter('TOP') : state;
-    case 'BOTTOM':
-      return angle > 115 ? enter(elapsed - state.since >= 90 ? 'ASCENT' : 'DESCENT') : state;
-    case 'ASCENT':
-      if (angle >= 155) return enter('TOP', elapsed - state.since >= 180);
-      return angle <= 105 ? enter('BOTTOM') : state;
-  }
-}
 
 export function smoothVisibleLandmarks(
   previous: NormalizedPoint[],
@@ -462,11 +345,6 @@ export function smoothVisibleLandmarks(
       visibility: point.visibility,
     };
   });
-}
-
-export function smoothAngle(previous: number | null, measured: number | null, deltaMs: number): number | null {
-  if (previous === null || measured === null || deltaMs <= 0 || deltaMs > 300) return measured;
-  return previous + (measured - previous) * (1 - Math.exp(-deltaMs / 85));
 }
 
 export function captureIsReviewable(

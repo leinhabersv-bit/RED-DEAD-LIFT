@@ -1,15 +1,14 @@
 import { createConfiguredApiClient } from '../../services/api.ts';
 import type {
-  AnalysisResponse,
-  ForecastResponse,
-  MovementAnalysis,
+  ReplayMeasureRequest,
+  ReplayMeasureResult,
   Movement,
   PainRequest,
   ProfileRequest,
   SafetyDecision,
   ScreeningResponse,
 } from '../../types/contracts.ts';
-import { evaluateLocalSafety, isMovementAllowed, toContractLandmarkFrames, validateOnboarding } from './p3Logic.ts';
+import { evaluateLocalSafety, isMovementAllowed, validateOnboarding } from './p3Logic.ts';
 import type { AssessmentBundle, LocalFrame, LocalView, OnboardingDraft } from './p3Types.ts';
 
 export type TokenProvider = () => string | null | undefined;
@@ -30,13 +29,12 @@ export async function submitOnboardingAndSafety(
   getToken?: TokenProvider,
   signal?: AbortSignal,
 ): Promise<AssessmentBundle> {
-  const local = evaluateLocalSafety(draft, 'real');
+  const local = evaluateLocalSafety(draft);
   const localBundle: AssessmentBundle = { safety: local, screening: null, sourceMode: 'local' };
   if (local.status === 'urgent') return localBundle;
   const invalid = validateOnboarding(draft);
   if (invalid) throw new Error(invalid);
   if (!getToken?.() || (local.status !== 'eligible' && local.status !== 'caution')) return localBundle;
-  const fallback: AssessmentBundle = { safety: evaluateLocalSafety(draft), screening: null, sourceMode: 'synthetic_fallback' };
   const client = getClient(getToken);
   const dataMode = 'real' as const;
 
@@ -111,7 +109,7 @@ export async function submitOnboardingAndSafety(
           }
         }
         if (safety.status === 'eligible' || safety.status === 'caution') {
-          if (screening?.status !== 'ready') return fallback;
+          if (screening?.status !== 'ready') throw new Error('The server could not prepare a screened camera session. Please retry.');
           const ready = screening;
           const permitted = safety.permitted_movements.filter(m => isMovementAllowed(safety, m) && isMovementAllowed(ready.safety, m) && ready.sessions.some(s => s.movement === m && s.data_mode === 'real'));
           return { safety: { ...ready.safety, permitted_movements: permitted }, screening: ready, sourceMode: 'api' };
@@ -121,61 +119,40 @@ export async function submitOnboardingAndSafety(
     }
   }
 
-  // A failed authenticated screening can only fall back to the synthetic flow.
-  return fallback;
+  throw new Error('Server screening is unavailable. Please retry.');
 }
 
-export async function analyzeCapturedBatch(
-  sessionId: string,
-  movement: Movement,
-  view: LocalView,
-  frames: LocalFrame[],
-  signal?: AbortSignal,
-  getToken?: TokenProvider,
-): Promise<AnalysisResponse | null> {
-  const client = getClient(getToken);
-  if (!client || client.mode !== 'real' || !getToken?.() || frames.length === 0) {
-    return null;
+export async function measureCapturedBatch(
+  movement: Movement, view: LocalView, frames: LocalFrame[], signal: AbortSignal,
+): Promise<ReplayMeasureResult> {
+  const joint = (frame: LocalFrame, index: number) => {
+    const point = frame.landmarks[index];
+    if (!point || !(point.x > 0 && point.x < 1 && point.y > 0 && point.y < 1)
+      || !Number.isFinite(point.visibility)) return null;
+    return { x: point.x, y: point.y, visibility: Math.min(1, Math.max(0, point.visibility)) };
+  };
+  const samples = frames.map(frame => ({
+    timestamp_ms: frame.timestamp_ms,
+    aspect: frame.aspect,
+    joints: {
+      left_hip: joint(frame, 23), right_hip: joint(frame, 24),
+      left_knee: joint(frame, 25), right_knee: joint(frame, 26),
+      left_ankle: joint(frame, 27), right_ankle: joint(frame, 28),
+    },
+  }));
+  const response = await fetch('/api/replay/measure', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ movement, view, samples } satisfies ReplayMeasureRequest),
+    signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]),
+  });
+  if (!response.ok) throw new Error('Measurement service unavailable.');
+  const result: ReplayMeasureResult = await response.json();
+  if (result.samples?.length !== frames.length || !Array.isArray(result.repetition_timestamps_ms)
+    || result.samples.some((sample, index) => sample.timestamp_ms !== frames[index].timestamp_ms || !sample.values)) {
+    throw new Error('Measurement service returned an incomplete report.');
   }
-  const res = await client.request(
-    'analyzeMovement',
-    {
-      body: {
-        session_id: sessionId,
-        movement,
-        frames: toContractLandmarkFrames(frames, view, 'real'),
-        baseline_id: null,
-        wearable: null,
-        data_mode: 'real',
-      },
-    },
-    { signal },
-  );
-  return res.status === 'success' && res.data.data_mode === 'real' && res.data.session_id === sessionId && res.data.movement === movement ? res.data : null;
-}
-
-export async function requestMovementForecast(
-  analysis: MovementAnalysis,
-  signal: AbortSignal,
-  getToken?: TokenProvider,
-): Promise<ForecastResponse | null> {
-  const client = getClient(getToken);
-  if (signal.aborted || client?.mode !== 'real' || analysis.data_mode !== 'real' || !getToken?.()) return null;
-
-  const response = await client.request('predictMovement', {
-    body: {
-      session_id: analysis.session_id,
-      analysis_id: analysis.analysis_id,
-      movement: analysis.movement,
-      horizon_ms: 1000,
-      data_mode: 'real',
-    },
-  }, { signal });
-  if (response.status !== 'success') return null;
-
-  const forecast = response.data;
-  if (forecast.data_mode !== 'real' || forecast.session_id !== analysis.session_id || forecast.movement !== analysis.movement) return null;
-  return forecast;
+  return result;
 }
 
 export function emitVoiceCue(
@@ -192,16 +169,4 @@ export function emitVoiceCue(
 
 export function stopVoiceCues() {
   window.dispatchEvent(new Event('safemove:voice-stop'));
-}
-
-export function emitAssessmentComplete(
-  assessmentId: string,
-  sessionId: string,
-  movement: Movement,
-) {
-  window.dispatchEvent(
-    new CustomEvent('safemove:assessment-complete', {
-      detail: { assessment_id: assessmentId, session_id: sessionId, movement },
-    }),
-  );
 }

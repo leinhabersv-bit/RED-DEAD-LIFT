@@ -842,3 +842,35 @@ export interface ReplayReview {
     longest_gap_ms: number;
     measurements: ReplayMeasurements;
 }
+
+export interface ReplayJoint {
+    x: number;
+    y: number;
+    visibility: number;
+}
+
+export interface ReplayJoints {
+    left_hip: ReplayJoint | null;
+    right_hip: ReplayJoint | null;
+    left_knee: ReplayJoint | null;
+    right_knee: ReplayJoint | null;
+    left_ankle: ReplayJoint | null;
+    right_ankle: ReplayJoint | null;
+}
+
+export interface ReplayPoseSample {
+    timestamp_ms: number;
+    aspect: number;
+    joints: ReplayJoints;
+}
+
+export interface ReplayMeasureRequest {
+    movement: Movement;
+    view: "front" | "side";
+    samples: Array<ReplayPoseSample>;
+}
+
+export interface ReplayMeasureResult {
+    samples: Array<ReplaySample>;
+    repetition_timestamps_ms: Array<number>;
+}

@@ -86,7 +86,7 @@ function App() {
             <a className="assessment-nav-link" href="/assessment">Assessment <ArrowUpRight size={13} aria-hidden="true" /></a>
           </nav>
           <button className="button button-outline" onClick={() => openSetup(catalog.includes(movement) ? movement : catalog[0])}>
-            Try the demo <ArrowUpRight size={16} />
+            View setup guide <ArrowUpRight size={16} />
           </button>
         </div>
       </header>
@@ -111,7 +111,7 @@ function App() {
                   Open assessment <ArrowRight size={18} aria-hidden="true" />
                 </a>
                 <button className="button button-outline" onClick={() => openSetup(catalog.includes(movement) ? movement : catalog[0])}>
-                  Try the setup demo
+                  View setup guide
                 </button>
               </div>
             </div>
@@ -182,7 +182,7 @@ function App() {
           I’ve reviewed the camera framing.
         </label>
         <p className="setup-status" role="status">
-          {ready ? <><Check size={18} /> Framing checklist complete.</> : 'No camera access is required for this demo.'}
+          {ready ? <><Check size={18} /> Framing checklist complete.</> : 'Review the framing cue before you open the camera assessment.'}
         </p>
         <a className="button button-accent" href={`/assessment?movement=${movement.id}`}>
           Begin camera assessment <ArrowRight size={16} aria-hidden="true" />
