@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { summarizeMotion } from './motionMeasurements.ts';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Download, Film } from 'lucide-react';
 import { captureQualityPercent, MOVEMENTS_META, nearestFrameIndex } from './p3Logic.ts';
 import { emitAssessmentComplete, requestMovementForecast, type TokenProvider } from './p3Api.ts';
@@ -50,7 +51,10 @@ export function EvidenceReport({
 
   const quality = captureQualityPercent(result.captureQuality.observed, result.captureQuality.accepted);
 
-  const frames = result.frames;
+  const { frames, movement, view } = result;
+  const motion = useMemo(() => movement === 'running' || movement === 'jump'
+    ? summarizeMotion(movement, view, frames)
+    : null, [movement, view, frames]);
   const frame = frames[Math.min(index, Math.max(0, frames.length - 1))];
 
   useEffect(() => {
@@ -115,6 +119,7 @@ export function EvidenceReport({
       backend_analysis: result.backendAnalysis,
       backend_forecast: forecast,
       capture_quality: result.captureQuality,
+      ...(motion && { projected_measurements: motion }),
       disclaimer: 'Experimental preventive screening record. Not medical diagnosis or clearance.',
     };
     const url = URL.createObjectURL(
@@ -246,7 +251,34 @@ export function EvidenceReport({
         </div>
 
         <aside className="p3-workbench-aside" aria-label="Replay details">
-          <div className="p3-panel p3-paper">
+          {motion && <div className="p3-panel p3-paper">
+            <h2>{movement === 'running' ? 'Running measurements' : 'Jump measurements'}</h2>
+            <p>Measurements use visible landmarks from retained frames. Select a timestamp to inspect the corresponding pose.</p>
+            <ul className="p3-findings-list">
+              {view === 'side' && ([['Left knee', motion.left_knee_degrees], ['Right knee', motion.right_knee_degrees]] as const).map(([label, range]) => (
+                <li key={label}>
+                  <span>{label} · {range ? `${range.min.value}°–${range.max.value}° across ${range.samples} frames` : 'Too few visible frames'}</span>
+                  {range && <button type="button" className="p3-btn" onClick={() => jumpToTimestamp(range.min.timestamp_ms)}>Most bent · {(range.min.timestamp_ms / 1000).toFixed(1)}s</button>}
+                </li>
+              ))}
+              {motion.hip_height_pct && <li>
+                <span>Vertical hip travel · {(motion.hip_height_pct.max.value - motion.hip_height_pct.min.value).toFixed(1)}% of frame height</span>
+                <button type="button" className="p3-btn" onClick={() => jumpToTimestamp(motion.hip_height_pct!.max.timestamp_ms)}>Highest hips · {(motion.hip_height_pct.max.timestamp_ms / 1000).toFixed(1)}s</button>
+              </li>}
+              {motion.knee_spacing_pct && <li>
+                <span>Knee spacing · {motion.knee_spacing_pct.min.value.toFixed(1)}%–{motion.knee_spacing_pct.max.value.toFixed(1)}% of frame width</span>
+                <button type="button" className="p3-btn" onClick={() => jumpToTimestamp(motion.knee_spacing_pct!.min.timestamp_ms)}>Closest knees · {(motion.knee_spacing_pct.min.timestamp_ms / 1000).toFixed(1)}s</button>
+              </li>}
+            </ul>
+            {movement === 'running' && <p>{view === 'side'
+              ? 'Review the most bent knee frames during the stride. If a knee has too few samples, repeat from the side with that leg visible.'
+              : 'Record from the side to measure knee bend during the stride.'}</p>}
+            {movement === 'jump' && <p>{motion.hip_height_pct
+              ? 'Use the highest-hip frame to find the rise, then step forward to review landing. Hip travel is an image measurement and can include crouching before the jump.'
+              : 'Keep both hips visible through takeoff and landing to measure vertical hip travel.'}</p>}
+            <p>{quality === null ? 'Tracking quality unavailable' : `${quality}% of observed frames accepted`}</p>
+          </div>}
+          {!motion && <div className="p3-panel p3-paper">
             <h2>Replay measurements</h2>
             <div className="p3-metrics-grid">
               <div className="p3-metric-box">
@@ -287,12 +319,12 @@ export function EvidenceReport({
                 />
               ))}
             </div>
-          </div>
+          </div>}
 
           <div className="p3-panel p3-paper p3-dossier">
             <h2>Findings</h2>
             <ul className="p3-findings-list">
-              {result.findings.length === 0 ? (
+              {motion && !result.findings.length ? null : result.findings.length === 0 ? (
                 <li>
                   <span>No local observations were recorded.</span>
                 </li>

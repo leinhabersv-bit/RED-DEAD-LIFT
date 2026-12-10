@@ -1,3 +1,4 @@
+import { measureMotion } from './motionMeasurements.ts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowRight, ScanLine, VideoOff } from 'lucide-react';
 import type { PoseLandmarker } from '@mediapipe/tasks-vision';
@@ -114,6 +115,7 @@ export function CameraLab({
   const [syntheticPts, setSyntheticPts] = useState<NormalizedPoint[]>(() =>
     generateSyntheticSquatFrame(0),
   );
+  const [liveMotion, setLiveMotion] = useState<ReturnType<typeof measureMotion> | null>(null);
   const [kneeAngle, setKneeAngle] = useState<number | null>(null);
   const [phase, setPhase] = useState('SETUP');
   const [reps, setReps] = useState(0);
@@ -166,6 +168,7 @@ export function CameraLab({
     if (canvas) canvas.getContext('2d')?.clearRect(0, 0, canvas.width, canvas.height);
     pausedRef.current = false;
     setKneeAngle(null);
+    setLiveMotion(null);
     setPhase('SETUP');
     stopVoiceCues();
   }, []);
@@ -199,6 +202,7 @@ export function CameraLab({
     setOrientation('unknown');
     setCalibration(calRef.current);
     setKneeAngle(null);
+    setLiveMotion(null);
     setPhase('SETUP');
     setReps(0);
     setElapsedSec(0);
@@ -246,6 +250,7 @@ export function CameraLab({
     setReviewable(captureIsReviewable(framesRef.current, qualityRef.current));
 
     if (!accepted) {
+      setLiveMotion(null);
       setKneeAngle(null);
       setPhase('UNKNOWN');
       cycleRef.current = null;
@@ -253,6 +258,9 @@ export function CameraLab({
       return;
     }
 
+    if (movement === 'running' || movement === 'jump') {
+      setLiveMotion(measureMotion(movement, view, { landmarks: pts, aspect }));
+    }
     const measured = movement === 'squat' ? computeSideKneeAngle(pts, view, aspect * 100, 100, sideRef.current) : null;
     const filtered = smoothAngle(filterRef.current.value, measured, captureElapsed - filterRef.current.at);
     filterRef.current = { value: filtered, at: captureElapsed };
@@ -708,6 +716,7 @@ export function CameraLab({
                   filterRef.current = { value: null, at: 0 };
                   stopVoiceCues();
                   setKneeAngle(null);
+                  setLiveMotion(null);
                   setPaused(next);
                 }}
               >
@@ -772,7 +781,22 @@ export function CameraLab({
             <p className="p3-position">{view === 'side' ? 'Side view. Place the camera at hip height and face across the frame.' : 'Front view. Face the lens with both legs fully visible.'}</p>
             {(movement === 'running' || movement === 'jump') && <p>{meta?.preparation}</p>}
             {mode === 'live' && <p>Orientation estimate: {orientation}.</p>}
-            {!diagnostic && <div className="p3-metrics-grid">
+            {!diagnostic && (movement === 'running' || movement === 'jump') && (
+              <div className="p3-metrics-grid">
+                {view === 'side' && <>
+                  <div className="p3-metric-box"><span>Left knee angle</span><strong>{liveMotion?.left_knee_degrees == null ? '—' : `${liveMotion.left_knee_degrees}°`}</strong></div>
+                  <div className="p3-metric-box"><span>Right knee angle</span><strong>{liveMotion?.right_knee_degrees == null ? '—' : `${liveMotion.right_knee_degrees}°`}</strong></div>
+                </>}
+                {movement === 'jump' && <div className="p3-metric-box">
+                  <span>Hip position from bottom of frame</span><strong>{liveMotion?.hip_height_pct == null ? '—' : `${liveMotion.hip_height_pct.toFixed(1)}%`}</strong>
+                </div>}
+                {movement === 'jump' && view === 'front' && <div className="p3-metric-box">
+                  <span>Knee spacing in frame</span><strong>{liveMotion?.knee_spacing_pct == null ? '—' : `${liveMotion.knee_spacing_pct.toFixed(1)}%`}</strong>
+                </div>}
+                <div className="p3-metric-box"><span>Frames</span><strong>{framesCount}</strong></div>
+              </div>
+            )}
+            {!diagnostic && movement !== 'running' && movement !== 'jump' && <div className="p3-metrics-grid">
               <div className="p3-metric-box">
                 <span>Projected Knee</span>
                 <strong>{kneeAngle === null ? '—' : `${kneeAngle}°`}</strong>
@@ -805,7 +829,9 @@ export function CameraLab({
             <h2>Observations</h2>
             <div className="p3-observation-list">
               {findings.length === 0
-                ? 'No observations yet. Start capture to analyze motion.'
+                ? movement === 'running' || movement === 'jump'
+                  ? 'Finish capture to review the measurements and their timestamps.'
+                  : 'No observations yet. Start capture to analyze motion.'
                 : findings.slice(-3).map((f, idx) => (
                     <div key={idx}>
                       <span className="p3-gold p3-mono">
