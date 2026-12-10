@@ -1,3 +1,4 @@
+import type { AssessmentBundle } from './p3Types.ts';
 import { ShieldAlert, ShieldCheck } from 'lucide-react';
 import type { Movement, SafetyDecision, ScreeningStep } from '../../types/contracts.ts';
 import { isMovementAllowed, MOVEMENTS_META } from './p3Logic.ts';
@@ -11,7 +12,7 @@ import hingeArt from './art/movement-hinge.webp';
 interface SafetyAndMovementsProps {
   stage: 'safety' | 'movement';
   safety: SafetyDecision;
-  sourceMode: 'api' | 'synthetic_fallback';
+  sourceMode: AssessmentBundle['sourceMode'];
   selectedMovement: Movement;
   selectedView: LocalView;
   screeningStep?: ScreeningStep;
@@ -51,7 +52,7 @@ export function SafetyAndMovements({
       consult: 'Consult before continuing',
       urgent: 'Stop the assessment',
     }[safety.status];
-    const modeText = sourceMode === 'api' ? 'Screening decision' : blocked ? 'Local safety stop' : 'Synthetic demo only';
+    const modeText = sourceMode === 'api' ? 'Screening decision' : blocked ? 'Local safety stop' : sourceMode === 'local' ? 'On-device assessment' : 'Synthetic demo only';
 
     return (
       <section className="p3-screen p3-safety-screen" aria-label="Safety screening">
@@ -74,7 +75,8 @@ export function SafetyAndMovements({
             {safety.reasons.length > 0 && <p>{safety.reasons.join(' ')}</p>}
             {safety.referral && <p><strong>Next step:</strong> {safety.referral.message}</p>}
             {safety.alert && safety.alert.action !== safety.referral?.message && <p>{safety.alert.action}</p>}
-            {sourceMode !== 'api' && !blocked && <p>The demo uses a generated squat sequence and does not require a camera.</p>}
+            {sourceMode === 'local' && !blocked && <p>Your browser tracks landmarks for local replay. Video and assessment data stay on this device unless you export the record.</p>}
+            {sourceMode === 'synthetic_fallback' && !blocked && <p>The demo uses a generated squat sequence and does not require a camera.</p>}
             {sourceMode === 'api' && !blocked && <p><strong>Permitted movements:</strong> {safety.permitted_movements.map(id => MOVEMENTS_META.find(m => m.id === id)?.title ?? id).join(', ') || 'None'}.</p>}
             {safety.restrictions.length > 0 && (
               <details className="p3-safety-restrictions">
@@ -107,7 +109,7 @@ export function SafetyAndMovements({
         <h2>Choose a movement</h2>
         <div className="p3-movement-grid">
           {MOVEMENTS_META.map((m) => {
-            const allowed = !blocked && m.supported && (sourceMode === 'api' || m.id === 'squat') && isMovementAllowed(safety, m.id);
+            const allowed = !blocked && m.supported && (sourceMode !== 'synthetic_fallback' || m.id === 'squat') && isMovementAllowed(safety, m.id);
             const active = selectedMovement === m.id && allowed;
             return (
               <button
@@ -156,7 +158,7 @@ export function SafetyAndMovements({
               type="button"
               className="p3-choice-btn"
               aria-pressed={selectedView === 'front'}
-              disabled={sourceMode !== 'api'}
+              disabled={sourceMode === 'synthetic_fallback'}
               onClick={() => onSelectView('front')}
             >
               Front View
@@ -177,7 +179,7 @@ export function SafetyAndMovements({
           <button
             type="button"
             className="p3-btn primary"
-            disabled={blocked || !isMovementAllowed(safety, selectedMovement) || (sourceMode !== 'api' && (selectedMovement !== 'squat' || selectedView !== 'side'))}
+            disabled={blocked || !isMovementAllowed(safety, selectedMovement) || (sourceMode === 'synthetic_fallback' && (selectedMovement !== 'squat' || selectedView !== 'side'))}
             onClick={onProceed}
           >
             Enter Calibration &amp; Lab →

@@ -17,5 +17,16 @@
       "source": "/health",
       "destination": "/api/index"
     }
+  ],
+  "headers": [
+    {
+      "source": "/assessment",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "connect-src 'self' https://cdn.jsdelivr.net https://storage.googleapis.com"
+        }
+      ]
+    }
   ]
 }

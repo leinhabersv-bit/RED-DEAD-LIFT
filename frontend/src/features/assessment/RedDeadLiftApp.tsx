@@ -60,7 +60,8 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
   const selectedSession = bundle?.screening?.status === 'ready' ? bundle.screening.sessions.find(s => s.movement === movement && s.data_mode === 'real') : undefined;
   const selectedStep = bundle?.screening?.status === 'ready' ? bundle.screening.steps.find(step => step.movement === movement) : undefined;
   const sessionId = selectedSession?.id ?? `${localId}-${movement}`;
-  const allowLive = bundle?.sourceMode === 'api' && !!selectedSession && draft.consent && !!getToken?.();
+  const requiresSession = bundle?.sourceMode === 'api';
+  const allowLive = draft.consent && (bundle?.sourceMode === 'local' || (requiresSession && !!selectedSession && !!getToken?.()));
 
   const mainRef = useRef<HTMLElement>(null);
   const chapter = cameraCheck ? 'camera' : screen;
@@ -287,6 +288,7 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
           <CameraLab
             sessionId={sessionId}
             allowLive={allowLive}
+            requiresSession={requiresSession}
             getToken={getToken}
             movement={movement}
             view={view}
@@ -316,10 +318,10 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
                   },
                   alert: null,
                   critical_information_complete: true,
-                  data_mode: 'synthetic',
+                  data_mode: allowLive ? 'real' : 'synthetic',
                 },
                 screening: null,
-                sourceMode: 'synthetic_fallback',
+                sourceMode: allowLive ? 'local' : 'synthetic_fallback',
               });
               setUnlocked(2);
               setScreen(2);

@@ -68,7 +68,7 @@ export interface LocalFinding {
 export interface AssessmentBundle {
   safety: SafetyDecision;
   screening: ScreeningResponse | null;
-  sourceMode: 'api' | 'synthetic_fallback';
+  sourceMode: 'api' | 'local' | 'synthetic_fallback';
 }
 
 export interface CompletedAssessment {
