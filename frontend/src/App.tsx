@@ -100,7 +100,7 @@ function App() {
           <p>Pick an exercise to see its camera setup.</p>
           <p className="catalog-status" role="status">
             {catalogStatus === 'loading' && 'Loading the movement catalog…'}
-            {catalogStatus === 'live' && `${catalog.length} movements from the live catalog`}
+            {catalogStatus === 'live' && `${catalog.length} ${catalog.length === 1 ? 'movement' : 'movements'} from the live catalog`}
             {catalogStatus === 'offline' && 'Live catalog unavailable. Showing built-in setup guides.'}
           </p>
           <div className="movement-grid">
