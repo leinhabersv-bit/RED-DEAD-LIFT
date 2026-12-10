@@ -1890,3 +1890,22 @@
 }
 .p3-intake-summary dt { color: #694838; font-weight: 650; }
 .p3-intake-summary dd { margin: 4px 0 0; overflow-wrap: anywhere; }
+
+.p3-mode-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+  padding: 12px 16px;
+  color: #ffedd0;
+  background: #39221a;
+  border: 1px solid #a9835f;
+}
+.p3-mode-banner p { margin: 0; }
+.p3-intake-target { color: #ffedd0; }
+@media (max-width: 640px) {
+  .p3-camera-controls .p3-camera-select,
+  .p3-mode-banner .p3-btn { width: 100%; }
+}

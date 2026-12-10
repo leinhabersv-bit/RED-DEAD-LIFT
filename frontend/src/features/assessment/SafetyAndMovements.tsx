@@ -102,11 +102,12 @@ export function SafetyAndMovements({
         <div>
           <span className="p3-cap p3-gold">Movement selection</span>
           <h1>Movement Protocols</h1>
-          <p>Choose a movement and review its camera setup.</p>
+          <p>Select an exercise below to see its camera angle and open the camera lab.</p>
         </div>
       </div>
       <div className="p3-panel p3-paper p3-movement-panel">
         <h2>Choose a movement</h2>
+        {sourceMode === 'local' && <p>Camera capture is available for squat, forward lunge, and hip hinge. Running and jump are setup guides.</p>}
         <div className="p3-movement-grid">
           {MOVEMENTS_META.map((m) => {
             const allowed = !blocked && m.supported && (sourceMode !== 'synthetic_fallback' || m.id === 'squat') && isMovementAllowed(safety, m.id);
@@ -130,7 +131,7 @@ export function SafetyAndMovements({
                   <p>{m.preparation}</p>
                   <div className="p3-movement-meta">
                     <span>VIEW: {m.defaultView.toUpperCase()}</span>
-                    <span>{active ? 'SELECTED' : allowed ? 'READY' : 'LOCKED'}</span>
+                    <span>{active ? 'SELECTED' : allowed ? 'SELECT' : m.supported ? 'LOCKED' : 'GUIDE ONLY'}</span>
                   </div>
                 </div>
               </button>
@@ -182,7 +183,7 @@ export function SafetyAndMovements({
             disabled={blocked || !isMovementAllowed(safety, selectedMovement) || (sourceMode === 'synthetic_fallback' && (selectedMovement !== 'squat' || selectedView !== 'side'))}
             onClick={onProceed}
           >
-            Enter Calibration &amp; Lab →
+            Open camera lab →
           </button>
         </div>
       </div>
