@@ -5,7 +5,7 @@ import { OnboardingFlow } from '../onboarding/OnboardingFlow.tsx';
 import { CameraLab } from './CameraLab.tsx';
 import { EvidenceReport } from './EvidenceReport.tsx';
 import { submitOnboardingAndSafety, type TokenProvider } from './p3Api.ts';
-import { evaluateLocalSafety, isMovementAllowed } from './p3Logic.ts';
+import { evaluateLocalSafety, isMovementAllowed, MOVEMENTS_META } from './p3Logic.ts';
 import type {
   AssessmentBundle,
   CompletedAssessment,
@@ -41,8 +41,12 @@ function makeLocalId() {
 type Screen = 0 | 1 | 2 | 3 | 4 | 5;
 
 export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) {
-  const [screen, setScreen] = useState<Screen>(0);
-  const [unlocked, setUnlocked] = useState<Screen>(0);
+  const [preferredMovement] = useState(() => {
+    const requested = new URLSearchParams(window.location.search).get('movement');
+    return MOVEMENTS_META.find(item => item.id === requested && item.supported);
+  });
+  const [screen, setScreen] = useState<Screen>(preferredMovement ? 1 : 0);
+  const [unlocked, setUnlocked] = useState<Screen>(preferredMovement ? 1 : 0);
   const [draft, setDraft] = useState<OnboardingDraft>(INITIAL_DRAFT);
   const [cameraCheck, setCameraCheck] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -60,6 +64,9 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
   const selectedSession = bundle?.screening?.status === 'ready' ? bundle.screening.sessions.find(s => s.movement === movement && s.data_mode === 'real') : undefined;
   const selectedStep = bundle?.screening?.status === 'ready' ? bundle.screening.steps.find(step => step.movement === movement) : undefined;
   const sessionId = selectedSession?.id ?? `${localId}-${movement}`;
+  const synthetic = bundle?.sourceMode === 'synthetic_fallback';
+  const canEnterLab = isMovementAllowed(bundle?.safety ?? null, movement)
+    && (!synthetic || (movement === 'squat' && view === 'side'));
   const requiresSession = bundle?.sourceMode === 'api';
   const allowLive = draft.consent && (bundle?.sourceMode === 'local' || (requiresSession && !!selectedSession && !!getToken?.()));
 
@@ -89,7 +96,7 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
   function navigate(next: Screen) {
     setCameraCheck(false);
     if (next === 1 || (busy && next === 0)) invalidateAssessment();
-    if (next === 4 && (!bundle || !isMovementAllowed(bundle.safety, movement))) return;
+    if (next === 4 && !canEnterLab) return;
     setScreen(next);
   }
 
@@ -105,8 +112,10 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
       const res = await submitOnboardingAndSafety(nextDraft, getToken, request.signal);
       if (version !== requestVersion.current) return;
       setBundle(res);
-      setMovement('squat');
-      setView('side');
+      const preferred = res.sourceMode !== 'synthetic_fallback' && preferredMovement
+        && isMovementAllowed(res.safety, preferredMovement.id) ? preferredMovement : undefined;
+      setMovement(preferred?.id ?? 'squat');
+      setView(preferred?.defaultView ?? 'side');
       setUnlocked(2);
       setScreen(2);
     } catch (err) {
@@ -156,7 +165,13 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
         </div>
       </div>
 
-      {chapter !== 0 && <nav className="p3-nav" aria-label="Assessment steps">
+      {chapter !== 0 && synthetic && (screen === 4 || screen === 5) && (
+        <div className="p3-wrap p3-mode-banner">
+          <p><strong>Synthetic squat demo</strong> · Plays sample landmarks without a camera.</p>
+          <button type="button" className="p3-btn primary" onClick={() => navigate(1)}>Start live assessment <ArrowRight size={16} aria-hidden="true" /></button>
+        </div>
+      )}
+      {chapter !== 0 && !(synthetic && (screen === 4 || screen === 5)) && <nav className="p3-nav" aria-label="Assessment steps">
         <div className="p3-wrap p3-nav-rail">
           {[
             { id: 0 as const, num: '00', label: 'Overview' },
@@ -169,7 +184,7 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
             <button
               key={tab.id}
               type="button"
-              disabled={busy || tab.id > unlocked || (tab.id === 4 && !isMovementAllowed(bundle?.safety ?? null, movement))}
+              disabled={busy || tab.id > unlocked || (tab.id === 4 && !canEnterLab)}
               aria-current={!cameraCheck && screen === tab.id ? 'step' : undefined}
               onClick={() => navigate(tab.id)}
             >
@@ -204,9 +219,9 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
                 <p>Check your camera setup, explore a guided assessment, or review a sample squat without using your camera.</p>
                 <div className="p3-actions">
                   <button type="button" className="p3-btn primary" onClick={() => navigate(1)}>
-                    Begin assessment <ArrowRight size={16} aria-hidden="true" />
+                    Begin camera assessment <ArrowRight size={16} aria-hidden="true" />
                   </button>
-                  <button type="button" className="p3-btn" onClick={handleQuickDemo}>Try demo</button>
+                  <button type="button" className="p3-btn" onClick={handleQuickDemo}>Try synthetic demo</button>
                 </div>
                 <button type="button" className="p3-camera-link" onClick={() => setCameraCheck(true)}>
                   Check camera setup
@@ -232,8 +247,8 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
                 <li>
                   <Film className="protocol-icon" size={24} aria-hidden="true" />
                   <h3>Review the evidence</h3>
-                  <p>Use the synthetic demo to replay a squat and inspect its landmarks.</p>
-                  <button type="button" className="guide-action" onClick={() => handleQuickDemo()}>Explore demo <ArrowRight size={15} aria-hidden="true" /></button>
+                  <p>Replay a camera capture or explore sample squat landmarks.</p>
+                  <button type="button" className="guide-action" onClick={() => handleQuickDemo()}>Explore synthetic demo <ArrowRight size={15} aria-hidden="true" /></button>
                 </li>
               </ol>
             </section>
@@ -245,6 +260,7 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
             onPainStop={() => setCameraCheck(false)} onComplete={() => {}} />
         )}
 
+        {screen === 1 && preferredMovement && <p className="p3-intake-target">Selected exercise · <strong>{preferredMovement.title}</strong></p>}
         {screen === 1 && (
           <OnboardingFlow
             draft={draft}
@@ -276,7 +292,7 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
               if (screen === 2) {
                 setUnlocked(prev => prev < 3 ? 3 : prev);
                 setScreen(3);
-              } else if (isMovementAllowed(bundle.safety, movement)) {
+              } else if (canEnterLab) {
                 setUnlocked(prev => prev < 4 ? 4 : prev);
                 setScreen(4);
               }
@@ -284,7 +300,7 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
           />
         )}
 
-        {screen === 4 && bundle && isMovementAllowed(bundle.safety, movement) && (
+        {screen === 4 && bundle && canEnterLab && (
           <CameraLab
             sessionId={sessionId}
             allowLive={allowLive}
@@ -292,6 +308,7 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
             getToken={getToken}
             movement={movement}
             view={view}
+            onChangeMovement={synthetic ? undefined : () => navigate(3)}
             onPainStop={() => {
               setCompleted(null);
               setBundle({

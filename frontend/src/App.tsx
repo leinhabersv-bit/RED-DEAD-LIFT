@@ -13,11 +13,11 @@ const Assessment = lazy(async () => {
 })
 
 const movements = [
-  { name: 'Deadlift', art: hingeArt, detail: 'Hip hinge & trunk control', setup: 'Set up sideways to the camera with your entire body and the barbell in frame.' },
-  { name: 'Squat', art: squatArt, detail: 'Depth & lower-body alignment', setup: 'Leave enough room in the frame to stay visible at the top and bottom of the squat.' },
-  { name: 'Lunge', art: lungeArt, detail: 'Balance & single-leg control', setup: 'Keep both feet in frame and leave space to take a full step.' },
-  { name: 'Running', art: runArt, detail: 'Stride & running mechanics', setup: 'Choose a clear side view with room to capture several strides.' },
-  { name: 'Jump', art: landArt, detail: 'Takeoff & landing mechanics', setup: 'Leave headroom above your standing position and keep the landing area in frame.' },
+  { name: 'Deadlift', id: 'deadlift', art: hingeArt, detail: 'Hip hinge & trunk control', setup: 'Set up sideways to the camera with your entire body and the barbell in frame.' },
+  { name: 'Squat', id: 'squat', art: squatArt, detail: 'Depth & lower-body alignment', setup: 'Leave enough room in the frame to stay visible at the top and bottom of the squat.' },
+  { name: 'Lunge', id: 'lunge', art: lungeArt, detail: 'Balance & single-leg control', setup: 'Keep both feet in frame and leave space to take a full step.' },
+  { name: 'Running', id: 'running', art: runArt, detail: 'Stride & running mechanics', setup: 'Choose a clear side view with room to capture several strides.' },
+  { name: 'Jump', id: 'jump', art: landArt, detail: 'Takeoff & landing mechanics', setup: 'Leave headroom above your standing position and keep the landing area in frame.' },
 ] as const
 
 type Movement = (typeof movements)[number]
@@ -172,8 +172,8 @@ function App() {
         <p className="setup-status" role="status">
           {ready ? <><Check size={18} /> Framing checklist complete.</> : 'No camera access is required for this demo.'}
         </p>
-        <a className="button button-accent" href="/assessment">
-          Open assessment <ArrowRight size={16} aria-hidden="true" />
+        <a className="button button-accent" href={movement.id === 'running' || movement.id === 'jump' ? '/assessment' : `/assessment?movement=${movement.id}`}>
+          Begin camera assessment <ArrowRight size={16} aria-hidden="true" />
         </a>
       </dialog>
     </>

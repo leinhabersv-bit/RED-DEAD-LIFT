@@ -53,6 +53,7 @@ interface CameraLabProps {
   sessionId: string;
   allowLive: boolean;
   requiresSession?: boolean;
+  onChangeMovement?: () => void;
   diagnostic?: boolean;
   getToken?: TokenProvider;
   movement: Movement;
@@ -65,6 +66,7 @@ export function CameraLab({
   sessionId,
   allowLive,
   requiresSession = false,
+  onChangeMovement,
   diagnostic = false,
   getToken,
   movement,
@@ -93,6 +95,7 @@ export function CameraLab({
   const qualityRef = useRef({ observed: 0, accepted: 0 });
   const sideRef = useRef<'left' | 'right' | null>(null);
   const canSimulate = !diagnostic && !allowLive && movement === 'squat' && view === 'side';
+  const [cameraReady, setCameraReady] = useState(false);
   const [paused, setPaused] = useState(false);
   const pausedRef = useRef(false);
   const [facing, setFacing] = useState<'user' | 'environment'>('user');
@@ -154,6 +157,7 @@ export function CameraLab({
     modelRef.current?.close();
     modelRef.current = null;
     setRunning(false);
+    setCameraReady(false);
     captureStartRef.current = null;
     setCapturing(false);
     setFinishing(false);
@@ -395,6 +399,7 @@ export function CameraLab({
       }
       window.clearTimeout(startupTimer.current);
       modelRef.current = detector;
+      setCameraReady(true);
       setStatusMsg(diagnostic
         ? 'MediaPipe active. Stand still for this local setup check.'
         : 'MediaPipe active. Stand still until calibration locks, then select Start Capture.');
@@ -559,6 +564,7 @@ export function CameraLab({
               : 'Keep your entire body in frame. Tracking locks after 1.2 seconds of usable frames.'}
           </p>
         </div>
+        {onChangeMovement && <button type="button" className="p3-btn" onClick={onChangeMovement}>← Change exercise</button>}
       </div>
 
       {diagnostic && (
@@ -685,7 +691,7 @@ export function CameraLab({
               <button
                 type="button"
                 className="p3-btn"
-                disabled={!running}
+                disabled={!running || (mode === 'live' && !cameraReady)}
                 onClick={() => {
                   const next = !paused;
                   pausedRef.current = next;
@@ -704,7 +710,7 @@ export function CameraLab({
                 stopAll();
                 setStatusMsg('Capture stopped. Review eligible evidence or retry.');
               }}>
-                Stop
+                {mode === 'live' && !cameraReady ? 'Cancel camera startup' : 'Stop'}
               </button>
               <button
                 type="button"
@@ -741,9 +747,11 @@ export function CameraLab({
               <strong>
                 {calibration.ready
                   ? 'Calibrated · Tracking Locked'
-                  : inspection.usable
+                  : mode === 'live' && running && !cameraReady
+                    ? 'Starting camera…'
+                    : guidance || (inspection.usable
                     ? 'Hold steady to calibrate…'
-                    : running ? 'Reposition camera — joints clipped' : 'Waiting for capture'}
+                    : running ? 'Reposition camera — joints clipped' : 'Waiting for capture')}
               </strong>
               <span className="p3-mono">{calibration.progress}%</span>
             </div>
@@ -755,7 +763,7 @@ export function CameraLab({
             </div>
 
             <p className="p3-position">{view === 'side' ? 'Side view. Place the camera at hip height and face across the frame.' : 'Front view. Face the lens with both legs fully visible.'}</p>
-            {mode === 'live' && <p>Orientation estimate: {orientation}. {guidance}</p>}
+            {mode === 'live' && <p>Orientation estimate: {orientation}.</p>}
             {!diagnostic && <div className="p3-metrics-grid">
               <div className="p3-metric-box">
                 <span>Projected Knee</span>
