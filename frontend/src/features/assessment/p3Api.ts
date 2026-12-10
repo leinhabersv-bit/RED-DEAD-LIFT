@@ -2,6 +2,8 @@ import { createConfiguredApiClient } from '../../services/api.ts';
 import type {
   ReplayMeasureRequest,
   ReplayMeasureResult,
+  ReplayReview,
+  ReplaySample,
   Movement,
   PainRequest,
   ProfileRequest,
@@ -40,13 +42,13 @@ export function toBackendProfilePayload(draft: OnboardingDraft) {
         ? 'moderate'
         : 'high';
   return {
-    age: 25,
+    age: draft.age ?? 25,
     classification: draft.classification,
     activity_level: activity,
     training_experience: experience,
     training_days_per_week: Math.max(0, Math.min(7, draft.sessionsPerWeek)),
     primary_sport: draft.sport.trim() || null,
-    fitness_goals: [],
+    fitness_goals: (draft.fitnessGoals ?? []).filter(Boolean).slice(0, 10),
   };
 }
 
@@ -71,6 +73,16 @@ export function mapBodyRegion(label: string): string {
 
 export function toBackendSafetyIntake(draft: OnboardingDraft) {
   const progression = draft.worsening ? 'worsening' : 'unchanged';
+  const flags = draft.redFlags ?? {
+    chest_pain: false,
+    difficulty_breathing: false,
+    fainting_or_loss_of_consciousness: draft.urgentSymptoms,
+    new_numbness_or_weakness: false,
+    unable_to_bear_weight: draft.urgentSymptoms,
+  };
+  const clearance =
+    draft.clearanceStatus ??
+    (draft.restrictions.trim() ? 'cleared_with_restrictions' : 'not_required');
   return {
     injury_history_confirmed: true,
     has_current_symptoms:
@@ -84,14 +96,18 @@ export function toBackendSafetyIntake(draft: OnboardingDraft) {
           }))
         : [],
     professional_clearance: {
-      status: draft.restrictions.trim() ? 'cleared_with_restrictions' : 'not_required',
+      status: clearance,
     },
     red_flags: {
-      chest_pain: false,
-      difficulty_breathing: false,
-      fainting_or_loss_of_consciousness: draft.urgentSymptoms,
-      new_numbness_or_weakness: false,
-      unable_to_bear_weight: draft.urgentSymptoms,
+      chest_pain: Boolean(flags.chest_pain),
+      difficulty_breathing: Boolean(flags.difficulty_breathing),
+      fainting_or_loss_of_consciousness: Boolean(
+        flags.fainting_or_loss_of_consciousness || draft.urgentSymptoms,
+      ),
+      new_numbness_or_weakness: Boolean(flags.new_numbness_or_weakness),
+      unable_to_bear_weight: Boolean(
+        flags.unable_to_bear_weight || draft.urgentSymptoms,
+      ),
     },
   };
 }
@@ -113,6 +129,56 @@ async function tryPersonalizationSafety(
   }
   if (!profileResp.ok && profileResp.status !== 200 && profileResp.status !== 201) {
     return null;
+  }
+
+  const recordRequests: Array<Promise<Response>> = [];
+  if (draft.injuryHistory.trim()) {
+    recordRequests.push(
+      fetch('/api/injury-history', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          region: mapBodyRegion(draft.injuryRegion || draft.painRegions[0] || 'other'),
+          injury_type: draft.injuryHistory.trim().slice(0, 120),
+          side: draft.injurySide || 'unknown',
+          injury_date: new Date().toISOString().slice(0, 10),
+          recovery_status: draft.injuryRecovery || 'unknown',
+          professional_clearance_status:
+            draft.clearanceStatus && draft.clearanceStatus !== 'not_required'
+              ? draft.clearanceStatus
+              : 'not_assessed',
+        }),
+        signal: timeout,
+      }),
+    );
+  }
+  if (draft.painLevel > 0 || draft.painRegions.length > 0 || draft.worsening) {
+    recordRequests.push(
+      fetch('/api/pain', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          region: mapBodyRegion(draft.painRegions[0] || 'other'),
+          side: 'unknown',
+          location_details: draft.painRegions.join(', ').slice(0, 120) || null,
+          intensity: draft.painLevel,
+          pain_type: 'other',
+          duration_minutes: 0,
+          onset: 'unknown',
+          progression: draft.worsening ? 'worsening' : 'unchanged',
+          activity_related_symptoms: {
+            timing: 'unrelated',
+            activity: draft.sport.trim().slice(0, 120) || null,
+            symptoms: null,
+          },
+          red_flags: toBackendSafetyIntake(draft).red_flags,
+        }),
+        signal: timeout,
+      }),
+    );
+  }
+  if (recordRequests.length > 0) {
+    await Promise.allSettled(recordRequests);
   }
 
   const safetyResp = await fetch('/api/safety/check', {
@@ -522,12 +588,65 @@ export function toAssessmentUuid(sessionId: string): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
 }
 
+export interface SignedInProfileSummary {
+  age: number;
+  classification: 'athlete' | 'non_athlete';
+  primary_sport: string | null;
+  training_days_per_week: number;
+  fitness_goals: string[];
+  sport_dna?: {
+    status: string;
+    message: string;
+    candidates: Array<{ movement: Movement; explanation: string }>;
+  };
+}
+
+export async function fetchSignedInProfile(
+  getToken?: TokenProvider,
+  signal?: AbortSignal,
+): Promise<SignedInProfileSummary | null> {
+  const token = getToken?.();
+  if (!token) return null;
+  try {
+    const response = await fetch('/api/profile', {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${token}` },
+      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(5000)]) : AbortSignal.timeout(5000),
+    });
+    if (!response.ok) return null;
+    return (await response.json()) as SignedInProfileSummary;
+  } catch {
+    return null;
+  }
+}
+
+export async function reviewCapturedReplay(
+  samples: readonly ReplaySample[],
+  signal?: AbortSignal,
+): Promise<ReplayReview | null> {
+  if (samples.length < 2) return null;
+  try {
+    const response = await fetch('/api/replay/review', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ samples }),
+      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(6000)]) : AbortSignal.timeout(6000),
+    });
+    if (!response.ok) return null;
+    return (await response.json()) as ReplayReview;
+  } catch {
+    return null;
+  }
+}
+
 export interface PersistAssessmentCompletionParams {
   sessionId: string;
   movement: Movement;
   view: LocalView;
   qualityPct: number | null;
   completedAt?: string;
+  safetyIntake?: ReturnType<typeof toBackendSafetyIntake>;
+  jointMetrics?: Array<{ name: string; side: 'left' | 'right' | 'bilateral' | 'midline' | 'unknown'; unit: string; value: number }>;
 }
 
 export async function persistAssessmentCompletion(
@@ -559,9 +678,10 @@ export async function persistAssessmentCompletion(
         },
         confidence,
         score,
-        joint_metrics: [],
+        joint_metrics: params.jointMetrics ?? [],
       },
     ],
+    ...(params.safetyIntake ? { safety_intake: params.safetyIntake } : {}),
   };
 
   try {

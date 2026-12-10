@@ -1,12 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Sparkles, FileText } from 'lucide-react';
-import type {
-  AssessmentReport,
-  ExplainResponse,
-  Movement,
-} from '../../types/contracts.ts';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { MessageSquare, Sparkles, Volume2 } from 'lucide-react';
+import type { Movement } from '../../types/contracts.ts';
 import type { TokenProvider } from '../assessment/p3Api.ts';
-import { buildLocalSessionSummary } from './p4Logic.ts';
+import type { LocalFinding } from '../assessment/p3Types.ts';
+import { buildGuidanceRequest, buildLocalSessionSummary } from './p4Logic.ts';
 
 interface AssessmentCompleteDetail {
   assessment_id?: string;
@@ -14,74 +11,42 @@ interface AssessmentCompleteDetail {
   movement?: Movement;
 }
 
-interface CoachSessionPayload {
+interface BackendCoachRecommendation {
+  practice_id?: string;
+  details?: {
+    name?: string;
+    objective?: string;
+    instructions?: string[];
+    rest_guidance?: string;
+  };
+}
+
+interface BackendCoachResponse {
+  summary?: string;
+  visual_safety_message?: string;
+  source?: string;
+  explanations?: Array<{ finding_code: string; practice_id: string; text: string }>;
+  recommendations?: BackendCoachRecommendation[];
   decision?: { message?: string; status?: string };
-  message?: string;
-  outcome?: string;
 }
 
 export interface CoachingPanelProps {
   assessmentId: string;
   sessionId: string;
   movement: Movement;
-  safetyDecisionId?: string;
-  findingId?: string;
+  safetyIntake?: Record<string, unknown>;
+  findings?: LocalFinding[];
   reps?: number;
   qualityPct?: number | null;
   getToken?: TokenProvider;
-}
-
-function readCoachMessage(data: ExplainResponse | CoachSessionPayload): {
-  title: string;
-  body: string;
-  evidence: string[];
-} {
-  if ('outcome' in data) {
-    if (data.outcome === 'available' && 'explanation' in data && typeof data.explanation === 'string') {
-      return {
-        title: 'Coaching Explanation',
-        body: data.explanation,
-        evidence: data.evidence ?? [],
-      };
-    }
-    if (data.outcome === 'blocked' && 'message' in data && typeof data.message === 'string') {
-      return {
-        title: 'Coaching Held for Safety',
-        body: data.message,
-        evidence: [],
-      };
-    }
-    if (data.outcome === 'fallback' && 'message' in data && typeof data.message === 'string') {
-      return {
-        title: 'Deterministic Guidance',
-        body: data.message,
-        evidence: [],
-      };
-    }
-  }
-  const sessionData = data as CoachSessionPayload;
-  if (sessionData.decision?.message) {
-    return {
-      title: sessionData.decision.status === 'insufficient_evidence'
-        ? 'Coaching Pending Evidence'
-        : 'Coaching Guidance',
-      body: sessionData.decision.message,
-      evidence: [],
-    };
-  }
-  return {
-    title: 'Coaching Guidance',
-    body: sessionData.message || 'Guidance received from RED DEAD Lift.',
-    evidence: [],
-  };
 }
 
 export function CoachingPanel({
   assessmentId,
   sessionId,
   movement,
-  safetyDecisionId,
-  findingId,
+  safetyIntake,
+  findings,
   reps,
   qualityPct,
   getToken,
@@ -92,14 +57,23 @@ export function CoachingPanel({
     movement: Movement;
   } | null>(null);
   const activeIds = eventIds ?? { assessmentId, sessionId, movement };
-  const [report, setReport] = useState<AssessmentReport | null>(null);
+  const [language, setLanguage] = useState<'en' | 'es'>('en');
   const [coaching, setCoaching] = useState<{
     title: string;
     body: string;
-    evidence: string[];
+    safetyNote: string;
+    explanations: string[];
+    recommendations: Array<{ name: string; objective: string; steps: string[] }>;
   } | null>(null);
   const [statusNote, setStatusNote] = useState('');
   const [loading, setLoading] = useState(false);
+
+  const [voiceBusy, setVoiceBusy] = useState(false);
+  const [voiceText, setVoiceText] = useState('');
+  const [chatQuestion, setChatQuestion] = useState('');
+  const [chatSessionId, setChatSessionId] = useState<string | null>(null);
+  const [chatReply, setChatReply] = useState('');
+  const [chatBusy, setChatBusy] = useState(false);
 
   useEffect(() => {
     function onComplete(event: Event) {
@@ -117,10 +91,9 @@ export function CoachingPanel({
 
   const token = getToken?.() || null;
 
-  const fetchCoachingAndReport = useCallback(async (signal?: AbortSignal) => {
+  const fetchCoaching = useCallback(async (signal?: AbortSignal) => {
     const currentToken = getToken?.();
     if (!currentToken) {
-      setReport(null);
       setCoaching(null);
       setStatusNote('');
       return;
@@ -132,52 +105,59 @@ export function CoachingPanel({
       Authorization: `Bearer ${currentToken}`,
       'Content-Type': 'application/json',
     };
+    const reqSignal = signal
+      ? AbortSignal.any([signal, AbortSignal.timeout(10000)])
+      : AbortSignal.timeout(10000);
+
+    const payload = buildGuidanceRequest({
+      movement: activeIds.movement,
+      reps,
+      qualityPct,
+      findings,
+      safetyIntake,
+      language,
+    });
 
     try {
-      const reportRes = await fetch(
-        `/api/report/${encodeURIComponent(activeIds.assessmentId)}`,
-        {
-          method: 'GET',
-          headers,
-          signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(8000)]) : AbortSignal.timeout(8000),
-        },
-      );
-      if (reportRes.ok) {
-        const reportJson = (await reportRes.json()) as AssessmentReport;
-        setReport(reportJson);
-      } else {
-        setReport(null);
-      }
-
-      const useExplain = Boolean(safetyDecisionId && findingId);
-      const coachUrl = useExplain ? '/api/coach/explain' : '/api/coach/session';
-      const coachBody = useExplain
-        ? {
-            session_id: activeIds.sessionId,
-            analysis_id: activeIds.assessmentId,
-            finding_id: findingId,
-            safety_decision_id: safetyDecisionId,
-            language: 'en',
-            data_mode: 'real',
-          }
-        : {
-            session_id: activeIds.sessionId,
-            assessment_id: activeIds.assessmentId,
-            movement: activeIds.movement,
-          };
-
-      const coachRes = await fetch(coachUrl, {
+      let res = await fetch('/api/coach/recommend', {
         method: 'POST',
         headers,
-        body: JSON.stringify(coachBody),
-        signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(10000)]) : AbortSignal.timeout(10000),
+        body: JSON.stringify(payload),
+        signal: reqSignal,
       });
-      if (coachRes.ok) {
-        const coachJson = (await coachRes.json()) as ExplainResponse | CoachSessionPayload;
-        setCoaching(readCoachMessage(coachJson));
+      if (!res.ok && res.status !== 401) {
+        const { language: _lang, ...sessionPayload } = payload;
+        void _lang;
+        res = await fetch('/api/coach/session', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(sessionPayload),
+          signal: reqSignal,
+        });
+      }
+
+      if (res.ok) {
+        const data = (await res.json()) as BackendCoachResponse;
+        setCoaching({
+          title:
+            data.source === 'adaption_ai'
+              ? 'Adaption AI Coaching'
+              : 'Coaching Guidance',
+          body:
+            data.summary ||
+            data.decision?.message ||
+            'Guidance prepared from your assessment observations.',
+          safetyNote: data.visual_safety_message || '',
+          explanations: (data.explanations ?? []).map((e) => e.text),
+          recommendations: (data.recommendations ?? []).map((r) => ({
+            name: r.details?.name || r.practice_id || 'Practice exercise',
+            objective: r.details?.objective || '',
+            steps: r.details?.instructions ?? [],
+          })),
+        });
       } else {
         setStatusNote(
-          coachRes.status === 401
+          res.status === 401
             ? 'Sign in again to load personalized coaching.'
             : 'Coaching service is currently unavailable; showing on-device session summary.',
         );
@@ -189,20 +169,124 @@ export function CoachingPanel({
     } finally {
       setLoading(false);
     }
-  }, [activeIds.assessmentId, activeIds.movement, activeIds.sessionId, findingId, getToken, safetyDecisionId]);
+  }, [activeIds.movement, findings, getToken, language, qualityPct, reps, safetyIntake]);
 
   useEffect(() => {
     if (!token) return;
     let active = true;
     const controller = new AbortController();
     queueMicrotask(() => {
-      if (active) void fetchCoachingAndReport(controller.signal);
+      if (active) void fetchCoaching(controller.signal);
     });
     return () => {
       active = false;
       controller.abort();
     };
-  }, [token, fetchCoachingAndReport]);
+  }, [token, fetchCoaching]);
+
+  async function handleSpeak() {
+    const currentToken = getToken?.();
+    const fallbackText =
+      coaching?.body ||
+      `Completed ${activeIds.movement} assessment with ${reps ?? 0} repetitions.`;
+
+    if (!currentToken) {
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+        window.speechSynthesis.speak(new SpeechSynthesisUtterance(fallbackText));
+      }
+      setVoiceText(fallbackText);
+      return;
+    }
+
+    setVoiceBusy(true);
+    try {
+      const payload = buildGuidanceRequest({
+        movement: activeIds.movement,
+        reps,
+        qualityPct,
+        findings,
+        safetyIntake,
+        language,
+      });
+      const res = await fetch('/api/voice/speak', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${currentToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          ...payload,
+          category: 'assessment_summary',
+        }),
+        signal: AbortSignal.timeout(10000),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as {
+          status?: string;
+          text?: string;
+          audio_base64?: string | null;
+          media_type?: string | null;
+        };
+        const spoken = data.text || fallbackText;
+        setVoiceText(spoken);
+        if (data.status === 'audio' && data.audio_base64 && data.media_type) {
+          const audio = new Audio(`data:${data.media_type};base64,${data.audio_base64}`);
+          void audio.play().catch(() => {});
+          return;
+        }
+        if ('speechSynthesis' in window) {
+          window.speechSynthesis.cancel();
+          window.speechSynthesis.speak(new SpeechSynthesisUtterance(spoken));
+        }
+      }
+    } finally {
+      setVoiceBusy(false);
+    }
+  }
+
+  async function handleAskCoach(event: FormEvent) {
+    event.preventDefault();
+    const q = chatQuestion.trim();
+    const currentToken = getToken?.();
+    if (!q || !currentToken) return;
+    setChatBusy(true);
+    try {
+      const { language: _l, ...context } = buildGuidanceRequest({
+        movement: activeIds.movement,
+        reps,
+        qualityPct,
+        findings,
+        safetyIntake,
+        language,
+      });
+      void _l;
+      const body = chatSessionId
+        ? { language, question: q, session_id: chatSessionId }
+        : { language, question: q, context };
+      const res = await fetch('/api/voice/chat', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${currentToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(8000),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as { session_id?: string; text?: string };
+        if (data.session_id) setChatSessionId(data.session_id);
+        setChatReply(data.text || '');
+        setChatQuestion('');
+      } else {
+        setChatReply('Coach chat is temporarily unavailable.');
+      }
+    } catch {
+      setChatReply('Unable to reach coach chat.');
+    } finally {
+      setChatBusy(false);
+    }
+  }
 
   const localSummary = buildLocalSessionSummary({
     assessmentId: activeIds.assessmentId,
@@ -213,15 +297,29 @@ export function CoachingPanel({
   });
 
   return (
-    <div className="p3-panel p3-paper" aria-label="P4 Coaching and Report">
+    <div className="p3-panel p3-paper" aria-label="P4 Coaching and Voice">
       <div className="p3-viewport-head">
-        <h2><Sparkles size={17} aria-hidden="true" /> P4 Coaching &amp; Report</h2>
-        <span className="p3-pill">{token ? 'AUTHENTICATED' : 'LOCAL MODE'}</span>
+        <h2><Sparkles size={17} aria-hidden="true" /> P4 Coaching &amp; Voice</h2>
+        <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+          <button
+            type="button"
+            className="p3-btn"
+            style={{ minHeight: 32, padding: '4px 10px', fontSize: 11 }}
+            aria-label="Toggle coaching language"
+            onClick={() => {
+              setChatSessionId(null);
+              setLanguage((prev) => (prev === 'en' ? 'es' : 'en'));
+            }}
+          >
+            {language.toUpperCase()}
+          </button>
+          <span className="p3-pill">{token ? 'AUTHENTICATED' : 'LOCAL MODE'}</span>
+        </div>
       </div>
 
       {!token ? (
         <div>
-          <p>Sign in via Account safety and coaching to sync saved reports and request server-side coaching explanations.</p>
+          <p>Sign in via Account safety and coaching to unlock Adaption AI explanations, Practice Library recommendations, and ElevenLabs voice cues.</p>
           <div className="p3-metrics-grid">
             <div className="p3-metric-box">
               <span>Movement</span>
@@ -236,33 +334,40 @@ export function CoachingPanel({
               <strong>{localSummary.qualityLabel}</strong>
             </div>
           </div>
+          <div className="p3-actions">
+            <button type="button" className="p3-btn" onClick={() => { void handleSpeak(); }}>
+              <Volume2 size={15} aria-hidden="true" /> Spoken Summary
+            </button>
+          </div>
         </div>
       ) : (
         <div>
-          {loading && <p role="status">Loading coaching guidance and report…</p>}
+          {loading && <p role="status">Loading coaching guidance and practice plan…</p>}
           {statusNote && <p className="p3-callout" role="status">{statusNote}</p>}
 
           {coaching && (
             <div className="p3-callout ok">
               <strong>{coaching.title}</strong>
               <p>{coaching.body}</p>
-              {coaching.evidence.length > 0 && (
+              {coaching.safetyNote && <p className="p3-field-note">{coaching.safetyNote}</p>}
+              {coaching.explanations.length > 0 && (
                 <ul className="p3-findings-list">
-                  {coaching.evidence.map((item, idx) => (
+                  {coaching.explanations.map((item, idx) => (
                     <li key={idx}><span>{item}</span></li>
                   ))}
                 </ul>
               )}
-            </div>
-          )}
-
-          {report && (
-            <div className="p3-safety-notes">
-              <p><FileText size={15} aria-hidden="true" /> <strong>Saved Report:</strong> {report.summary}</p>
-              {report.pdf?.url && (
-                <a className="p3-btn" href={report.pdf.url} target="_blank" rel="noreferrer">
-                  Open PDF Report
-                </a>
+              {coaching.recommendations.length > 0 && (
+                <ul className="p3-findings-list">
+                  {coaching.recommendations.map((rec, idx) => (
+                    <li key={idx}>
+                      <span>
+                        <strong>{rec.name}:</strong> {rec.objective}
+                        {rec.steps[0] ? ` (${rec.steps[0]})` : ''}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
               )}
             </div>
           )}
@@ -272,11 +377,38 @@ export function CoachingPanel({
               type="button"
               className="p3-btn"
               disabled={loading}
-              onClick={() => { void fetchCoachingAndReport(); }}
+              onClick={() => { void fetchCoaching(); }}
             >
               Refresh coaching
             </button>
+            <button
+              type="button"
+              className="p3-btn"
+              disabled={voiceBusy}
+              onClick={() => { void handleSpeak(); }}
+            >
+              <Volume2 size={15} aria-hidden="true" /> {voiceBusy ? 'Speaking…' : 'Listen (Voice)'}
+            </button>
           </div>
+          {voiceText && <p className="p3-field-note" role="status">{voiceText}</p>}
+
+          <form onSubmit={handleAskCoach} style={{ marginTop: 12 }}>
+            <label className="p3-field">
+              <span>Ask Coach</span>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <input
+                  value={chatQuestion}
+                  maxLength={200}
+                  placeholder={language === 'es' ? 'Pregunta sobre tu evaluación…' : 'Ask about your movement cues…'}
+                  onChange={(e) => setChatQuestion(e.target.value)}
+                />
+                <button type="submit" className="p3-btn primary" disabled={chatBusy || !chatQuestion.trim()}>
+                  <MessageSquare size={15} aria-hidden="true" /> Ask
+                </button>
+              </div>
+            </label>
+            {chatReply && <p className="p3-callout" role="status">{chatReply}</p>}
+          </form>
         </div>
       )}
     </div>

@@ -19,8 +19,10 @@ import {
 import type { OnboardingDraft } from '../src/features/assessment/p3Types.ts';
 
 import {
+  fetchSignedInProfile,
   mapBodyRegion,
   persistDiscomfortStop,
+  reviewCapturedReplay,
   submitOnboardingAndSafety,
   toBackendProfilePayload,
   toBackendSafetyIntake,
@@ -328,6 +330,50 @@ test('submitOnboardingAndSafety integrates P2 profile 409->PATCH, safety, and sc
       calls.map((c) => `${c.method} ${c.url}`),
       ['POST /api/pain', 'POST /api/safety/check'],
     );
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});
+
+test('5 red flags & clearanceStatus enforce safety holds and reviewCapturedReplay/fetchSignedInProfile integrate backend', async () => {
+  const redFlagBlocked = evaluateLocalSafety({
+    ...baseDraft,
+    redFlags: {
+      chest_pain: true,
+      difficulty_breathing: false,
+      fainting_or_loss_of_consciousness: false,
+      new_numbness_or_weakness: false,
+      unable_to_bear_weight: false,
+    },
+  });
+  assert.equal(redFlagBlocked.status, 'urgent');
+
+  const notCleared = evaluateLocalSafety({ ...baseDraft, clearanceStatus: 'not_cleared' });
+  assert.equal(notCleared.status, 'consult');
+
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = (async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url === '/api/profile') {
+      return new Response(JSON.stringify({ age: 30, classification: 'athlete', primary_sport: 'Running', training_days_per_week: 4, fitness_goals: ['Endurance'] }), { status: 200 });
+    }
+    if (url === '/api/replay/review') {
+      return new Response(JSON.stringify({ duration_ms: 4200, longest_gap_ms: 110, measurements: {} }), { status: 200 });
+    }
+    return new Response('{}', { status: 404 });
+  }) as typeof fetch;
+
+  try {
+    const profile = await fetchSignedInProfile(() => 'jwt-1');
+    assert.equal(profile?.age, 30);
+    assert.equal(profile?.primary_sport, 'Running');
+
+    const review = await reviewCapturedReplay([
+      { timestamp_ms: 0, values: { knee_angle: 170, left_knee_degrees: 170, right_knee_degrees: null, hip_height_pct: null, knee_spacing_pct: null } },
+      { timestamp_ms: 4200, values: { knee_angle: 95, left_knee_degrees: 95, right_knee_degrees: null, hip_height_pct: null, knee_spacing_pct: null } },
+    ]);
+    assert.equal(review?.duration_ms, 4200);
+    assert.equal(review?.longest_gap_ms, 110);
   } finally {
     globalThis.fetch = origFetch;
   }

@@ -2113,6 +2113,31 @@
   border: 1px solid #ab8767;
 }
 
+.p3-paper .p3-field-note {
+  color: #503a2b;
+  font-size: 0.86rem;
+  line-height: 1.45;
+  margin: 4px 0;
+}
+
+.p3-workbench-aside > .p3-panel.p3-paper .p3-metrics-grid {
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+}
+
+.p3-workbench-aside > .p3-panel.p3-paper .p3-metric-box {
+  background: #fff8e7;
+  border-color: #cfb391;
+}
+
+.p3-workbench-aside > .p3-panel.p3-paper .p3-metric-box span {
+  color: #694838;
+}
+
+.p3-workbench-aside > .p3-panel.p3-paper .p3-metric-box strong {
+  color: #2e1912;
+  font-size: 1.15rem;
+}
+
 @media (max-width: 640px) {
   .p3-telemetry-bar {
     grid-template-columns: repeat(2, minmax(0, 1fr));
