@@ -1,6 +1,7 @@
 import { summarizeMotion } from './motionMeasurements.ts';
 import { useEffect, useMemo, useState } from 'react';
 import { Download, Film } from 'lucide-react';
+import { emitAssessmentComplete } from './p3Api.ts';
 import { captureQualityPercent, MOVEMENTS_META, nearestFrameIndex } from './p3Logic.ts';
 import type { CompletedAssessment } from './p3Types.ts';
 
@@ -41,6 +42,7 @@ export function EvidenceReport({
   const [index, setIndex] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [replayNotice, setReplayNotice] = useState('');
+  const [handoffNotice, setHandoffNotice] = useState('');
   const quality = captureQualityPercent(result.captureQuality.observed, result.captureQuality.accepted);
 
   const { frames, movement, view, measurements } = result;
@@ -229,7 +231,7 @@ export function EvidenceReport({
         <aside className="p3-workbench-aside" aria-label="Replay details">
           {motion && <div className="p3-panel p3-paper">
             <h2>{movement === 'running' ? 'Running measurements' : movement === 'jump' ? 'Jump measurements' : 'Lunge measurements'}</h2>
-            <p>SafeMove calculated these measurements from the visible joints in retained camera frames. Select a timestamp to inspect the corresponding pose.</p>
+            <p>RED DEAD Lift calculated these measurements from the visible joints in retained camera frames. Select a timestamp to inspect the corresponding pose.</p>
             <ul className="p3-findings-list">
               {(view === 'side' || movement === 'lunge') && ([['Left knee', motion.left_knee_degrees], ['Right knee', motion.right_knee_degrees]] as const).map(([label, range]) => (
                 <li key={label}>
@@ -335,11 +337,22 @@ export function EvidenceReport({
               <button type="button" className="p3-btn primary" onClick={handleExport}>
                 <Download size={16} aria-hidden="true" /> Export Record (JSON)
               </button>
+              <button
+                type="button"
+                className="p3-btn"
+                onClick={() => {
+                  emitAssessmentComplete(assessmentId, sessionId, movement);
+                  setHandoffNotice(`P4 Coaching Handoff emitted (safemove:assessment-complete · ${sessionId}).`);
+                }}
+              >
+                Send to P4 Coaching
+              </button>
               <button type="button" className="p3-btn" onClick={onReassess}>
                 Repeat this exercise
               </button>
               <button type="button" className="p3-btn" onClick={onChangeMovement}>Choose another exercise</button>
             </div>
+            {handoffNotice && <p className="p3-callout ok" role="status">{handoffNotice}</p>}
           </div>
         </aside>
       </div>

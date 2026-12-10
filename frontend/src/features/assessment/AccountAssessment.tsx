@@ -82,7 +82,7 @@ export function AccountAssessment({ onBack, onContinue }: { onBack: () => void; 
     <section className="p3-screen p3-intake" aria-label="Account safety and coaching">
       <button type="button" className="p3-btn" onClick={onBack}>← Assessment overview</button>
       <div className="p3-screen-head"><div><h1>Account safety and coaching</h1>
-        <p>Sign in to review your safety answers against your saved profile and request guidance from SafeMove.</p>
+        <p>Sign in to review your safety answers against your saved profile and request guidance from RED DEAD Lift.</p>
       </div></div>
       {configured === null || (configured && account === null) ? <p role="status">Checking account availability…</p>
         : !configured || account?.status === 'disabled' ? (
@@ -196,7 +196,7 @@ function SignedInSafety() {
           <button type="submit" className="p3-btn primary" disabled={busy}>Run server safety check</button>
           <button type="submit" className="p3-btn" value="coaching" disabled={busy}>Check coaching availability</button>
         </div>
-        {busy && <p role="status">Contacting SafeMove…</p>}
+        {busy && <p role="status">Contacting RED DEAD Lift…</p>}
         {note && <p role="status">{note}</p>}
       </form>
       {decision && <div className="p3-panel p3-paper p3-safety-board" data-safety={decision.status} role="status">

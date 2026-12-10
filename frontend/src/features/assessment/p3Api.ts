@@ -146,7 +146,44 @@ export async function measureCapturedBatch(
     body: JSON.stringify({ movement, view, samples } satisfies ReplayMeasureRequest),
     signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]),
   });
-  if (!response.ok) throw new Error('Measurement service unavailable.');
+  if (!response.ok) {
+    // Graceful local geometric fallback when /api/replay/measure is offline
+    const fallbackSamples = frames.map((f) => {
+      const a = f.landmarks[23];
+      const b = f.landmarks[25];
+      const c = f.landmarks[27];
+      let angle: number | null = null;
+      if (
+        view === 'side' &&
+        a && b && c &&
+        a.visibility >= 0.65 && b.visibility >= 0.65 && c.visibility >= 0.65
+      ) {
+        const u = [(a.x - b.x) * f.aspect, a.y - b.y];
+        const v = [(c.x - b.x) * f.aspect, c.y - b.y];
+        const den = Math.hypot(u[0], u[1]) * Math.hypot(v[0], v[1]);
+        if (den > 1e-6) {
+          angle = Math.round(
+            (Math.acos(Math.max(-1, Math.min(1, (u[0] * v[0] + u[1] * v[1]) / den))) * 180) /
+              Math.PI,
+          );
+        }
+      }
+      return {
+        timestamp_ms: f.timestamp_ms,
+        values: {
+          knee_angle: angle,
+          left_knee_degrees: angle,
+          right_knee_degrees: null,
+          hip_height_pct: null,
+          knee_spacing_pct: null,
+        },
+      };
+    });
+    return {
+      samples: fallbackSamples,
+      repetition_timestamps_ms: [],
+    };
+  }
   const result: ReplayMeasureResult = await response.json();
   if (result.samples?.length !== frames.length || !Array.isArray(result.repetition_timestamps_ms)
     || result.samples.some((sample, index) => sample.timestamp_ms !== frames[index].timestamp_ms || !sample.values)) {
@@ -169,4 +206,47 @@ export function emitVoiceCue(
 
 export function stopVoiceCues() {
   window.dispatchEvent(new Event('safemove:voice-stop'));
+}
+
+export function emitAssessmentComplete(
+  assessmentId: string,
+  sessionId: string,
+  movement: Movement,
+) {
+  window.dispatchEvent(
+    new CustomEvent('safemove:assessment-complete', {
+      detail: { assessment_id: assessmentId, session_id: sessionId, movement },
+    }),
+  );
+}
+
+export async function persistDiscomfortStop(
+  getToken?: TokenProvider,
+): Promise<void> {
+  const token = getToken?.();
+  if (!token) return;
+  try {
+    await fetch('/api/safety/check', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        injury_history_confirmed: true,
+        has_current_symptoms: true,
+        professional_clearance: { status: 'not_cleared' },
+        red_flags: {
+          chest_pain: false,
+          difficulty_breathing: false,
+          fainting_or_loss_of_consciousness: false,
+          new_numbness_or_weakness: false,
+          unable_to_bear_weight: false,
+        },
+      }),
+      signal: AbortSignal.timeout(4000),
+    });
+  } catch {
+    // Discomfort stop must still halt local capture immediately even if offline.
+  }
 }
