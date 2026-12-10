@@ -133,14 +133,14 @@ function App() {
 
         <section className="workflow" id="how-it-works">
           <div className="shell workflow-inner">
-            <div>
+            <div className="workflow-cover">
               <p className="eyebrow section-label"><ScanLine size={16} /> How it works</p>
-              <h2>Set up your shot.</h2>
+              <h2>Set up<br />your shot.</h2>
             </div>
             <ol>
               <li><strong>Choose an exercise</strong><span>Open the setup guide for the movement you plan to record.</span></li>
               <li><strong>Check your framing</strong><span>Use the movement-specific cue and leave room for the full range of motion.</span></li>
-              <li><strong>Review your setup</strong><span>Confirm the framing checklist in the demo. The demo runs without recording or scoring.</span></li>
+              <li><strong>Review your setup</strong><span>Try the framing checklist without recording or scoring.</span><button className="guide-action" onClick={() => openSetup(movement)}>Open setup guide <ArrowRight size={16} aria-hidden="true" /></button></li>
             </ol>
           </div>
         </section>
