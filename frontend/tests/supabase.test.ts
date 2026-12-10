@@ -10,6 +10,8 @@ const ref = "abcdefghijklmnopqrst";
 const origin = "https://" + ref + ".supabase.co";
 const publishable = "sb_" + "publishable_" + "synthetic_fixture_public";
 const secret = "sb_" + "secret_" + "synthetic_fixture_backend_canary";
+const adaptionCanary = "fixture-adaption-" + "backend-only";
+const elevenCanary = "fixture-eleven-" + "backend-only";
 
 function legacy(role: string) {
     return "eyJhbGciOiJIUzI1NiJ9." + Buffer.from(JSON.stringify({ role })).toString("base64url") + ".fake";
@@ -63,6 +65,23 @@ test("Vite rejects secrets in browser variables without logging them", () => {
     }
 });
 
+test("Vite rejects provider credentials in public variables and redacts its error", () => {
+    for (const extra of [
+        { VITE_ADAPTION_API_KEY: adaptionCanary },
+        { VITE_ELEVENLABS_API_KEY: elevenCanary },
+        { ELEVENLABS_API_KEY: elevenCanary, VITE_API_BASE_URL: "https://example.invalid/" + elevenCanary },
+        { VITE_API_BASE_URL: "https://example.invalid/" + "pt_" + "live_" + "syntheticIdentifier" },
+    ] as Record<string, string>[]) {
+        const result = viteBuild(".", extra);
+        assert.ifError(result.error);
+        assert.equal(result.status, 1);
+        assert.match(result.stderr, /Backend-only AI provider credentials are forbidden/);
+        assert.ok(!result.stderr.includes(adaptionCanary));
+        assert.ok(!result.stderr.includes(elevenCanary));
+        assert.ok(!result.stderr.includes("syntheticIdentifier"));
+    }
+});
+
 test("a compiled browser entry exposes the publishable key and excludes backend and unlisted values", () => {
     const root = mkdtempSync(join(resolve("."), "node_modules", "safemove-browser-"));
     const unlisted = "fixture-unlisted-browser-canary";
@@ -75,7 +94,10 @@ test("a compiled browser entry exposes the publishable key and excludes backend 
             'import { getConfiguredAuthService } from "' + auth + '";',
             "Object.assign(globalThis, { getBrowserSupabase, getConfiguredAuthService, environment: import.meta.env });",
         ].join("\n"));
-        const result = viteBuild(root, { SUPABASE_SECRET_KEY: secret, VITE_UNLISTED_FIXTURE: unlisted });
+        const result = viteBuild(root, {
+            SUPABASE_SECRET_KEY: secret, VITE_UNLISTED_FIXTURE: unlisted,
+            ADAPTION_API_KEY: adaptionCanary, ELEVENLABS_API_KEY: elevenCanary,
+        });
         assert.ifError(result.error);
         assert.equal(result.status, 0, result.stderr);
         const assets = join(root, "dist", "assets");
@@ -84,6 +106,8 @@ test("a compiled browser entry exposes the publishable key and excludes backend 
         assert.ok(output.includes(publishable));
         assert.ok(!output.includes(secret));
         assert.ok(!output.includes(unlisted));
+        assert.ok(!output.includes(adaptionCanary));
+        assert.ok(!output.includes(elevenCanary));
     } finally {
         rmSync(root, { recursive: true, force: true });
     }
