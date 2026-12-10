@@ -246,7 +246,10 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
 
         {cameraCheck && (
           <CameraLab allowLive={false} diagnostic movement="squat" view="side"
-            onPainStop={() => setCameraCheck(false)} onComplete={() => {}} />
+            onPainStop={() => setCameraCheck(false)} onContinueToScreening={() => {
+              navigate(1);
+              setDraft(previous => ({ ...previous, consent: false }));
+            }} onComplete={() => {}} />
         )}
 
         {screen === 1 && preferredMovement && <p className="p3-intake-target">Selected exercise · <strong>{preferredMovement.title}</strong></p>}
@@ -344,6 +347,7 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
             assessmentId={completed.assessmentId}
             sessionId={completed.sessionId}
             result={completed}
+            onChangeMovement={() => navigate(3)}
             onReassess={() => { setCompleted(null); setUnlocked(4); setScreen(4); }}
           />
         )}
