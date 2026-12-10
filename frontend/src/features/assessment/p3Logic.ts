@@ -55,7 +55,7 @@ export const MOVEMENTS_META: Array<{
   {
     id: 'running',
     title: 'Running Gait',
-    desc: 'Record body landmarks from a side view and replay your strides.',
+    desc: 'Measure side-view knee bend and replay the most bent frames.',
     defaultView: 'side',
     badge: 'LANDMARK CAPTURE',
     cueId: 'assessment.running.start',
@@ -64,7 +64,7 @@ export const MOVEMENTS_META: Array<{
   {
     id: 'jump',
     title: 'Jump Landing',
-    desc: 'Record body landmarks through takeoff and landing for replay.',
+    desc: 'Measure hip travel and review takeoff and landing frames.',
     defaultView: 'front',
     badge: 'LANDMARK CAPTURE',
     cueId: 'assessment.jump.start',

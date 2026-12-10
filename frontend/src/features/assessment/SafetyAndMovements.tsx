@@ -107,7 +107,7 @@ export function SafetyAndMovements({
       </div>
       <div className="p3-panel p3-paper p3-movement-panel">
         <h2>Choose a movement</h2>
-        {sourceMode === 'local' && <p>All five exercises support live landmark capture and replay. Side-view squat also shows knee angle and estimated repetitions.</p>}
+        {sourceMode === 'local' && <p>Squat, Running, and Jump include on-device measurements. Forward Lunge and Hip Hinge include landmark replay.</p>}
         <div className="p3-movement-grid">
           {MOVEMENTS_META.map((m) => {
             const allowed = !blocked && (sourceMode !== 'synthetic_fallback' || m.id === 'squat') && isMovementAllowed(safety, m.id);

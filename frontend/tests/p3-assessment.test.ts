@@ -1,3 +1,4 @@
+import { measureMotion, summarizeMotion } from '../src/features/assessment/motionMeasurements.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -233,4 +234,25 @@ test('overlay smoothing preserves current visibility and resets on a tracking ga
   assert.equal(smoothVisibleLandmarks(previous, current, 500), current);
   const hidden = [{ ...current[0], visibility: 0.2 }];
   assert.deepEqual(smoothVisibleLandmarks(previous, hidden, 25), hidden);
+});
+
+
+test('running and jump measurements use visible joints and link extrema to captured frames', () => {
+  const landmarks = generateSyntheticSquatFrame(0);
+  const frame = { landmarks, aspect: 1.6, timestamp_ms: 100, angle: null, phase: 'UNKNOWN' };
+  const shifted = landmarks.map(point => ({ ...point, y: point.y - 0.05 }));
+  const later = { ...frame, timestamp_ms: 500, landmarks: shifted };
+
+  const running = summarizeMotion('running', 'side', [frame, later]);
+  assert.equal(running.left_knee_degrees?.samples, 2);
+  assert.equal(measureMotion('running', 'front', frame).left_knee_degrees, null);
+
+  const jump = summarizeMotion('jump', 'front', [frame, later]);
+  assert.equal(jump.hip_height_pct?.max.timestamp_ms, 500);
+  assert.equal(jump.hip_height_pct?.min.timestamp_ms, 100);
+  assert.equal(Math.round((jump.hip_height_pct?.max.value ?? 0) - (jump.hip_height_pct?.min.value ?? 0)), 5);
+
+  const occluded = { ...later, landmarks: shifted.map((point, i) => i === 23 ? { ...point, visibility: 0 } : point) };
+  assert.equal(summarizeMotion('jump', 'front', [frame, occluded]).hip_height_pct, null);
+  assert.equal(measureMotion('running', 'side', occluded).left_knee_degrees, null);
 });
