@@ -27,7 +27,7 @@ nav a:hover, .explore:hover { color: #fff2d8; text-decoration: underline; text-u
 .button-accent { background: var(--red); color: #fff4de; padding: 14px 17px; border-color: #dd8f67; box-shadow: 3px 3px 0 #0e0908; }
 .button-accent:hover { background: #aa3e2c; }
 .hero { position: relative; isolation: isolate; overflow: hidden; background: #28130e; color: var(--cream); }
-.hero-inner { min-height: 580px; display: grid; align-items: center; padding-block: 62px; }
+.hero-inner { min-height: 580px; display: grid; align-content: center; padding-block: 62px; }
 .hero-copy { max-width: 52%; position: relative; z-index: 2; }
 .eyebrow { display: flex; align-items: center; gap: 9px; font: 700 .76rem var(--label); text-transform: uppercase; letter-spacing: .12em; }
 .hero .eyebrow { color: #f6b38a; }
@@ -93,8 +93,9 @@ dialog::backdrop { background: #170b08cc; }
   nav { gap: 14px; font-size: .69rem; letter-spacing: 0; }
   nav a { padding-block: 12px; }
 
-  .hero-inner { min-height: 0; padding-block: 31px 0; }
+  .hero-inner { min-height: 0; padding-block: 27px 26px; }
   .hero-copy { max-width: 100%; }
+  .hero-details { padding-top: 18px; }
   h1 { font-size: clamp(2.55rem, 11vw, 5rem); margin-block: 15px 10px; }
   .intro { font-size: 1rem; }
   .hero-actions { margin-top: 18px; gap: 10px 16px; }
@@ -102,17 +103,17 @@ dialog::backdrop { background: #170b08cc; }
     position: relative;
     inset: auto;
     margin: 4px -20px 0;
-    aspect-ratio: 1.6;
-    max-height: 390px;
+    aspect-ratio: 3 / 2;
+    max-height: 440px;
+    border-block: 1px solid #866346;
   }
-  .hero-visual img { object-position: center 51%; }
+  .hero-visual img { object-position: center; }
   .hero-visual::after {
-    background: linear-gradient(180deg, #28130e, transparent 19%),
-      linear-gradient(0deg, #1c110edf, transparent 22%);
+    background: linear-gradient(0deg, #1c110e54, transparent 15%);
   }
   .top-right { display: none; }
   .bottom-right { right: 20px; bottom: 12px; }
-  figcaption { bottom: 17px; right: 29px; }
+  figcaption { bottom: 17px; right: 29px; padding: 5px 8px; background: #1c110ee8; }
 
   .movements, .workflow { padding-block: 32px; }
   .movement-grid { grid-template-columns: 1fr; gap: 8px; margin-top: 17px; }
