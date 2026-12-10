@@ -7,19 +7,18 @@ from time import monotonic
 
 import httpx
 
-from .config import ELEVENLABS_IDENTIFIER, ProviderConfigurationError, ProviderSettings
+from .config import ProviderConfigurationError, ProviderSettings
+from .controls import OPERATION_ID
 from .reliability import (
     InvalidProviderResponse, ProviderExecutor, ProviderFailure, ProviderObservation, ProviderResult,
     bounded_response, configured_availability,
 )
-from .safety import OPTION_ID, CoachingContext
+from .safety import OPTION_ID, CoachingContext, CoachingRevision
 
 MAX_TEXT_CHARS = 280
 MAX_AUDIO_BYTES = 512 * 1024
 AUDIO_TYPE = "audio/mpeg"
 OUTPUT_FORMAT = "mp3_22050_32"
-OPERATION_TTL = 15 * 60
-MAX_OPERATIONS = 256
 CACHE_TTL = 5 * 60
 MAX_CACHED_CLIPS = 8
 
@@ -78,15 +77,13 @@ class ElevenLabsVoice:
         self._cache_static_audio = cache_static_audio
         self._zero_retention = zero_retention
         self._transport = transport
-        self._submitted: dict[str, float] = {}
         self._cache: OrderedDict[str, tuple[float, bytes]] = OrderedDict()
-        self._in_flight = False
 
     async def synthesize(
-        self, context: CoachingContext, guidance_id: str, *, operation_id: str,
+        self, context: CoachingContext, guidance_id: str, *, operation_id: str, revision: CoachingRevision | None = None,
     ) -> ProviderResult[bytes]:
         """Attempt an approved cue once per opaque server-generated operation ID."""
-        if context.gate() != "allowed" or not (line := self._approved.get(guidance_id)):
+        if (revision.gate(context) if revision else context.gate()) != "allowed" or not (line := self._approved.get(guidance_id)):
             return ProviderResult(None, ProviderObservation("unavailable", failure=ProviderFailure("unavailable")))
         settings = self._settings
         state = configured_availability(settings)
@@ -96,7 +93,7 @@ class ElevenLabsVoice:
             return ProviderResult(None, ProviderObservation(state, failure=ProviderFailure("missing_credentials")))
         assert settings.api_key is not None
         key = settings.api_key.get_secret_value()
-        if (not settings.model_id or not settings.voice_id or not ELEVENLABS_IDENTIFIER.fullmatch(operation_id)
+        if (not settings.model_id or not settings.voice_id or not OPERATION_ID.fullmatch(operation_id)
                 or key in line.text):
             return ProviderResult(None, ProviderObservation("unavailable", failure=ProviderFailure("request_rejected")))
 
@@ -106,13 +103,6 @@ class ElevenLabsVoice:
             if cached[0] > now:
                 return ProviderResult(cached[1], ProviderObservation("available", latency_ms=0))
             del self._cache[guidance_id]
-
-        self._submitted = {key: expiry for key, expiry in self._submitted.items() if expiry > now}
-        if self._in_flight or operation_id in self._submitted or len(self._submitted) >= MAX_OPERATIONS:
-            return ProviderResult(None, ProviderObservation("unavailable", failure=ProviderFailure("unavailable")))
-        # Reserve before the first await. A timeout or cancellation can still consume credits.
-        self._submitted[operation_id] = now + OPERATION_TTL
-        self._in_flight = True
 
         async def request() -> httpx.Response:
             params = {"output_format": OUTPUT_FORMAT}
@@ -125,11 +115,8 @@ class ElevenLabsVoice:
                 media_type=AUDIO_TYPE, max_bytes=MAX_AUDIO_BYTES, transport=self._transport,
             )
 
-        try:
-            result = await self._executor.execute(settings, request, _mp3)
-        finally:
-            self._in_flight = False
-        if context.gate() != "allowed":
+        result = await self._executor.execute(settings, request, _mp3, billable_operation_id=operation_id)
+        if (revision.gate(context) if revision else context.gate()) != "allowed":
             return ProviderResult(None, ProviderObservation("unavailable", failure=ProviderFailure("unavailable")))
         if cacheable and result.ok and result.value is not None:
             self._cache[guidance_id] = (monotonic() + CACHE_TTL, result.value)

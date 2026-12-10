@@ -13,10 +13,12 @@ from typing import Literal
 import httpx
 
 from .config import Provider, ProviderSettings
+from .controls import ProviderControls, ProviderMetrics, RequestBudget
 
 FailureCode = Literal[
     "disabled", "missing_credentials", "authentication_failed", "timeout", "network_error",
     "rate_limited", "invalid_response", "request_rejected", "unavailable",
+    "circuit_open", "budget_rejected", "duplicate_operation",
 ]
 Availability = Literal["disabled", "missing_credentials", "unknown", "available", "degraded", "unavailable"]
 MAX_RETRY_DELAY = 2.0
@@ -141,9 +143,18 @@ def _retry_delay(failure: ProviderFailure, attempt: int) -> float | None:
 class ProviderExecutor:
     """Process-local availability and a bounded execution boundary for trusted adapters."""
 
-    def __init__(self) -> None:
+    def __init__(self, *, clock: Callable[[], float] = monotonic,
+                 budgets: Mapping[Provider, RequestBudget] | None = None) -> None:
+        self._clock = clock
+        self._controls = ProviderControls(clock, budgets or {})
         self._observations: dict[Provider, ProviderObservation] = {}
         self._lock = Lock()
+
+    def metrics(self, provider: Provider) -> ProviderMetrics:
+        return self._controls.snapshot(provider)
+
+    def record_fallback(self, provider: Provider) -> None:
+        self._controls.count(provider, "fallbacks")
 
     def availability(self, settings: ProviderSettings) -> ProviderObservation:
         state = configured_availability(settings)
@@ -159,47 +170,96 @@ class ProviderExecutor:
         validate: Callable[[httpx.Response], T],
         *,
         replay_safe: bool = False,
+        billable_operation_id: str | None = None,
     ) -> ProviderResult[T]:
         state = configured_availability(settings)
         if state != "unknown":
             code: FailureCode = "disabled" if state == "disabled" else "missing_credentials"
             return ProviderResult(None, ProviderObservation(state, failure=ProviderFailure(code)))
 
-        started = monotonic()
-        attempts = 1 + settings.max_retries if replay_safe else 1
-        for attempt in range(1, attempts + 1):
-            status = None
-            try:
-                async with asyncio.timeout(settings.timeout_seconds):
-                    response = await request()
-                    status = response.status_code
-                    if response.is_success:
-                        return self._record(settings.provider, started, attempt, validate(response), None)
-                    failure = _http_failure(response)
-            except (TimeoutError, httpx.TimeoutException):
-                failure = ProviderFailure("timeout")
-            except httpx.RequestError:
-                failure = ProviderFailure("network_error")
-            except InvalidProviderResponse as exc:
-                failure = ProviderFailure("invalid_response", status or exc.http_status)
-            except ValueError:
-                failure = ProviderFailure("invalid_response", status)
+        provider = settings.provider
+        admission = self._controls.admit(provider, billable_operation_id)
+        if isinstance(admission, str):
+            return ProviderResult(None, ProviderObservation("unavailable", failure=ProviderFailure(admission)))
 
-            delay = _retry_delay(failure, attempt)
-            if attempt == attempts or delay is None:
-                return self._record(settings.provider, started, attempt, None, failure)
-            await asyncio.sleep(delay)
+        started = self._clock()
+        max_attempts = 1 + settings.max_retries if replay_safe and not (admission.billable or admission.probe) else 1
+        try:
+            for attempt in range(1, max_attempts + 1):
+                self._controls.count(provider, "attempts")
+                value, failure = await self._attempt(settings, request, validate)
+                if failure is None:
+                    break
+                if failure.code == "timeout":
+                    self._controls.count(provider, "timeouts")
+                elif failure.code == "rate_limited":
+                    self._controls.count(provider, "rate_limits")
+                delay = _retry_delay(failure, attempt)
+                if attempt == max_attempts or delay is None or not self._controls.can_retry(provider, admission):
+                    break
+                await asyncio.sleep(delay)
+                if not self._controls.can_retry(provider, admission):
+                    break
+        except asyncio.CancelledError:
+            self._controls.finish(provider, admission, latency_ms=self._elapsed(started), outcome="cancellations")
+            raise
+        except BaseException:
+            self._controls.finish(provider, admission, latency_ms=self._elapsed(started), outcome="failures")
+            raise
 
-        raise AssertionError("Expected at least one provider attempt")
+        latency = self._elapsed(started)
+        self._controls.finish(
+            provider, admission, latency_ms=latency, outcome="failures" if failure else "successes",
+            trip_failure=bool(failure and failure.code in {
+                "timeout", "network_error", "rate_limited", "invalid_response", "unavailable",
+            }),
+            immediate=bool(failure and failure.code == "authentication_failed"),
+            retry_after=(failure.retry_after_seconds or 0) if failure else 0,
+        )
+        return self._record(provider, latency, attempt, value, failure)
+
+    @staticmethod
+    async def _attempt[T](
+        settings: ProviderSettings, request: Callable[[], Awaitable[httpx.Response]], validate: Callable[[httpx.Response], T],
+    ) -> tuple[T | None, ProviderFailure | None]:
+        status = None
+        task = asyncio.current_task()
+        cancellation_count = task.cancelling() if task else 0
+        deadline = asyncio.timeout(settings.timeout_seconds)
+        try:
+            async with deadline:
+                response = await request()
+                if task and task.cancelling() > cancellation_count and not deadline.expired():
+                    raise asyncio.CancelledError
+                if deadline.expired():
+                    raise TimeoutError
+                status = response.status_code
+                if response.is_success:
+                    return validate(response), None
+                return None, _http_failure(response)
+        except (TimeoutError, httpx.TimeoutException):
+            return None, ProviderFailure("timeout")
+        except httpx.RequestError:
+            return None, ProviderFailure("network_error")
+        except InvalidProviderResponse as exc:
+            return None, ProviderFailure("invalid_response", status or exc.http_status)
+        except ValueError:
+            return None, ProviderFailure("invalid_response", status)
+        finally:
+            if task and task.cancelling() > cancellation_count:
+                raise asyncio.CancelledError from None
+
+    def _elapsed(self, started: float) -> int:
+        return round((self._clock() - started) * 1000)
 
     def _record[T](
-        self, provider: Provider, started: float, attempts: int, value: T | None, failure: ProviderFailure | None,
+        self, provider: Provider, latency_ms: int, attempts: int, value: T | None, failure: ProviderFailure | None,
     ) -> ProviderResult[T]:
         state: Availability = "available"
         if failure:
             state = "degraded" if failure.code in {"rate_limited", "timeout", "network_error"} else "unavailable"
         observation = ProviderObservation(
-            state, attempts, round((monotonic() - started) * 1000), datetime.now(timezone.utc), failure,
+            state, attempts, latency_ms, datetime.now(timezone.utc), failure,
         )
         with self._lock:
             self._observations[provider] = observation
