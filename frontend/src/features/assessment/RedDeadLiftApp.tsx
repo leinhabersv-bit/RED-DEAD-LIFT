@@ -182,12 +182,7 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
             </span>
           </button>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <span className="p3-cap" style={{ color: 'var(--muted)' }}>
-              FRONTIER
-            </span>
-            <a className="p3-pill" href="/">Home</a>
-          </div>
+          <a className="p3-pill" href="/">Home</a>
         </div>
       </header>
 

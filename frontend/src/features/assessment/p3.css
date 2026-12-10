@@ -1231,7 +1231,6 @@
   .p3-hud-tl { left: 6px; top: 6px; }
   .p3-hud-br { right: 6px; bottom: 6px; }
   .p3-viewport-head, .p3-viewport-foot { padding: 10px; }
-  .p3-topbar .p3-wrap > div:last-child { display: none !important; }
 }
 
 .p3-field-engine {
