@@ -130,13 +130,12 @@ export function EvidenceReport({
     <section className="p3-screen p3-evidence" aria-label="Assessment report and landmark replay">
       <div className="p3-screen-head">
         <div>
-          <span className="p3-cap p3-gold">Chapter 06 / Field Dossier</span>
+          <span className="p3-cap p3-gold">Evidence and replay</span>
           <h1>Movement Field Dossier</h1>
           <p>
             {movementName} · {result.view} view · {frames.length} retained landmark frames
           </p>
         </div>
-        <span className="p3-chapter-num" aria-hidden="true">06</span>
       </div>
 
       <div className="p3-lab-layout">
@@ -202,7 +201,21 @@ export function EvidenceReport({
             </span>
             <span className="p3-hud-br">LANDMARKS ONLY · NO RAW VIDEO</span>
           </div>
-          <div className="p3-viewport-foot">
+          <div className="p3-viewport-foot p3-replay-controls">
+            <label className="p3-replay-scrubber">
+              <span>Replay position</span>
+              <input
+                type="range"
+                min={0}
+                max={Math.max(0, frames.length - 1)}
+                value={index}
+                aria-label="Scrub replay frame"
+                onChange={(e) => {
+                  setPlaying(false);
+                  setIndex(Number(e.target.value));
+                }}
+              />
+            </label>
             <button
               type="button"
               className="p3-btn primary"
@@ -213,18 +226,6 @@ export function EvidenceReport({
             >
               {playing ? 'Pause Replay' : 'Play Replay'}
             </button>
-            <input
-              type="range"
-              min={0}
-              max={Math.max(0, frames.length - 1)}
-              value={index}
-              aria-label="Scrub replay frame"
-              onChange={(e) => {
-                setPlaying(false);
-                setIndex(Number(e.target.value));
-              }}
-              style={{ flex: 1, minWidth: 100 }}
-            />
             <div className="p3-frame-controls">
               <button type="button" className="p3-btn" aria-label="Previous frame" disabled={index === 0} onClick={() => {
                 setPlaying(false);

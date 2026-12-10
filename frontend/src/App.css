@@ -21,7 +21,8 @@
 .site-header .brand > span:last-child { color: var(--rust); }
 .brand-mark { display: grid; place-items: center; width: 36px; height: 36px; border: 3px double #e2a47f; margin-right: 5px; background: var(--red); color: var(--cream); }
 .site-header nav { display: flex; gap: 30px; color: #e3c7a1; font: 700 .78rem var(--label); text-transform: uppercase; letter-spacing: .06em; }
-.site-header nav a:hover, .explore:hover { color: #fff2d8; text-decoration: underline; text-underline-offset: 4px; }
+.site-header nav a:hover { color: #fff2d8; text-decoration: underline; text-underline-offset: 4px; }
+.assessment-nav-link { display: inline-flex; align-items: center; gap: 5px; color: var(--rust); }
 .button { display: inline-flex; align-items: center; justify-content: center; gap: 10px; border: 1px solid transparent; font: 700 .77rem var(--label); letter-spacing: .045em; text-transform: uppercase; transition: background-color .15s, border-color .15s; }
 .button-outline { padding: 10px 13px; color: var(--cream); background: transparent; border-color: #a9845f; }
 .button-outline:hover { background: #42271c; }
@@ -37,8 +38,8 @@ h1, h2 { font-family: var(--display); font-weight: 400; }
 h1 { font-size: clamp(3rem, 7.3vw, 7.3rem); line-height: .98; margin-block: 22px 18px; text-transform: uppercase; text-shadow: 3px 4px #130a08; }
 h1 em { color: var(--rust); font-style: normal; }
 .intro { color: #f0d3ad; max-width: 35ch; font-size: 1.13rem; line-height: 1.5; }
+.hero-actions .button-outline { padding: 14px 17px; }
 .hero-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 16px 21px; margin-top: 27px; }
-.explore { display: inline-flex; gap: 7px; align-items: center; font: 700 .77rem var(--label); color: var(--cream); text-transform: uppercase; }
 .hero-visual { position: absolute; inset: 0 0 0 35%; overflow: hidden; }
 .hero-visual img { width: 100%; height: 100%; object-fit: cover; object-position: center 55%; display: block; }
 .hero-visual::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, var(--hero-background), #28130e5c 27%, transparent 52%), linear-gradient(0deg, #1c110edf, transparent 19%); }

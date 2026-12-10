@@ -68,7 +68,7 @@ function App() {
           </a>
           <nav aria-label="Main navigation">
             <a href="#movements">Movements</a>
-            <a href="/assessment">Assessment</a>
+            <a className="assessment-nav-link" href="/assessment">Assessment <ArrowUpRight size={13} aria-hidden="true" /></a>
           </nav>
           <button className="button button-outline" onClick={() => openSetup(movement)}>
             Try the demo <ArrowUpRight size={16} />
@@ -92,10 +92,12 @@ function App() {
             <div className="hero-copy hero-details">
               <p className="intro">Explore the movement library and learn how to frame each exercise for a form assessment.</p>
               <div className="hero-actions">
-                <button className="button button-accent" onClick={() => openSetup(movement)}>
-                  Try the setup demo <ArrowRight size={18} />
+                <a className="button button-accent" href="/assessment">
+                  Open assessment <ArrowRight size={18} aria-hidden="true" />
+                </a>
+                <button className="button button-outline" onClick={() => openSetup(movement)}>
+                  Try the setup demo
                 </button>
-                <a className="explore" href="/assessment">Open assessment <ArrowUpRight size={15} /></a>
               </div>
             </div>
           </div>

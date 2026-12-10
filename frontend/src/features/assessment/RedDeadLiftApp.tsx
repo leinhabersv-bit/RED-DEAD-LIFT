@@ -350,11 +350,8 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
       </main>
 
       <footer className="p3-wrap p3-footer">
-        <span>RED DEAD Lift · UNSCRIPTED 2026 Track 04 · P3 Onboarding &amp; Assessment</span>
-        <span>
-          Original Western-inspired visual system · Not affiliated with Rockstar Games · Not medical
-          advice
-        </span>
+        <a href="/">Red Dead Lift Frontier</a>
+        <span>Movement screening prototype</span>
       </footer>
     </div>
   );

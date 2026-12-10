@@ -61,29 +61,27 @@ export function OnboardingFlow({
     <section className="p3-screen" aria-label="Onboarding">
       <div className="p3-screen-head">
         <div>
-          <span className="p3-cap p3-gold">Chapter 01 / Pre-Assessment Intake</span>
-          <h1>Field Profile &amp; Comfort Check</h1>
+          <span className="p3-cap p3-gold">Assessment intake</span>
+          <h1>Set up your assessment</h1>
           <p>
-            Complete your activity background and symptom check. Navigating backwards
-            preserves all entered details.
+            Tell us how you train, note any discomfort, and review camera consent.
           </p>
         </div>
-        <span className="p3-chapter-num" aria-hidden="true">01</span>
       </div>
 
-      <div className="p3-stepper">
-        <div className={`p3-stepper-item ${substep === 1 ? 'active' : substep > 1 ? 'done' : ''}`}>
-          1. Activity &amp; Experience
-        </div>
-        <div className={`p3-stepper-item ${substep === 2 ? 'active' : substep > 2 ? 'done' : ''}`}>
-          2. Injuries &amp; Body Map
-        </div>
-        <div className={`p3-stepper-item ${substep === 3 ? 'active' : ''}`}>
-          3. Consent &amp; Camera
-        </div>
-      </div>
+      <ol className="p3-stepper" aria-label="Intake progress">
+        <li aria-current={substep === 1 ? 'step' : undefined} className={`p3-stepper-item ${substep === 1 ? 'active' : substep > 1 ? 'done' : ''}`}>
+          <span aria-hidden="true">01</span> Activity
+        </li>
+        <li aria-current={substep === 2 ? 'step' : undefined} className={`p3-stepper-item ${substep === 2 ? 'active' : substep > 2 ? 'done' : ''}`}>
+          <span aria-hidden="true">02</span> Injuries
+        </li>
+        <li aria-current={substep === 3 ? 'step' : undefined} className={`p3-stepper-item ${substep === 3 ? 'active' : ''}`}>
+          <span aria-hidden="true">03</span> Consent
+        </li>
+      </ol>
 
-      <form onSubmit={handleSubmit}>
+      <form className="p3-intake-form" onSubmit={handleSubmit}>
         {substep === 1 && (
           <div className="p3-panel">
             <h2>Activity &amp; Training Background</h2>
@@ -146,7 +144,7 @@ export function OnboardingFlow({
               </select>
             </div>
 
-            <div className="p3-actions">
+            <div className="p3-actions p3-step-actions">
               <button type="button" className="p3-btn" onClick={onBackToLanding}>
                 ← Overview
               </button>
@@ -204,7 +202,7 @@ export function OnboardingFlow({
               {draft.urgentSymptoms && <div className="p3-callout danger" role="alert">
                 Stop physical testing and seek immediate medical evaluation.
               </div>}
-              <div className="p3-actions">
+              <div className="p3-actions p3-step-actions">
                 <button type="button" className="p3-btn" onClick={() => setSubstep(1)}>
                   ← Activity
                 </button>
@@ -276,9 +274,8 @@ export function OnboardingFlow({
           <div className="p3-panel">
             <h2>Privacy, Consent &amp; Camera Permissions</h2>
             <div className="p3-callout">
-              <strong>Privacy-First Guarantee:</strong> Video frames are processed locally inside
-              your browser using MediaPipe. Raw video is never recorded, stored, or uploaded. Only
-              normalized skeletal landmarks are retained in memory for evidence replay.
+              <strong>Camera privacy</strong>
+              <p>Your browser processes video locally. Raw video stays on this device. The replay uses skeletal landmarks held in memory.</p>
             </div>
             <label className="p3-check">
               <input
@@ -296,7 +293,7 @@ export function OnboardingFlow({
                 {localError || error}
               </div>
             )}
-            <div className="p3-actions">
+            <div className="p3-actions p3-step-actions">
               <button type="button" className="p3-btn" onClick={() => setSubstep(2)}>
                 ← Injuries &amp; Body Map
               </button>

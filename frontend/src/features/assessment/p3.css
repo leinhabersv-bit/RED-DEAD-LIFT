@@ -251,15 +251,6 @@
   font-size: 14px;
 }
 
-.p3-chapter-num {
-  font-family: var(--display);
-  font-size: 56px;
-  font-weight: 900;
-  line-height: 0.85;
-  color: #382B27;
-  user-select: none;
-}
-
 .p3-btn {
   border: 1px solid #6E5847;
   background: var(--charcoal);
@@ -878,9 +869,6 @@
   .p3-bodymap {
     grid-template-columns: 1fr;
   }
-  .p3-chapter-num {
-    display: none;
-  }
   .p3-stage {
     aspect-ratio: 4 / 3;
   }
@@ -1139,12 +1127,6 @@
 
 .p3-screen-head h1 {
   text-shadow: 0 2px 4px #170c08;
-}
-
-.p3-stage-main .p3-chapter-num {
-  color: #ffe0af;
-  opacity: 0.34;
-  text-shadow: 0 2px 8px #140907;
 }
 
 .p3-ink-wipe {
@@ -1501,4 +1483,139 @@
   .p3-poster-details .p3-actions { gap: 8px; }
   .p3-poster-details .p3-btn { padding-inline: 12px; }
   .p3-protocol-strip { grid-template-columns: 1fr; gap: 8px; }
+}
+
+/* Guided assessment chapters */
+.p3-nav button[aria-current='step'] {
+  border-color: var(--gold);
+  background: #39221a;
+}
+
+.p3-screen-head {
+  border-color: #a97c51;
+  background:
+    linear-gradient(90deg, #28130e 2%, #28130ed6 49%, #28130e40 100%),
+    var(--chapter-art) center 46% / cover;
+}
+
+.p3-screen-head .p3-cap {
+  font: 700 .73rem var(--mono);
+  letter-spacing: .1em;
+}
+
+.p3-screen-head h1 {
+  font: 400 clamp(1.65rem, 4vw, 3.1rem)/1.12 Rye, Georgia, serif;
+  letter-spacing: 0;
+  text-transform: none;
+  overflow-wrap: normal;
+}
+
+.p3-screen-head p { color: #f1d5b2; }
+
+.p3-intake-form > .p3-panel { max-width: 48rem; }
+
+.p3-stepper {
+  padding: 0;
+  margin-top: 0;
+  list-style: none;
+}
+
+.p3-stepper-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 42px;
+}
+
+.p3-stepper-item span { font: .75rem var(--mono); }
+.p3-stepper-item.active { color: var(--ivory); background: #39221a; }
+
+.p3-step-actions {
+  justify-content: space-between;
+  padding-top: 14px;
+  border-top: 1px solid #76523a;
+}
+
+.p3-step-actions .primary {
+  margin-inline-start: auto;
+  color: #fff4de;
+  background: var(--crimson);
+  border-color: #dd8f67;
+  box-shadow: 3px 3px #150a08;
+}
+
+.p3-step-actions .primary:hover:not(:disabled) {
+  color: #fff4de;
+  background: #ac3b29;
+}
+
+.p3-safety-result {
+  max-width: 54rem;
+  padding: clamp(16px, 3vw, 28px);
+  border-width: 1px 1px 1px 4px;
+}
+
+.p3-safety-result strong { font-size: clamp(1rem, 2.3vw, 1.3rem); }
+.p3-safety-result p { color: inherit; margin-top: 7px; }
+.p3-safety-result[data-safety='consult'] { color: #ffddad; border-color: #dc9d58; background: #3a2414; }
+.p3-safety-result[data-safety='caution'] { color: #ffe3aa; border-color: #cf9a53; background: #332619; }
+
+.p3-orientation {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid #76523a;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.p3-orientation .p3-choice-row { margin: 0; }
+.p3-orientation .p3-choice-btn { min-height: 44px; min-width: 90px; }
+.p3-movement-card[aria-pressed='true'] .p3-movement-meta span:last-child {
+  background: var(--gold);
+  color: var(--ink);
+  padding-inline: 5px;
+}
+
+.p3-viewport-head { flex-wrap: wrap; }
+.p3-camera-controls .stop { margin-inline-start: auto; }
+
+.p3-replay-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+}
+
+.p3-replay-scrubber {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+  color: var(--ivory);
+  font: 700 .75rem var(--mono);
+}
+
+.p3-replay-scrubber input {
+  width: 100%;
+  min-height: 28px;
+  margin: 0;
+  accent-color: var(--gold);
+}
+
+@media (max-width: 640px) {
+  .p3-screen-head { min-height: 0; }
+  .p3-stepper-item { gap: 5px; }
+  .p3-step-actions > .p3-btn { flex: 1 1 130px; }
+  .p3-movement-panel { padding: 12px; }
+  .p3-movement-card { grid-template-columns: minmax(96px, 36%) minmax(0, 1fr); }
+  .p3-movement-art { min-height: 0; }
+  .p3-movement-art img { object-fit: cover; }
+  .p3-movement-card[aria-pressed='true'] { grid-template-columns: minmax(110px, 42%) minmax(0, 1fr); }
+  .p3-movement-card[aria-pressed='true'] .p3-movement-art { min-height: 194px; }
+  .p3-movement-card[aria-pressed='true'] .p3-movement-art img { object-fit: contain; }
+  .p3-camera-controls { gap: 8px; }
+  .p3-camera-controls .primary, .p3-camera-controls .stop { width: 100%; }
+  .p3-camera-controls .stop { margin-inline-start: 0; }
+  .p3-replay-controls { grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; }
+  .p3-replay-scrubber { grid-area: 1 / 1 / 2 / -1; }
 }
