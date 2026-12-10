@@ -1,5 +1,5 @@
 import type {
-  AnalysisResponse,
+  ReplayMeasureResult,
   CameraView,
   Movement,
   SafetyDecision,
@@ -68,16 +68,15 @@ export interface LocalFinding {
 export interface AssessmentBundle {
   safety: SafetyDecision;
   screening: ScreeningResponse | null;
-  sourceMode: 'api' | 'local' | 'synthetic_fallback';
+  sourceMode: 'api' | 'local';
 }
 
 export interface CompletedAssessment {
   movement: Movement;
   view: LocalView;
-  mode: 'live' | 'synthetic';
   reps: number;
   frames: LocalFrame[];
   findings: LocalFinding[];
-  backendAnalysis: AnalysisResponse | null;
+  measurements: ReplayMeasureResult;
   captureQuality: { observed: number; accepted: number };
 }

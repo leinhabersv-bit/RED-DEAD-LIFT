@@ -19,6 +19,7 @@ SCHEMAS = yaml.safe_load(BUNDLE.read_text(encoding="utf-8"))["$defs"]
 ROUTES = [(method, path, op) for path, methods in SPEC["paths"].items() for method, op in methods.items()]
 REQUESTS = {
     "putProfile": "profiles/athlete_update",
+    "measureReplay": "http/measure_request",
     "reviewReplay": "http/review_request",
     "recordInjury": "profiles/injury_request",
     "recordPain": "profiles/current_pain_request",

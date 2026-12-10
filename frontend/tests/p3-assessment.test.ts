@@ -1,20 +1,15 @@
-import { measureMotion, summarizeMotion } from '../src/features/assessment/motionMeasurements.ts';
+import type { NormalizedPoint } from '../src/features/assessment/p3Types.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   appendReplay,
   captureQualityPercent,
   captureIsReviewable,
-  computeAngle,
-  computeSideKneeAngle,
   evaluateLocalSafety,
-  generateSyntheticSquatFrame,
   inspectCapture,
   isMovementAllowed,
   nearestFrameIndex,
   nextCalibration,
-  nextSquatCycle,
-  smoothAngle,
   smoothVisibleLandmarks,
   inspectPosition,
   validateActivity,
@@ -24,6 +19,42 @@ import {
 import type { OnboardingDraft } from '../src/features/assessment/p3Types.ts';
 
 import { submitOnboardingAndSafety } from '../src/features/assessment/p3Api.ts';
+
+function sampleSquatPose(tSec: number): NormalizedPoint[] {
+  const cycle = (1 - Math.cos(((tSec % 3) * 2 * Math.PI) / 3)) / 2;
+  const pts: NormalizedPoint[] = Array.from({ length: 33 }, () => ({
+    x: 0,
+    y: 0,
+    z: 0,
+    visibility: 0,
+  }));
+  const set = (i: number, x: number, y: number) => {
+    pts[i] = { x: x / 400, y: y / 250, z: 0, visibility: 0.96 };
+  };
+  const hx = 194 - 44 * cycle;
+  const hy = 122 + 44 * cycle;
+  const kx = 207 + 38 * cycle;
+  const ky = 178 + 10 * cycle;
+  const coords: Array<[number, number, number]> = [
+    [0, hx + 22 * cycle, hy - 88 + 14 * cycle],
+    [11, hx + 14 * cycle, hy - 62],
+    [12, hx + 22 * cycle, hy - 60],
+    [13, hx + 44 * cycle, hy - 48],
+    [14, hx + 50 * cycle, hy - 46],
+    [15, hx + 80 * cycle, hy - 42],
+    [16, hx + 86 * cycle, hy - 40],
+    [23, hx, hy],
+    [24, hx + 8, hy + 2],
+    [25, kx, ky],
+    [26, kx + 8, ky + 2],
+    [27, 206, 226],
+    [28, 214, 226],
+    [31, 231, 230],
+    [32, 239, 230],
+  ];
+  coords.forEach(([i, x, y]) => set(i, x, y));
+  return pts;
+}
 
 const baseDraft: OnboardingDraft = {
   classification: 'non_athlete',
@@ -92,11 +123,11 @@ test('evaluateLocalSafety enforces urgent > consult > eligible precedence', () =
   const eligible = evaluateLocalSafety(baseDraft);
   assert.equal(eligible.status, 'eligible');
   assert.equal(isMovementAllowed(eligible, 'squat'), true);
-  assert.equal(isMovementAllowed(eligible, 'jump'), false);
+  assert.equal(isMovementAllowed(eligible, 'jump'), true);
 });
 
 test('inspectCapture validates framing and side selection', () => {
-  const pts = generateSyntheticSquatFrame(0);
+  const pts = sampleSquatPose(0);
   const sideOk = inspectCapture(pts, 'side');
   assert.equal(sideOk.usable, true);
 
@@ -120,16 +151,8 @@ test('nextCalibration requires 1.2s continuous visibility and resets on occlusio
   assert.equal(cal.ready, false);
 });
 
-test('computeAngle and computeSideKneeAngle compute aspect-corrected geometry', () => {
-  assert.equal(computeAngle({ x: 1, y: 0 }, { x: 0, y: 0 }, { x: 0, y: 1 }), 90);
-  const pts = generateSyntheticSquatFrame(1.5);
-  const knee = computeSideKneeAngle(pts, 'side', 400, 250);
-  assert.ok(knee !== null && knee > 40 && knee < 170);
-  assert.equal(computeSideKneeAngle(pts, 'front', 400, 250), null);
-});
-
 test('appendReplay and nearestFrameIndex maintain chronological bounded buffer', () => {
-  const pts = generateSyntheticSquatFrame(0);
+  const pts = sampleSquatPose(0);
   let frames = appendReplay([], {
     timestamp_ms: 100,
     landmarks: pts,
@@ -174,34 +197,16 @@ test('quality share includes rejected observations', () => {
 });
 
 test('locked tracking side does not switch to the other leg', () => {
-  const pts = generateSyntheticSquatFrame(0);
+  const pts = sampleSquatPose(0);
   pts[27].visibility = 0;
   assert.equal(inspectCapture(pts, 'side', 'left').usable, false);
   assert.equal(inspectCapture(pts, 'side', 'right').usable, true);
-  assert.equal(computeSideKneeAngle(pts, 'side', 400, 250, 'left'), null);
-});
-
-test('repetition requires standing, believable phase durations, and a return to standing', () => {
-  let cycle = nextSquatCycle(null, 91, 0);
-  assert.equal(cycle.phase, 'SETUP');
-  cycle = nextSquatCycle(cycle, 160, 100);
-  cycle = nextSquatCycle(cycle, 102, 130);
-  assert.equal(cycle.completed, false);
-  cycle = nextSquatCycle(cycle, 168, 400);
-  cycle = nextSquatCycle(cycle, 141, 550);
-  cycle = nextSquatCycle(cycle, 104, 800);
-  cycle = nextSquatCycle(cycle, 111, 910);
-  assert.equal(cycle.phase, 'BOTTOM');
-  cycle = nextSquatCycle(cycle, 118, 980);
-  cycle = nextSquatCycle(cycle, 158, 1220);
-  assert.equal(cycle.completed, true);
-  assert.equal(nextSquatCycle(cycle, 160, 1300).completed, false);
 });
 
 test('poor capture coverage or a short window withholds the dossier', () => {
   const frames = Array.from({ length: 13 }, (_, i) => ({
     timestamp_ms: i * 90,
-    landmarks: generateSyntheticSquatFrame(i / 10),
+    landmarks: sampleSquatPose(i / 10),
     aspect: 1.6,
     angle: null,
     phase: 'UNKNOWN',
@@ -213,11 +218,8 @@ test('poor capture coverage or a short window withholds the dossier', () => {
 
 test('the quality gate identifies missing landmarks and distant subjects', () => {
   assert.match(inspectPosition([], 'side', 1.6).guidance ?? '', /head and feet/);
-  const distant = generateSyntheticSquatFrame(0).map(point => ({ ...point, y: 0.45 + point.y * 0.2 }));
+  const distant = sampleSquatPose(0).map(point => ({ ...point, y: 0.45 + point.y * 0.2 }));
   assert.match(inspectPosition(distant, 'side', 1.6).guidance ?? '', /move closer/i);
-  assert.ok((smoothAngle(100, 160, 16) ?? 0) < 120);
-  assert.equal(smoothAngle(100, 160, 500), 160);
-  assert.equal(smoothAngle(100, null, 16), null);
 });
 
 test('out-of-range intake training values cannot reach safety submission', () => {
@@ -234,25 +236,4 @@ test('overlay smoothing preserves current visibility and resets on a tracking ga
   assert.equal(smoothVisibleLandmarks(previous, current, 500), current);
   const hidden = [{ ...current[0], visibility: 0.2 }];
   assert.deepEqual(smoothVisibleLandmarks(previous, hidden, 25), hidden);
-});
-
-
-test('running and jump measurements use visible joints and link extrema to captured frames', () => {
-  const landmarks = generateSyntheticSquatFrame(0);
-  const frame = { landmarks, aspect: 1.6, timestamp_ms: 100, angle: null, phase: 'UNKNOWN' };
-  const shifted = landmarks.map(point => ({ ...point, y: point.y - 0.05 }));
-  const later = { ...frame, timestamp_ms: 500, landmarks: shifted };
-
-  const running = summarizeMotion('running', 'side', [frame, later]);
-  assert.equal(running.left_knee_degrees?.samples, 2);
-  assert.equal(measureMotion('running', 'front', frame).left_knee_degrees, null);
-
-  const jump = summarizeMotion('jump', 'front', [frame, later]);
-  assert.equal(jump.hip_height_pct?.max.timestamp_ms, 500);
-  assert.equal(jump.hip_height_pct?.min.timestamp_ms, 100);
-  assert.equal(Math.round((jump.hip_height_pct?.max.value ?? 0) - (jump.hip_height_pct?.min.value ?? 0)), 5);
-
-  const occluded = { ...later, landmarks: shifted.map((point, i) => i === 23 ? { ...point, visibility: 0 } : point) };
-  assert.equal(summarizeMotion('jump', 'front', [frame, occluded]).hip_height_pct, null);
-  assert.equal(measureMotion('running', 'side', occluded).left_knee_degrees, null);
 });

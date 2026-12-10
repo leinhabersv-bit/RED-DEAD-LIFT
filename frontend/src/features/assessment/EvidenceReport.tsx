@@ -1,10 +1,7 @@
-import { BackendReplayReview } from './BackendReplayReview.tsx';
 import { summarizeMotion } from './motionMeasurements.ts';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Download, Film } from 'lucide-react';
 import { captureQualityPercent, MOVEMENTS_META, nearestFrameIndex } from './p3Logic.ts';
-import { emitAssessmentComplete, requestMovementForecast, type TokenProvider } from './p3Api.ts';
-import type { ForecastResponse } from '../../types/contracts.ts';
 import type { CompletedAssessment } from './p3Types.ts';
 
 const SKELETON_LINKS: Array<[number, number]> = [
@@ -31,7 +28,6 @@ interface EvidenceReportProps {
   sessionId: string;
   result: CompletedAssessment;
   onReassess: () => void;
-  getToken?: TokenProvider;
 }
 
 export function EvidenceReport({
@@ -39,23 +35,16 @@ export function EvidenceReport({
   sessionId,
   result,
   onReassess,
-  getToken,
 }: EvidenceReportProps) {
   const [index, setIndex] = useState(0);
   const [playing, setPlaying] = useState(false);
-  const [handoffNotice, setHandoffNotice] = useState('');
   const [replayNotice, setReplayNotice] = useState('');
-  const forecastRequest = useRef<AbortController | null>(null);
-  const [forecast, setForecast] = useState<ForecastResponse | null>(null);
-  const [forecastStatus, setForecastStatus] = useState<'idle' | 'loading' | 'unavailable'>('idle');
-  useEffect(() => () => forecastRequest.current?.abort(), []);
-
   const quality = captureQualityPercent(result.captureQuality.observed, result.captureQuality.accepted);
 
-  const { frames, movement, view } = result;
-  const motion = useMemo(() => movement === 'running' || movement === 'jump'
-    ? summarizeMotion(movement, view, frames)
-    : null, [movement, view, frames]);
+  const { frames, movement, view, measurements } = result;
+  const motion = useMemo(() => movement === 'running' || movement === 'jump' || (movement === 'lunge' && view === 'front')
+    ? summarizeMotion(measurements.samples)
+    : null, [movement, view, measurements]);
   const frame = frames[Math.min(index, Math.max(0, frames.length - 1))];
 
   useEffect(() => {
@@ -70,10 +59,7 @@ export function EvidenceReport({
     return () => window.clearTimeout(timer);
   }, [playing, frames, index]);
 
-  const analysis = result.backendAnalysis;
-  const measured = analysis?.outcome === 'measured' ? analysis : null;
-  const movementName = MOVEMENTS_META.find(m => m.id === result.movement)?.title;
-  const confidence = (value: number | null) => value === null ? 'uncertainty unavailable' : Math.round(value * 100) + '% confidence';
+  const movementName = MOVEMENTS_META.find(m => m.id === movement)?.title;
 
   const validAngles = frames.map((f) => f.angle).filter((a): a is number => a !== null);
   const minKnee = validAngles.length ? `${Math.min(...validAngles)}°` : '—';
@@ -92,33 +78,20 @@ export function EvidenceReport({
     setIndex(best);
   }
 
-  async function loadForecast() {
-    if (!measured || result.mode !== 'live' || forecastRequest.current) return;
-    const request = new AbortController();
-    forecastRequest.current = request;
-    setForecastStatus('loading');
-    const response = await requestMovementForecast(measured, request.signal, getToken).catch(() => null);
-    if (request.signal.aborted) return;
-    forecastRequest.current = null;
-    setForecast(response);
-    setForecastStatus(response ? 'idle' : 'unavailable');
-  }
-
   function handleExport() {
     const payload = {
       schema_version: 1,
-      data_mode: result.mode === 'live' ? 'real' : 'synthetic',
+      data_mode: 'real',
       product: 'RED DEAD Lift',
       assessment_id: assessmentId,
       session_id: sessionId,
-      mode: result.mode,
+      mode: 'live',
       movement: result.movement,
       view: result.view,
-      repetitions: validAngles.length ? result.reps : null,
+      repetitions: movement === 'squat' && validAngles.length ? result.reps : null,
       findings: result.findings,
       frames: result.frames,
-      backend_analysis: result.backendAnalysis,
-      backend_forecast: forecast,
+      backend_analysis: measurements,
       capture_quality: result.captureQuality,
       ...(motion && { projected_measurements: motion }),
       disclaimer: 'Experimental preventive screening record. Not medical diagnosis or clearance.',
@@ -150,7 +123,7 @@ export function EvidenceReport({
           <div className="p3-viewport-head">
             <h2 className="p3-view-title"><Film size={18} aria-hidden="true" /> Landmark replay</h2>
             <span className="p3-pill">
-              {result.mode === 'live' ? 'LIVE TRACKING' : 'SYNTHETIC DEMO'}
+              CAMERA CAPTURE
             </span>
           </div>
           <div className="p3-stage">
@@ -253,13 +226,13 @@ export function EvidenceReport({
 
         <aside className="p3-workbench-aside" aria-label="Replay details">
           {motion && <div className="p3-panel p3-paper">
-            <h2>{movement === 'running' ? 'Running measurements' : 'Jump measurements'}</h2>
-            <p>Measurements use visible landmarks from retained frames. Select a timestamp to inspect the corresponding pose.</p>
+            <h2>{movement === 'running' ? 'Running measurements' : movement === 'jump' ? 'Jump measurements' : 'Lunge measurements'}</h2>
+            <p>SafeMove calculated these measurements from the visible joints in retained camera frames. Select a timestamp to inspect the corresponding pose.</p>
             <ul className="p3-findings-list">
-              {view === 'side' && ([['Left knee', motion.left_knee_degrees], ['Right knee', motion.right_knee_degrees]] as const).map(([label, range]) => (
+              {(view === 'side' || movement === 'lunge') && ([['Left knee', motion.left_knee_degrees], ['Right knee', motion.right_knee_degrees]] as const).map(([label, range]) => (
                 <li key={label}>
                   <span>{label} · {range ? `${range.min.value}°–${range.max.value}° across ${range.samples} frames` : 'Too few visible frames'}</span>
-                  {range && <button type="button" className="p3-btn" onClick={() => jumpToTimestamp(range.min.timestamp_ms)}>Most bent · {(range.min.timestamp_ms / 1000).toFixed(1)}s</button>}
+                  {range && <button type="button" className="p3-btn" onClick={() => jumpToTimestamp(range.min.timestamp_ms)}>{movement === 'lunge' ? 'Smallest projected angle' : 'Most bent'} · {(range.min.timestamp_ms / 1000).toFixed(1)}s</button>}
                 </li>
               ))}
               {motion.hip_height_pct && <li>
@@ -271,6 +244,7 @@ export function EvidenceReport({
                 <button type="button" className="p3-btn" onClick={() => jumpToTimestamp(motion.knee_spacing_pct!.min.timestamp_ms)}>Closest knees · {(motion.knee_spacing_pct.min.timestamp_ms / 1000).toFixed(1)}s</button>
               </li>}
             </ul>
+            {movement === 'lunge' && <p>Front-view angles show the projected hip, knee, and ankle alignment in the image.</p>}
             {movement === 'running' && <p>{view === 'side'
               ? 'Review the most bent knee frames during the stride. If a knee has too few samples, repeat from the side with that leg visible.'
               : 'Record from the side to measure knee bend during the stride.'}</p>}
@@ -280,7 +254,7 @@ export function EvidenceReport({
             <p>{quality === null ? 'Tracking quality unavailable' : `${quality}% of observed frames accepted`}</p>
           </div>}
           {!motion && <div className="p3-panel p3-paper">
-            <h2>Replay measurements</h2>
+            <h2>Server measurements</h2>
             <div className="p3-metrics-grid">
               <div className="p3-metric-box">
                 <span>Selected Knee</span>
@@ -290,10 +264,10 @@ export function EvidenceReport({
                 <span>Min Knee Angle</span>
                 <strong>{minKnee}</strong>
               </div>
-              <div className="p3-metric-box">
-                <span>Completed Reps</span>
-                <strong>{validAngles.length ? result.reps : '—'}</strong>
-              </div>
+              {movement === 'squat' && <div className="p3-metric-box">
+                <span>Estimated squat reps</span>
+                <strong>{validAngles.length > 0 ? result.reps : '—'}</strong>
+              </div>}
               <div className="p3-metric-box">
                 <span>Calibrated observations</span>
                 <strong>{quality === null ? '—' : `${quality}%`}</strong>
@@ -325,9 +299,9 @@ export function EvidenceReport({
           <div className="p3-panel p3-paper p3-dossier">
             <h2>Findings</h2>
             <ul className="p3-findings-list">
-              {motion && !result.findings.length ? null : result.findings.length === 0 ? (
+              {movement !== 'squat' && !result.findings.length ? null : result.findings.length === 0 ? (
                 <li>
-                  <span>No local observations were recorded.</span>
+                  <span>No complete squat repetitions were detected.</span>
                 </li>
               ) : (
                 result.findings.map((f, idx) => (
@@ -350,90 +324,7 @@ export function EvidenceReport({
               <strong>Limitations:</strong> 2D projected image geometry depends on camera
               alignment. Not a clinical or load-bearing measurement.
             </p>
-            <div className="p3-field-engine">
-              <h3>Movement engine</h3>
-              {analysis?.outcome === 'abstained' && <p>{analysis.reason} {analysis.retry_hint}</p>}
-              {!analysis && <p>{result.mode === 'synthetic' ? 'Generated landmarks and local measurements only.' : 'On-device landmark tracking and local measurements.'}</p>}
-              {measured && (
-                <>
-                  <p>Analysis · {confidence(measured.confidence)}</p>
-                  {measured.repetitions !== null && <p>P1 repetitions: {measured.repetitions}</p>}
-                  {measured.score?.value != null && <p>P1 movement score: {measured.score.value} ({confidence(measured.score.confidence)})</p>}
-                  {measured.findings.length === 0 && <p>P1 returned no findings.</p>}
-                  {measured.findings.map(f => (
-                    <div className="p3-engine-entry" key={f.id}>
-                      <strong>{f.observation}</strong>
-                      <p>{f.explanation} · {f.origin} · {confidence(f.confidence)}</p>
-                      {Array.from(new Set(f.frame_indices)).map(i => frames[i] && (
-                        <button key={i} type="button" className="p3-evidence-link" onClick={() => jumpToTimestamp(frames[i].timestamp_ms)}>
-                          {(frames[i].timestamp_ms / 1000).toFixed(2)}s ↗
-                        </button>
-                      ))}
-                    </div>
-                  ))}
-                  {!!measured.angles.length && (
-                    <div className="p3-engine-entry">
-                      <strong>P1 joint measurements</strong>
-                      {measured.angles.map((angle, i) => <p key={i}>{angle.joint} · {angle.side} · {angle.angle_degrees === null ? 'unavailable' : angle.angle_degrees + '°'} · {angle.origin} · {confidence(angle.confidence)}</p>)}
-                    </div>
-                  )}
-                  {measured.baseline && (
-                    <div className="p3-engine-entry">
-                      <strong>Personal movement baseline</strong>
-                      <p>{new Date(measured.baseline.measured_at).toLocaleDateString()} · {measured.baseline.source_session_ids.length} source sessions</p>
-                      {measured.baseline.score?.value != null && <p>Baseline score: {measured.baseline.score.value} ({confidence(measured.baseline.score.confidence)})</p>}
-                      {measured.baseline.angles.map((angle, i) => <p key={i}>{angle.joint} · {angle.side} · {angle.angle_degrees === null ? 'unavailable' : angle.angle_degrees + '°'}</p>)}
-                    </div>
-                  )}
-                  {measured.suggestions.length > 0 && (
-                    <div className="p3-engine-entry">
-                      <strong>Predicted effects</strong>
-                      {measured.suggestions.map((suggestion, i) => (
-                        <p key={i}>{suggestion.adjustment} · {suggestion.expected_effect} ({confidence(suggestion.confidence)})</p>
-                      ))}
-                    </div>
-                  )}
-                </>
-              )}
-            </div>
-            {result.mode === 'live' && measured && (
-              <section className="p3-field-engine" aria-label="P1 movement forecast">
-                <h3>Movement forecast</h3>
-                {!forecast && (
-                  <button type="button" className="p3-btn" disabled={forecastStatus === 'loading'} onClick={loadForecast}>
-                    {forecastStatus === 'unavailable' ? 'Retry forecast' : 'Request 1-second forecast'}
-                  </button>
-                )}
-                {forecastStatus === 'loading' && <p role="status">Requesting P1 forecast…</p>}
-                {forecastStatus === 'unavailable' && <p role="status">P1 forecast unavailable. Your measured evidence is still available.</p>}
-                {forecast?.outcome === 'abstained' && <p>P1 withheld the prediction. {forecast.reason} · {confidence(forecast.confidence)}</p>}
-                {forecast?.outcome === 'predicted' && (
-                  <>
-                    <p>Predicted movement over {(forecast.horizon_ms / 1000).toFixed(2)} s after the final captured frame · {confidence(forecast.confidence)}</p>
-                    {forecast.deterioration && <p>{forecast.deterioration.explanation} · {confidence(forecast.deterioration.confidence)}</p>}
-                    {forecast.points.length > 0 && (
-                      <table className="p3-forecast-table">
-                        <caption>Predicted joint angles</caption>
-                        <thead><tr><th scope="col">Offset</th><th scope="col">Joint</th><th scope="col">Angle</th><th scope="col">Uncertainty</th></tr></thead>
-                        <tbody>
-                          {forecast.points.flatMap((point, pointIndex) => point.joint_angles.map((angle, angleIndex) => (
-                            <tr key={pointIndex + '-' + angleIndex}>
-                              <td>+{point.offset_ms} ms</td>
-                              <td>{angle.joint} · {angle.side}</td>
-                              <td>{angle.angle_degrees === null ? 'Unavailable' : angle.angle_degrees + '°'}</td>
-                              <td>{confidence(angle.confidence)}</td>
-                            </tr>
-                          )))}
-                        </tbody>
-                      </table>
-                    )}
-                  </>
-                )}
-              </section>
-            )}
           </div>
-
-          {result.mode === 'live' && <BackendReplayReview result={result} />}
 
           <div className="p3-panel p3-paper">
             <h2>Assessment record</h2>
@@ -442,21 +333,10 @@ export function EvidenceReport({
               <button type="button" className="p3-btn primary" onClick={handleExport}>
                 <Download size={16} aria-hidden="true" /> Export Record (JSON)
               </button>
-              {result.mode === 'live' && measured && <button
-                type="button"
-                className="p3-btn crimson"
-                onClick={() => {
-                  emitAssessmentComplete(assessmentId, sessionId, result.movement);
-                  setHandoffNotice('Assessment and session identifiers sent to the coaching integration.');
-                }}
-              >
-                Send to coaching
-              </button>}
               <button type="button" className="p3-btn" onClick={onReassess}>
                 Reassess
               </button>
             </div>
-            {handoffNotice && <div className="p3-callout ok">{handoffNotice}</div>}
           </div>
         </aside>
       </div>

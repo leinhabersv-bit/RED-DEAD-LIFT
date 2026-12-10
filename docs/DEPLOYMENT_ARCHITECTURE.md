@@ -10,8 +10,9 @@ and [release gates](RELEASE_CHECKLIST.md).
 
 [Red Dead Lift Frontier](https://red-dead-lift-frontier.vercel.app/) builds from GitHub's
 `main` branch using the repository-root `vercel.json`. It serves the Vite frontend
-and the public FastAPI health and movement metadata routes on the same origin.
-The assessment supports local camera setup and an explicitly synthetic demo.
+and FastAPI on the same origin. The assessment uses a live camera. MediaPipe runs
+in the browser and FastAPI calculates replay measurements from six lower-body
+joint coordinates per retained frame. Raw video stays in the browser.
 The provider modules and offline tools are available in the repository for
 staging integration. They are not attached to the public assessment or API.
 
