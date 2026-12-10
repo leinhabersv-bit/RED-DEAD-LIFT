@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Download, Film } from 'lucide-react';
 import { captureQualityPercent, MOVEMENTS_META, nearestFrameIndex } from './p3Logic.ts';
 import { emitAssessmentComplete, requestMovementForecast, type TokenProvider } from './p3Api.ts';
 import type { ForecastResponse } from '../../types/contracts.ts';
@@ -127,7 +128,7 @@ export function EvidenceReport({
   }
 
   return (
-    <section className="p3-screen p3-evidence" aria-label="Assessment report and landmark replay">
+    <section className="p3-screen p3-evidence p3-workbench" aria-label="Assessment report and landmark replay">
       <div className="p3-screen-head">
         <div>
           <span className="p3-cap p3-gold">Evidence and replay</span>
@@ -139,9 +140,9 @@ export function EvidenceReport({
       </div>
 
       <div className="p3-lab-layout">
-        <div className="p3-viewport">
+        <div className="p3-viewport p3-paper">
           <div className="p3-viewport-head">
-            <span className="p3-cap">Interactive Landmark Replay</span>
+            <h2 className="p3-view-title"><Film size={18} aria-hidden="true" /> Landmark replay</h2>
             <span className="p3-pill">
               {result.mode === 'live' ? 'LIVE TRACKING' : 'SYNTHETIC DEMO'}
             </span>
@@ -203,7 +204,10 @@ export function EvidenceReport({
           </div>
           <div className="p3-viewport-foot p3-replay-controls">
             <label className="p3-replay-scrubber">
-              <span>Replay position</span>
+              <span className="p3-scrubber-label">
+                <span>Replay position</span>
+                <span>{frames.length ? `${index + 1} / ${frames.length}` : '0 / 0'}</span>
+              </span>
               <input
                 type="range"
                 min={0}
@@ -236,15 +240,12 @@ export function EvidenceReport({
                 setIndex(index + 1);
               }}>→</button>
             </div>
-            <span className="p3-mono">
-              {frames.length ? `${index + 1} / ${frames.length}` : '0 / 0'}
-            </span>
           </div>
         </div>
 
-        <aside style={{ display: 'grid', gap: 14 }}>
-          <div className="p3-panel">
-            <span className="p3-cap p3-gold">Frame Geometry &amp; Timeline</span>
+        <aside className="p3-workbench-aside" aria-label="Replay details">
+          <div className="p3-panel p3-paper">
+            <h2>Replay measurements</h2>
             <div className="p3-metrics-grid">
               <div className="p3-metric-box">
                 <span>Selected Knee</span>
@@ -286,8 +287,8 @@ export function EvidenceReport({
             </div>
           </div>
 
-          <div className="p3-panel p3-dossier">
-            <h3>Timestamp-Linked Findings</h3>
+          <div className="p3-panel p3-paper p3-dossier">
+            <h2>Findings</h2>
             <ul className="p3-findings-list">
               {result.findings.length === 0 ? (
                 <li>
@@ -395,9 +396,14 @@ export function EvidenceReport({
                 )}
               </section>
             )}
+          </div>
+
+          <div className="p3-panel p3-paper">
+            <h2>Assessment record</h2>
+            <p>Save the landmark data and observations as a JSON file.</p>
             <div className="p3-actions">
               <button type="button" className="p3-btn primary" onClick={handleExport}>
-                Export Record (JSON)
+                <Download size={16} aria-hidden="true" /> Export Record (JSON)
               </button>
               <button
                 type="button"

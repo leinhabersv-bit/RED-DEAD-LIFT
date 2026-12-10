@@ -1734,3 +1734,144 @@
 .p3-urgent-notice .p3-btn { margin-top: 8px; }
 
 .p3-paper .p3-movement-body p { color: #d0b69a; }
+
+/* Camera lab and replay use the same paper surfaces as intake. */
+.p3-workbench .p3-lab-layout {
+  grid-template-columns: minmax(0, 1fr) minmax(295px, 34%);
+  gap: clamp(14px, 2vw, 24px);
+}
+
+.p3-workbench-main,
+.p3-workbench-aside {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+  gap: 14px;
+}
+
+.p3-workbench .p3-viewport {
+  min-width: 0;
+  color: #2e1912;
+  border: 3px double #a9835f;
+  box-shadow: 3px 4px #a9835f30;
+}
+
+.p3-workbench :is(.p3-viewport-head, .p3-viewport-foot) {
+  background: #f7ecd5;
+  border-color: #a9835f;
+}
+
+.p3-workbench .p3-viewport-head { padding-block: 10px; }
+.p3-workbench .p3-view-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 400 1rem/1.2 Rye, Georgia, serif;
+  text-transform: none;
+}
+
+.p3-view-title svg { color: #922c20; flex: none; }
+.p3-view-meta { display: flex; align-items: center; gap: 8px; }
+
+.p3-workbench .p3-viewport-head .p3-pill {
+  color: #6b3021;
+  background: #f2dcc0;
+  border-color: #b58d6c;
+}
+
+.p3-workbench .p3-viewport-head .p3-pill.live {
+  color: #27543d;
+  background: #e6eddb;
+  border-color: #6d8b72;
+}
+
+.p3-workbench .p3-stage {
+  background: radial-gradient(ellipse at center, #3c291f, #1b110d 78%);
+}
+
+.p3-camera-idle {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 8px;
+  color: #f3d8ba;
+}
+
+.p3-workbench .p3-camera-select { width: auto; min-height: 44px; }
+.p3-camera-consent { color: #432a1c; font-weight: 650; }
+.p3-camera-consent input { accent-color: #922c20; }
+
+.p3-workbench .p3-paper .p3-btn.primary {
+  color: #fff4de;
+  background: #922c20;
+  border-color: #922c20;
+  box-shadow: 2px 2px #67321f;
+}
+
+.p3-workbench .p3-paper .p3-btn.primary:hover:not(:disabled) { background: #aa3e2c; }
+.p3-workbench .p3-paper .p3-btn.primary:disabled { box-shadow: none; }
+
+.p3-workbench .p3-paper .p3-btn.stop {
+  color: #8c291d;
+  background: #f2d7cb;
+  border-color: #ad6453;
+}
+
+.p3-workbench .p3-paper .p3-btn.stop:hover { background: #eac1b1; }
+
+.p3-workbench .p3-capture-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.p3-capture-summary > div { flex: 1 1 220px; }
+.p3-capture-summary .p3-btn { flex: 0 0 auto; }
+.p3-capture-summary[data-error='true'] { border-color: #a74938; }
+.p3-workbench .p3-capture-summary h2 { margin-bottom: 4px; }
+.p3-calibration-label { display: flex; justify-content: space-between; gap: 10px; }
+.p3-workbench .p3-cal-bar { background: #e8d3b3; border-color: #b38f6a; }
+.p3-workbench .p3-cal-fill { background: #a55a32; }
+.p3-workbench .p3-cal-fill.ready { background: #36724c; }
+
+.p3-workbench .p3-metric-box {
+  background: #fff8e7;
+  border-color: #cfb391;
+}
+
+.p3-workbench .p3-metric-box span { color: #634638; }
+.p3-workbench .p3-metric-box strong { color: #7f3523; }
+
+.p3-workbench .p3-joint-pill { color: #664434; background: #fff8e7; border-color: #cdb08d; }
+.p3-workbench .p3-joint-pill.ok { color: #28553d; border-color: #87a486; }
+.p3-workbench .p3-joint-pill.bad { color: #8c291d; border-color: #bc8070; }
+.p3-observation-list { color: #5e4337; }
+.p3-observation-list > div { padding-block: 6px; border-bottom: 1px solid #cdb08d; }
+.p3-observation-list .p3-gold { color: #7f3523; }
+
+.p3-workbench .p3-replay-controls {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 12px;
+}
+
+.p3-workbench .p3-replay-scrubber { color: #593929; }
+.p3-scrubber-label { display: flex; justify-content: space-between; gap: 8px; }
+.p3-workbench .p3-replay-scrubber input { accent-color: #922c20; }
+.p3-workbench .p3-frame-controls .p3-btn { min-width: 44px; }
+.p3-workbench .p3-chart { border-color: #b38f6a; }
+.p3-workbench .p3-chart button { background: #b67b50; }
+.p3-workbench .p3-chart button[aria-pressed='true'] { background: #922c20; }
+
+@media (max-width: 880px) {
+  .p3-workbench .p3-lab-layout { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 640px) {
+  .p3-workbench .p3-capture-summary .p3-btn { width: 100%; }
+  .p3-workbench .p3-replay-controls { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+  .p3-workbench .p3-replay-controls .primary { width: 100%; }
+}
