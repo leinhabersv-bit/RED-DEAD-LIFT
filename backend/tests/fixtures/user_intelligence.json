@@ -1,0 +1,51 @@
+{
+  "profile": {
+    "classification": "athlete",
+    "age": 26,
+    "activity_level": "high",
+    "primary_sport": "badminton",
+    "training_experience": "intermediate",
+    "training_days_per_week": 4,
+    "fitness_goals": ["Build endurance", "Practice footwork"]
+  },
+  "injuries": [
+    {
+      "region": "ankle",
+      "injury_type": "sprain",
+      "side": "left",
+      "injury_date": "2024-02-12",
+      "recovery_status": "recovered",
+      "professional_clearance_status": "cleared"
+    },
+    {
+      "region": "shoulder",
+      "injury_type": "strain",
+      "side": "right",
+      "injury_date": "2024-06-28",
+      "recovery_status": "recovering",
+      "professional_clearance_status": "not_assessed"
+    }
+  ],
+  "pain": {
+    "region": "knee",
+    "side": "left",
+    "location_details": "Front of knee",
+    "intensity": 4,
+    "pain_type": "aching",
+    "duration_minutes": 45,
+    "onset": "gradual",
+    "progression": "unchanged",
+    "activity_related_symptoms": {
+      "timing": "after_activity",
+      "activity": "Badminton practice",
+      "symptoms": "Aching while walking home"
+    },
+    "red_flags": {
+      "chest_pain": false,
+      "difficulty_breathing": false,
+      "fainting_or_loss_of_consciousness": false,
+      "new_numbness_or_weakness": null,
+      "unable_to_bear_weight": false
+    }
+  }
+}
