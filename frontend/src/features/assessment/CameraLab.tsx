@@ -565,7 +565,7 @@ export function CameraLab({
         ? 'Hold steady'
         : 'Adjust'
       : 'Standby';
-  const activeSideLabel = inspection.side ? inspection.side.toUpperCase() : '—';
+  const activeSideLabel = running && inspection.usable && inspection.side ? inspection.side.toUpperCase() : '—';
   const retainedFramesLabel = diagnostic ? 'N/A' : String(framesCount);
   const qualityLabel = diagnostic
     ? 'N/A'
@@ -657,68 +657,86 @@ export function CameraLab({
             </div>
 
             <div className="p3-viewport-foot p3-camera-controls">
-              {(allowLive || diagnostic) && <select
-                aria-label="Camera selection"
-                value={facing}
-                disabled={running}
-                onChange={(e) =>
-                  setFacing(e.target.value === 'environment' ? 'environment' : 'user')
-                }
-                className="p3-camera-select"
-              >
-                <option value="user">Front / Webcam</option>
-                <option value="environment">Rear Camera</option>
-              </select>}
-              {(allowLive || diagnostic) && <button
-                type="button"
-                className="p3-btn primary"
-                disabled={running || finishing || (diagnostic && !consent)}
-                onClick={startLiveCamera}
-              >
-                {framesCount > 0 && !reviewable ? 'Retry capture' : isError ? 'Retry Camera' : 'Enable Live Camera'}
-              </button>}
-              {(!diagnostic || consent) && (
-                <button
-                  type="button"
-                  className="p3-btn"
-                  disabled={running || finishing}
-                  onClick={startSyntheticDemo}
-                >
-                  {diagnostic ? 'Test Synthetic Framing' : 'Run Synthetic Squat Demo'}
-                </button>
-              )}
-              {allowLive && running && !capturing && (
-                <button type="button" className="p3-btn primary" disabled={!calibration.ready || paused} onClick={() => {
-                  if (!calRef.current.ready || (requiresSession && !getToken?.())) return;
-                  captureStartRef.current = liveClockRef.current;
-                  setCapturing(true);
-                  setStatusMsg('Capture started. Stop immediately if you experience discomfort.');
-                  if (voiceRef.current) emitVoiceCue(meta?.cueId ?? 'assessment.squat.start', 'Capture started.');
-                }}>
-                  Start Capture
-                </button>
-              )}
-              <button
-                type="button"
-                className="p3-btn"
-                disabled={!running || !cameraReady}
-                onClick={() => {
-                  const next = !paused;
-                  pausedRef.current = next;
-                  calRef.current = { since: null, last: null, ready: false, progress: 0 };
-                  setCalibration(calRef.current);
-                  stopVoiceCues();
-                  setPaused(next);
-                }}
-              >
-                {paused ? 'Resume' : 'Pause'}
-              </button>
-              <button type="button" className="p3-btn" disabled={!running} onClick={() => {
-                stopAll();
-                setStatusMsg(diagnostic ? 'Camera preview stopped.' : reviewable ? 'Capture stopped. Your evidence is ready.' : 'Capture stopped before enough usable frames were retained. Retry capture when you are ready.');
-              }}>
-                {!cameraReady ? 'Cancel camera startup' : 'Stop'}
-              </button>
+              <div className="p3-controls-group">
+                {!running && (allowLive || diagnostic) && (
+                  <select
+                    aria-label="Camera selection"
+                    value={facing}
+                    disabled={finishing}
+                    onChange={(e) =>
+                      setFacing(e.target.value === 'environment' ? 'environment' : 'user')
+                    }
+                    className="p3-camera-select"
+                  >
+                    <option value="user">Front / Webcam</option>
+                    <option value="environment">Rear Camera</option>
+                  </select>
+                )}
+                {!running && (allowLive || diagnostic) && (
+                  <button
+                    type="button"
+                    className="p3-btn primary"
+                    disabled={finishing || (diagnostic && !consent)}
+                    onClick={startLiveCamera}
+                  >
+                    {framesCount > 0 && !reviewable ? 'Retry capture' : isError ? 'Retry Camera' : 'Enable Live Camera'}
+                  </button>
+                )}
+                {!running && (!diagnostic || consent) && (
+                  <button
+                    type="button"
+                    className="p3-btn"
+                    disabled={finishing}
+                    onClick={startSyntheticDemo}
+                  >
+                    {diagnostic ? 'Test Synthetic Framing' : 'Run Synthetic Squat Demo'}
+                  </button>
+                )}
+                {running && allowLive && !capturing && (
+                  <button
+                    type="button"
+                    className="p3-btn primary"
+                    disabled={!calibration.ready || paused}
+                    onClick={() => {
+                      if (!calRef.current.ready || (requiresSession && !getToken?.())) return;
+                      captureStartRef.current = liveClockRef.current;
+                      setCapturing(true);
+                      setStatusMsg('Capture started. Stop immediately if you experience discomfort.');
+                      if (voiceRef.current) emitVoiceCue(meta?.cueId ?? 'assessment.squat.start', 'Capture started.');
+                    }}
+                  >
+                    Start Capture
+                  </button>
+                )}
+                {running && cameraReady && (
+                  <button
+                    type="button"
+                    className="p3-btn"
+                    onClick={() => {
+                      const next = !paused;
+                      pausedRef.current = next;
+                      calRef.current = { since: null, last: null, ready: false, progress: 0 };
+                      setCalibration(calRef.current);
+                      stopVoiceCues();
+                      setPaused(next);
+                    }}
+                  >
+                    {paused ? 'Resume' : 'Pause'}
+                  </button>
+                )}
+                {running && (
+                  <button
+                    type="button"
+                    className="p3-btn"
+                    onClick={() => {
+                      stopAll();
+                      setStatusMsg(diagnostic ? 'Camera preview stopped.' : reviewable ? 'Capture stopped. Your evidence is ready.' : 'Capture stopped before enough usable frames were retained. Retry capture when you are ready.');
+                    }}
+                  >
+                    {!cameraReady ? 'Cancel startup' : 'Stop'}
+                  </button>
+                )}
+              </div>
               <button
                 type="button"
                 className="p3-btn stop"
