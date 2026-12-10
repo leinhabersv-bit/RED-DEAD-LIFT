@@ -16,6 +16,8 @@ interface OnboardingFlowProps {
   draft: OnboardingDraft;
   busy: boolean;
   error: string;
+  substep?: 1 | 2 | 3;
+  onSubstepChange?: (step: 1 | 2 | 3) => void;
   onChange: (next: OnboardingDraft) => void;
   onBackToLanding: () => void;
   onSubmit: (draft: OnboardingDraft) => void;
@@ -25,11 +27,18 @@ export function OnboardingFlow({
   draft,
   busy,
   error,
+  substep: controlledSubstep,
+  onSubstepChange,
   onChange,
   onBackToLanding,
   onSubmit,
 }: OnboardingFlowProps) {
-  const [substep, setSubstep] = useState<1 | 2 | 3>(1);
+  const [internalSubstep, setInternalSubstep] = useState<1 | 2 | 3>(1);
+  const substep = controlledSubstep ?? internalSubstep;
+  const setSubstep = (next: 1 | 2 | 3) => {
+    setInternalSubstep(next);
+    onSubstepChange?.(next);
+  };
   const stepHeading = useRef<HTMLHeadingElement>(null);
   const previousStep = useRef(substep);
 

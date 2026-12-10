@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { BrowserRouter, Link, Route, Routes } from 'react-router-dom'
 import { ArrowRight, ArrowUpRight, Check, Crosshair, Dumbbell, ScanLine, X } from 'lucide-react'
 import hingeArt from './features/assessment/art/movement-hinge.webp'
 import squatArt from './features/assessment/art/movement-squat.webp'
@@ -83,7 +84,7 @@ function App() {
           </a>
           <nav aria-label="Main navigation">
             <a href="#movements">Movements</a>
-            <a className="assessment-nav-link" href="/assessment">Assessment <ArrowUpRight size={13} aria-hidden="true" /></a>
+            <Link className="assessment-nav-link" to="/assessment">Assessment <ArrowUpRight size={13} aria-hidden="true" /></Link>
           </nav>
           <button className="button button-outline" onClick={() => openSetup(catalog.includes(movement) ? movement : catalog[0])}>
             View setup guide <ArrowUpRight size={16} />
@@ -107,9 +108,9 @@ function App() {
             <div className="hero-copy hero-details">
               <p className="intro">Explore the movement library and learn how to frame each exercise for a form assessment.</p>
               <div className="hero-actions">
-                <a className="button button-accent" href="/assessment">
+                <Link className="button button-accent" to="/assessment">
                   Open assessment <ArrowRight size={18} aria-hidden="true" />
-                </a>
+                </Link>
                 <button className="button button-outline" onClick={() => openSetup(catalog.includes(movement) ? movement : catalog[0])}>
                   View setup guide
                 </button>
@@ -184,21 +185,28 @@ function App() {
         <p className="setup-status" role="status">
           {ready ? <><Check size={18} /> Framing checklist complete.</> : 'Review the framing cue before you open the camera assessment.'}
         </p>
-        <a className="button button-accent" href={`/assessment?movement=${movement.id}`}>
+        <Link className="button button-accent" to={`/assessment?movement=${movement.id}`}>
           Begin camera assessment <ArrowRight size={16} aria-hidden="true" />
-        </a>
+        </Link>
       </dialog>
     </>
   )
 }
 
 export default function Site() {
-  if (window.location.pathname.replace(/\/$/, '') === '/assessment') {
-    return (
-      <Suspense fallback={<main className="shell"><p role="status">Loading assessment…</p></main>}>
-        <Assessment />
-      </Suspense>
-    )
-  }
-  return <App />
+  return (
+    <BrowserRouter>
+      <Routes>
+        <Route
+          path="/assessment"
+          element={
+            <Suspense fallback={<main className="shell"><p role="status">Loading assessment…</p></main>}>
+              <Assessment />
+            </Suspense>
+          }
+        />
+        <Route path="*" element={<App />} />
+      </Routes>
+    </BrowserRouter>
+  )
 }

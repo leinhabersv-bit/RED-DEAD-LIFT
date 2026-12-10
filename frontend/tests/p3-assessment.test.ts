@@ -18,7 +18,13 @@ import {
 } from '../src/features/assessment/p3Logic.ts';
 import type { OnboardingDraft } from '../src/features/assessment/p3Types.ts';
 
-import { submitOnboardingAndSafety } from '../src/features/assessment/p3Api.ts';
+import {
+  mapBodyRegion,
+  persistDiscomfortStop,
+  submitOnboardingAndSafety,
+  toBackendProfilePayload,
+  toBackendSafetyIntake,
+} from '../src/features/assessment/p3Api.ts';
 
 function sampleSquatPose(tSec: number): NormalizedPoint[] {
   const cycle = (1 - Math.cos(((tSec % 3) * 2 * Math.PI) / 3)) / 2;
@@ -236,4 +242,93 @@ test('overlay smoothing preserves current visibility and resets on a tracking ga
   assert.equal(smoothVisibleLandmarks(previous, current, 500), current);
   const hidden = [{ ...current[0], visibility: 0.2 }];
   assert.deepEqual(smoothVisibleLandmarks(previous, hidden, 25), hidden);
+});
+
+test('toBackendProfilePayload and toBackendSafetyIntake map P3 draft to P2 backend schemas', () => {
+  const profile = toBackendProfilePayload({
+    ...baseDraft,
+    classification: 'athlete',
+    sport: 'Basketball',
+    experienceMonths: 18,
+    sessionsPerWeek: 5,
+  });
+  assert.equal(profile.classification, 'athlete');
+  assert.equal(profile.training_experience, 'intermediate');
+  assert.equal(profile.activity_level, 'high');
+  assert.equal(profile.primary_sport, 'Basketball');
+
+  const intake = toBackendSafetyIntake({
+    ...baseDraft,
+    painLevel: 2,
+    painRegions: ['Knees'],
+    restrictions: 'Avoid deep flexion',
+  });
+  assert.equal(intake.has_current_symptoms, true);
+  assert.equal(intake.current_symptoms[0]?.region, 'knee');
+  assert.equal(intake.professional_clearance.status, 'cleared_with_restrictions');
+  assert.equal(intake.red_flags.fainting_or_loss_of_consciousness, false);
+  assert.equal(mapBodyRegion('Ankles & feet'), 'ankle');
+});
+
+test('submitOnboardingAndSafety integrates P2 profile 409->PATCH, safety, and screening when token is provided', async () => {
+  const calls: Array<{ url: string; method: string }> = [];
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    const method = init?.method || 'GET';
+    calls.push({ url, method });
+    if (url === '/api/profile' && method === 'POST') {
+      return new Response(JSON.stringify({ detail: 'exists' }), { status: 409 });
+    }
+    if (url === '/api/profile' && method === 'PATCH') {
+      return new Response(JSON.stringify({ id: 'u1' }), { status: 200 });
+    }
+    if (url === '/api/safety/check') {
+      return new Response(
+        JSON.stringify({
+          status: 'eligible',
+          explanation: 'Eligible for screening.',
+          escalation_message: null,
+          allowed_movements: ['squat', 'lunge'],
+        }),
+        { status: 200 },
+      );
+    }
+    if (url === '/api/screening/generate') {
+      return new Response(
+        JSON.stringify({
+          movements: [
+            { movement: 'squat', variant: null, selected: true, explanation: 'Primary squat screen.' },
+          ],
+        }),
+        { status: 200 },
+      );
+    }
+    return new Response('{}', { status: 404 });
+  }) as typeof fetch;
+
+  try {
+    const res = await submitOnboardingAndSafety(baseDraft, () => 'test-jwt');
+    assert.equal(res.sourceMode, 'api');
+    assert.equal(res.safety.status, 'eligible');
+    assert.equal(res.screening?.status, 'ready');
+    assert.deepEqual(
+      calls.map((c) => `${c.method} ${c.url}`),
+      [
+        'POST /api/profile',
+        'PATCH /api/profile',
+        'POST /api/safety/check',
+        'POST /api/screening/generate',
+      ],
+    );
+
+    calls.length = 0;
+    await persistDiscomfortStop(() => 'test-jwt');
+    assert.deepEqual(
+      calls.map((c) => `${c.method} ${c.url}`),
+      ['POST /api/pain', 'POST /api/safety/check'],
+    );
+  } finally {
+    globalThis.fetch = origFetch;
+  }
 });

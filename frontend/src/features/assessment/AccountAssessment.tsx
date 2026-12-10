@@ -1,5 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { getConfiguredAuthService, type AuthState } from '../../services/auth.ts';
+import type { SafetyDecision } from '../../types/contracts.ts';
+import { toContractSafetyDecision, type AccountSafetyDecision } from '../coaching/p4Logic.ts';
 
 const auth = getConfiguredAuthService;
 const warningSigns = {
@@ -10,16 +12,9 @@ const warningSigns = {
   unable_to_bear_weight: 'Unable to bear weight',
 };
 
-interface SafetyDecision {
-  status: 'eligible' | 'caution' | 'consult' | 'urgent';
-  explanation: string;
-  escalation_message: string | null;
-  allowed_movements: string[];
-}
-
 interface CoachingResponse {
   decision: { message: string; status: string };
-  safety: SafetyDecision;
+  safety: AccountSafetyDecision;
 }
 
 async function accountRequest<T>(path: string, method: string, payload?: unknown): Promise<T> {
@@ -44,7 +39,15 @@ async function accountRequest<T>(path: string, method: string, payload?: unknown
   return response.json() as Promise<T>;
 }
 
-export function AccountAssessment({ onBack, onContinue }: { onBack: () => void; onContinue: () => void }) {
+export function AccountAssessment({
+  onBack,
+  onContinue,
+  onSafetyDecision,
+}: {
+  onBack: () => void;
+  onContinue: () => void;
+  onSafetyDecision?: (decision: SafetyDecision) => void;
+}) {
   const [account, setAccount] = useState<AuthState | null>(null);
   const [configured, setConfigured] = useState<boolean | null>(null);
   const [note, setNote] = useState('');
@@ -82,7 +85,7 @@ export function AccountAssessment({ onBack, onContinue }: { onBack: () => void; 
     <section className="p3-screen p3-intake" aria-label="Account safety and coaching">
       <button type="button" className="p3-btn" onClick={onBack}>← Assessment overview</button>
       <div className="p3-screen-head"><div><h1>Account safety and coaching</h1>
-        <p>Sign in to review your safety answers against your saved profile and request guidance from SafeMove.</p>
+        <p>Sign in to review your safety answers against your saved profile and request guidance from RED DEAD Lift.</p>
       </div></div>
       {configured === null || (configured && account === null) ? <p role="status">Checking account availability…</p>
         : !configured || account?.status === 'disabled' ? (
@@ -90,7 +93,7 @@ export function AccountAssessment({ onBack, onContinue }: { onBack: () => void; 
         ) : account?.status === 'authenticated' ? (
           <>
             <button type="button" className="p3-btn" onClick={() => { setNote(''); void auth().logout(); }}>Sign out</button>
-            <SignedInSafety key={account.userId} />
+            <SignedInSafety key={account.userId} onSafetyDecision={onSafetyDecision} />
           </>
         ) : (
           <form className="p3-panel p3-paper p3-account-form" onSubmit={signIn}>
@@ -107,8 +110,8 @@ export function AccountAssessment({ onBack, onContinue }: { onBack: () => void; 
   );
 }
 
-function SignedInSafety() {
-  const [decision, setDecision] = useState<SafetyDecision | null>(null);
+function SignedInSafety({ onSafetyDecision }: { onSafetyDecision?: (decision: SafetyDecision) => void }) {
+  const [decision, setDecision] = useState<AccountSafetyDecision | null>(null);
   const [coaching, setCoaching] = useState<CoachingResponse | null>(null);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
@@ -157,7 +160,11 @@ function SignedInSafety() {
         setDecision(result.safety);
         setCoaching(result);
       } else {
-        setDecision(await accountRequest<SafetyDecision>('/api/safety/check', 'POST', intake));
+        const result = await accountRequest<AccountSafetyDecision>('/api/safety/check', 'POST', intake);
+        setDecision(result);
+        if ((result.status === 'eligible' || result.status === 'caution') && onSafetyDecision) {
+          onSafetyDecision(toContractSafetyDecision(result));
+        }
       }
     } catch (error) {
       setNote((error as Error).message);
@@ -196,7 +203,7 @@ function SignedInSafety() {
           <button type="submit" className="p3-btn primary" disabled={busy}>Run server safety check</button>
           <button type="submit" className="p3-btn" value="coaching" disabled={busy}>Check coaching availability</button>
         </div>
-        {busy && <p role="status">Contacting SafeMove…</p>}
+        {busy && <p role="status">Contacting RED DEAD Lift…</p>}
         {note && <p role="status">{note}</p>}
       </form>
       {decision && <div className="p3-panel p3-paper p3-safety-board" data-safety={decision.status} role="status">
@@ -205,6 +212,17 @@ function SignedInSafety() {
         {decision.escalation_message && <p>{decision.escalation_message}</p>}
         {decision.allowed_movements.length > 0 && <p>Permitted movements · {decision.allowed_movements.join(', ')}</p>}
         {coaching && <p>{coaching.decision.status === 'insufficient_evidence' ? 'Personalized coaching needs movement findings from a connected analysis service.' : coaching.decision.message}</p>}
+        {onSafetyDecision && (decision.status === 'eligible' || decision.status === 'caution') && (
+          <div className="p3-actions">
+            <button
+              type="button"
+              className="p3-btn primary"
+              onClick={() => onSafetyDecision(toContractSafetyDecision(decision))}
+            >
+              Continue to movement selection →
+            </button>
+          </div>
+        )}
       </div>}
     </div>
   );

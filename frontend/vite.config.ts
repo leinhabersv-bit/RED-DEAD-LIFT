@@ -34,7 +34,7 @@ export default defineConfig(({ command, mode }) => {
   const define = Object.fromEntries(publicVariables.map(
     name => ['import.meta.env.' + name, JSON.stringify(vars[name] ?? '')],
   ))
-  const apiTarget = 'http://127.0.0.1:8011'
+  const apiTarget = process.env.VITE_API_PROXY_TARGET || 'http://127.0.0.1:8010'
   return {
     plugins: [react()],
     envPrefix: [],

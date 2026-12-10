@@ -69,6 +69,8 @@ export function CameraLab({
   const qualityRef = useRef({ observed: 0, accepted: 0 });
   const sideRef = useRef<'left' | 'right' | null>(null);
   const [cameraReady, setCameraReady] = useState(false);
+  const [demoActive, setDemoActive] = useState(false);
+  const demoActiveRef = useRef(false);
   const [paused, setPaused] = useState(false);
   const pausedRef = useRef(false);
   const [facing, setFacing] = useState<'user' | 'environment'>('user');
@@ -118,6 +120,8 @@ export function CameraLab({
     modelRef.current = null;
     setRunning(false);
     setCameraReady(false);
+    setDemoActive(false);
+    demoActiveRef.current = false;
     captureStartRef.current = null;
     setCapturing(false);
     setFinishing(false);
@@ -363,9 +367,92 @@ export function CameraLab({
     }
   }
 
+  function startSyntheticDemo() {
+    if (finishing) return;
+    stopAll();
+    resetCapture();
+    setDemoActive(true);
+    demoActiveRef.current = true;
+    setRunning(true);
+    setCameraReady(true);
+    setStatusMsg('SYNTHETIC DEMO: Simulating 2 controlled squat repetitions for pipeline verification.');
+    const tok = tokenRef.current;
+    const startMs = performance.now();
+    let lastDraw = 0;
+
+    const samplePose = (tSec: number): NormalizedPoint[] => {
+      const cycle = (1 - Math.cos(((tSec % 3) * 2 * Math.PI) / 3)) / 2;
+      const pts: NormalizedPoint[] = Array.from({ length: 33 }, () => ({ x: 0, y: 0, z: 0, visibility: 0 }));
+      const set = (i: number, x: number, y: number) => { pts[i] = { x: x / 400, y: y / 250, z: 0, visibility: 0.96 }; };
+      const hx = 194 - 44 * cycle, hy = 122 + 44 * cycle;
+      const kx = 207 + 38 * cycle, ky = 178 + 10 * cycle;
+      const coords: Array<[number, number, number]> = [
+        [0, hx + 22 * cycle, hy - 88 + 14 * cycle],
+        [11, hx + 14 * cycle, hy - 62], [12, hx + 22 * cycle, hy - 60],
+        [13, hx + 44 * cycle, hy - 48], [14, hx + 50 * cycle, hy - 46],
+        [15, hx + 80 * cycle, hy - 42], [16, hx + 86 * cycle, hy - 40],
+        [23, hx, hy], [24, hx + 8, hy + 2],
+        [25, kx, ky], [26, kx + 8, ky + 2],
+        [27, 206, 226], [28, 214, 226],
+        [31, 231, 230], [32, 239, 230],
+      ];
+      coords.forEach(([i, x, y]) => set(i, x, y));
+      return pts;
+    };
+
+    const links: Array<[number, number]> = [[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[27,31],[24,26],[26,28],[28,32],[0,11],[0,12]];
+
+    const tick = (now: number) => {
+      if (tok !== tokenRef.current) return;
+      if (!pausedRef.current && now - lastDraw >= 60) {
+        lastDraw = now;
+        const elapsed = now - startMs;
+        const pts = samplePose(elapsed / 1000);
+        const canvas = canvasRef.current;
+        if (canvas) {
+          if (canvas.width !== 640 || canvas.height !== 400) { canvas.width = 640; canvas.height = 400; }
+          const ctx = canvas.getContext('2d');
+          if (ctx) {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.strokeStyle = '#FFB900';
+            ctx.lineWidth = 3;
+            for (const [a, b] of links) {
+              if (pts[a]?.visibility >= 0.6 && pts[b]?.visibility >= 0.6) {
+                ctx.beginPath();
+                ctx.moveTo(pts[a].x * canvas.width, pts[a].y * canvas.height);
+                ctx.lineTo(pts[b].x * canvas.width, pts[b].y * canvas.height);
+                ctx.stroke();
+              }
+            }
+            ctx.fillStyle = '#F4EDE0';
+            for (const pt of pts) {
+              if (pt.visibility >= 0.6) {
+                ctx.beginPath();
+                ctx.arc(pt.x * canvas.width, pt.y * canvas.height, 4, 0, Math.PI * 2);
+                ctx.fill();
+              }
+            }
+          }
+        }
+        handleProcessedFrame(pts, elapsed, 400 / 250, false);
+        if (calRef.current.ready && captureStartRef.current === null) {
+          captureStartRef.current = elapsed;
+          setCapturing(true);
+        }
+        if (elapsed >= 7500) {
+          stopAll();
+          setStatusMsg('Synthetic squat demo complete. Select Finish & View Evidence.');
+          return;
+        }
+      }
+      rafRef.current = requestAnimationFrame(tick);
+    };
+    rafRef.current = requestAnimationFrame(tick);
+  }
+
   async function handleFinish() {
     if (diagnostic || finishing || abortRef.current || !captureIsReviewable(framesRef.current, qualityRef.current)) return;
-    if (!allowLive || (requiresSession && !getToken?.())) {
+    if (!demoActiveRef.current && (!allowLive || (requiresSession && !getToken?.()))) {
       stopAll();
       resetCapture();
       setStatusMsg('Your authenticated session ended. Return to screening before retrying.');
@@ -415,6 +502,24 @@ export function CameraLab({
         ? 'Stand in the recommended view until calibration locks. Then select Start Capture.'
         : 'Enable the camera to begin calibration.';
 
+  const modeKind = diagnostic ? 'setup' : demoActive ? 'demo' : 'live';
+  const framingLabel = calibration.ready
+    ? 'Locked'
+    : running
+      ? inspection.usable
+        ? 'Hold steady'
+        : 'Adjust'
+      : 'Standby';
+  const activeSideLabel = inspection.side ? inspection.side.toUpperCase() : '—';
+  const retainedFramesLabel = diagnostic ? 'N/A' : String(framesCount);
+  const qualityLabel = diagnostic
+    ? 'N/A'
+    : captureQuality !== null
+      ? `${captureQuality}%`
+      : running
+        ? `${Math.round(inspection.quality * 100)}%`
+        : '—';
+
   return (
     <section className="p3-screen p3-workbench" aria-label="Calibration and live assessment laboratory">
       <div className="p3-screen-head">
@@ -440,14 +545,14 @@ export function CameraLab({
       )}
       <div className="p3-lab-layout">
         <div className="p3-workbench-main">
-          <div className="p3-viewport p3-paper">
+          <div className="p3-viewport p3-paper" data-mode={modeKind}>
             <div className="p3-viewport-head">
               <h2 className="p3-view-title"><ScanLine size={18} aria-hidden="true" /> {diagnostic ? 'Camera preview' : 'Movement preview'}</h2>
               <div className="p3-view-meta">
-                <span className="p3-pill live">
-                  {diagnostic ? 'SETUP CHECK' : 'LIVE CAMERA'}
+                <span className={`p3-pill ${modeKind}`}>
+                  {diagnostic ? 'SETUP CHECK' : demoActive ? 'SYNTHETIC DEMO' : 'LIVE CAMERA'}
                 </span>
-                <span className="p3-mono">
+                <span className="p3-mono p3-timer-pill">
                   {mm}:{ss}
                 </span>
               </div>
@@ -464,11 +569,30 @@ export function CameraLab({
                 </div>
               )}
               <span className="p3-hud-tl">
-                LIVE · {view.toUpperCase()} VIEW
+                {diagnostic ? 'CHECK' : demoActive ? 'DEMO' : running ? 'LIVE' : 'STANDBY'} · {view.toUpperCase()} VIEW
               </span>
               <span className="p3-hud-br">
                 {calibration.ready ? 'CALIBRATION: LOCKED' : running ? `CALIBRATING ${calibration.progress}%` : 'AWAITING CAPTURE'}
               </span>
+            </div>
+
+            <div className="p3-telemetry-bar" data-mode={modeKind} aria-label="Live capture telemetry">
+              <div className="p3-telemetry-cell">
+                <span className="p3-cap">Framing</span>
+                <strong>{framingLabel}</strong>
+              </div>
+              <div className="p3-telemetry-cell">
+                <span className="p3-cap">Active Side</span>
+                <strong>{activeSideLabel}</strong>
+              </div>
+              <div className="p3-telemetry-cell">
+                <span className="p3-cap">Retained Frames</span>
+                <strong className="p3-mono">{retainedFramesLabel}</strong>
+              </div>
+              <div className="p3-telemetry-cell">
+                <span className="p3-cap">Quality %</span>
+                <strong className="p3-mono">{qualityLabel}</strong>
+              </div>
             </div>
 
             <div className="p3-viewport-foot p3-camera-controls">
@@ -492,6 +616,16 @@ export function CameraLab({
               >
                 {framesCount > 0 && !reviewable ? 'Retry capture' : isError ? 'Retry Camera' : 'Enable Live Camera'}
               </button>}
+              {!diagnostic && (
+                <button
+                  type="button"
+                  className="p3-btn"
+                  disabled={running || finishing}
+                  onClick={startSyntheticDemo}
+                >
+                  Run Synthetic Squat Demo
+                </button>
+              )}
               {allowLive && running && !capturing && (
                 <button type="button" className="p3-btn primary" disabled={!calibration.ready || paused} onClick={() => {
                   if (!calRef.current.ready || (requiresSession && !getToken?.())) return;

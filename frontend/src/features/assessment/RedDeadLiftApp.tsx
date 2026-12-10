@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, ClipboardCheck, Dumbbell, Film, ScanLine } from 'lucide-react';
 import type { Movement } from '../../types/contracts.ts';
+import { getConfiguredAuthService } from '../../services/auth.ts';
+import { registerVoiceListener } from '../voice/voicePlayer.ts';
 import { OnboardingFlow } from '../onboarding/OnboardingFlow.tsx';
 import { AccountAssessment } from './AccountAssessment.tsx';
 import { CameraLab } from './CameraLab.tsx';
 import { EvidenceReport } from './EvidenceReport.tsx';
-import { submitOnboardingAndSafety, type TokenProvider } from './p3Api.ts';
+import { persistDiscomfortStop, submitOnboardingAndSafety, type TokenProvider } from './p3Api.ts';
 import { isMovementAllowed, MOVEMENTS_META } from './p3Logic.ts';
 import type {
   AssessmentBundle,
@@ -52,7 +54,38 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
   });
   const [screen, setScreen] = useState<Screen>(preferredMovement ? 1 : 0);
   const [unlocked, setUnlocked] = useState<Screen>(preferredMovement ? 1 : 0);
+  const [onboardingStep, setOnboardingStep] = useState<1 | 2 | 3>(1);
   const [draft, setDraft] = useState<OnboardingDraft>(INITIAL_DRAFT);
+  const [authToken, setAuthToken] = useState<string | null>(null);
+  const authTokenRef = useRef<string | null>(null);
+  const effectiveGetToken: TokenProvider = getToken ?? (() => authTokenRef.current);
+
+  useEffect(() => {
+    const unlistenVoice = registerVoiceListener();
+    let mounted = true;
+    let unsubAuth = () => {};
+    try {
+      const auth = getConfiguredAuthService();
+      unsubAuth = auth.onAuthStateChange((state) => {
+        if (state.status !== 'authenticated') {
+          authTokenRef.current = null;
+          if (mounted) setAuthToken(null);
+          return;
+        }
+        void auth.getAccessToken().then((token) => {
+          authTokenRef.current = token;
+          if (mounted) setAuthToken(token);
+        });
+      });
+    } catch {
+      // Auth service disabled in local/mock mode
+    }
+    return () => {
+      mounted = false;
+      unsubAuth();
+      unlistenVoice();
+    };
+  }, []);
   const [accountOpen, setAccountOpen] = useState(false);
   const [cameraCheck, setCameraCheck] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -72,7 +105,8 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
   const sessionId = selectedSession?.id ?? `${localId}-${movement}`;
   const canEnterLab = isMovementAllowed(bundle?.safety ?? null, movement);
   const requiresSession = bundle?.sourceMode === 'api';
-  const allowLive = draft.consent && (bundle?.sourceMode === 'local' || (requiresSession && !!selectedSession && !!getToken?.()));
+  const hasToken = Boolean(getToken ? getToken() : authToken);
+  const allowLive = draft.consent && (bundle?.sourceMode === 'local' || (requiresSession && !!selectedSession && hasToken));
 
   const mainRef = useRef<HTMLElement>(null);
   const chapter = accountOpen ? 'account' : cameraCheck ? 'camera' : screen;
@@ -114,7 +148,7 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
     setBusy(true);
     setSubmitError('');
     try {
-      const res = await submitOnboardingAndSafety(nextDraft, getToken, request.signal);
+      const res = await submitOnboardingAndSafety(nextDraft, effectiveGetToken, request.signal);
       if (version !== requestVersion.current) return;
       setBundle(res);
       const preferred = preferredMovement
@@ -180,7 +214,34 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
       </nav>}
 
       <main className="p3-wrap p3-stage-main" data-chapter={chapter} ref={mainRef} tabIndex={-1}>
-        {accountOpen && <AccountAssessment onBack={() => navigate(0)} onContinue={() => navigate(1)} />}
+        {accountOpen && (
+          <AccountAssessment
+            onBack={() => navigate(0)}
+            onContinue={() => navigate(1)}
+            onSafetyDecision={(decision) => {
+              setAccountOpen(false);
+              setCameraCheck(false);
+              setCompleted(null);
+              setLocalId(makeLocalId());
+              setDraft((previous) => ({ ...previous, consent: true }));
+              setBundle({
+                safety: decision,
+                screening: null,
+                sourceMode: 'local',
+              });
+              const preferred = preferredMovement && isMovementAllowed(decision, preferredMovement.id)
+                ? preferredMovement
+                : MOVEMENTS_META.find((m) => isMovementAllowed(decision, m.id));
+              if (preferred) {
+                setMovement(preferred.id);
+                setView(preferred.defaultView);
+              }
+              const nextScreen = decision.status === 'eligible' || decision.status === 'caution' ? 3 : 2;
+              setUnlocked(nextScreen);
+              setScreen(nextScreen);
+            }}
+          />
+        )}
         {screen === 0 && !cameraCheck && !accountOpen && (
           <section className="p3-screen" aria-label="Landing overview">
             <div className="p3-poster">
@@ -200,7 +261,7 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
                 />
               </figure>
               <div className="p3-poster-details">
-                <p>Choose an exercise, capture it with your camera, and review measurements calculated by SafeMove.</p>
+                <p>Choose an exercise, capture it with your camera, and review measurements calculated by RED DEAD Lift.</p>
                 <div className="p3-actions">
                   <button type="button" className="p3-btn primary" onClick={() => navigate(1)}>
                     Begin camera assessment <ArrowRight size={16} aria-hidden="true" />
@@ -258,6 +319,8 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
             draft={draft}
             busy={busy}
             error={submitError}
+            substep={onboardingStep}
+            onSubstepChange={setOnboardingStep}
             onChange={invalidateAssessment}
             onBackToLanding={() => navigate(0)}
             onSubmit={handleOnboardingSubmit}
@@ -296,11 +359,12 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
           <CameraLab
             allowLive={allowLive}
             requiresSession={requiresSession}
-            getToken={getToken}
+            getToken={effectiveGetToken}
             movement={movement}
             view={view}
             onChangeMovement={() => navigate(3)}
             onPainStop={() => {
+              void persistDiscomfortStop(effectiveGetToken);
               setCompleted(null);
               setBundle({
                 safety: {
@@ -347,6 +411,8 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
             assessmentId={completed.assessmentId}
             sessionId={completed.sessionId}
             result={completed}
+            safetyDecisionId={bundle?.safety.id}
+            getToken={effectiveGetToken}
             onChangeMovement={() => navigate(3)}
             onReassess={() => { setCompleted(null); setUnlocked(4); setScreen(4); }}
           />
