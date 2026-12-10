@@ -122,6 +122,7 @@ export function CameraLab({
   );
   const [isError, setIsError] = useState(false);
 
+  const startupTimer = useRef<number | undefined>(undefined);
   const framesRef = useRef<LocalFrame[]>([]);
   const findingsRef = useRef<LocalFinding[]>([]);
   const calRef = useRef<CalibrationState>({ since: null, last: null, ready: false, progress: 0 });
@@ -136,6 +137,7 @@ export function CameraLab({
 
   const stopAll = useCallback(() => {
     tokenRef.current += 1;
+    window.clearTimeout(startupTimer.current);
     cancelAnimationFrame(rafRef.current);
     abortRef.current?.abort();
     abortRef.current = null;
@@ -344,15 +346,17 @@ export function CameraLab({
     stopAll();
     resetCapture();
     setMode('live');
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setIsError(true);
+      setStatusMsg('Camera access requires HTTPS and a browser that supports video capture.');
+      return;
+    }
     setRunning(true);
     liveClockRef.current = 0;
-    setStatusMsg('Requesting camera permission and loading MediaPipe PoseLandmarker…');
+    setStatusMsg('Waiting for camera permission…');
     const tok = tokenRef.current;
 
     try {
-      if (!navigator.mediaDevices?.getUserMedia) {
-        throw new Error('Camera requires HTTPS or localhost.');
-      }
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: { ideal: facing }, width: { ideal: 960 }, height: { ideal: 600 } },
         audio: false,
@@ -362,6 +366,22 @@ export function CameraLab({
         return;
       }
       streamRef.current = stream;
+      const track = stream.getVideoTracks()[0];
+      if (!track || track.readyState === 'ended') {
+        throw new DOMException('Video track unavailable', 'NotReadableError');
+      }
+      track.addEventListener('ended', () => {
+        if (tok !== tokenRef.current) return;
+        stopAll();
+        setIsError(true);
+        setStatusMsg('The camera disconnected. Check your device or camera permissions, then retry.');
+      }, { once: true });
+      startupTimer.current = window.setTimeout(() => {
+        stopAll();
+        setIsError(true);
+        setStatusMsg('The camera or pose tracker took too long to start. Check your connection and retry.');
+      }, 25000);
+      setStatusMsg('Camera connected. Loading the pose tracker…');
       const v = videoRef.current!;
       v.srcObject = stream;
       await v.play();
@@ -371,6 +391,7 @@ export function CameraLab({
         detector.close();
         return;
       }
+      window.clearTimeout(startupTimer.current);
       modelRef.current = detector;
       setStatusMsg(diagnostic
         ? 'MediaPipe active. Stand still for this local setup check.'
@@ -471,10 +492,19 @@ export function CameraLab({
       if (tok !== tokenRef.current) return;
       stopAll();
       setIsError(true);
-      const permissionDenied = err instanceof DOMException && err.name === 'NotAllowedError';
-      setStatusMsg(permissionDenied
-        ? 'Camera permission denied. Allow camera access in browser site settings, then retry.'
-        : `Camera unavailable: ${err instanceof Error ? err.message : 'Unknown error'}. Check your camera and MediaPipe assets before retrying.`);
+      switch (err instanceof DOMException ? err.name : '') {
+        case 'NotAllowedError':
+          setStatusMsg('Camera permission denied. Allow camera access in browser site settings, then retry.');
+          break;
+        case 'NotFoundError':
+          setStatusMsg('No camera found. Connect a webcam or check that your device camera is available, then retry.');
+          break;
+        case 'NotReadableError':
+          setStatusMsg('The camera could not start. Close other apps using it, check the connection, then retry.');
+          break;
+        default:
+          setStatusMsg('The camera or pose tracker could not start. Check your connection and retry.');
+      }
     }
   }
 
