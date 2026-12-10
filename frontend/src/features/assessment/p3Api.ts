@@ -50,11 +50,39 @@ export function toBackendProfilePayload(draft: OnboardingDraft) {
   };
 }
 
+const REGION_MAP: Record<string, string> = {
+  neck: 'neck',
+  shoulder: 'shoulder',
+  shoulders: 'shoulder',
+  arms: 'upper_arm',
+  back: 'lower_back',
+  hip: 'hip',
+  hips: 'hip',
+  thighs: 'thigh',
+  knee: 'knee',
+  knees: 'knee',
+  ankle: 'ankle',
+  'ankles & feet': 'ankle',
+};
+
+export function mapBodyRegion(label: string): string {
+  return REGION_MAP[label.trim().toLowerCase()] ?? 'other';
+}
+
 export function toBackendSafetyIntake(draft: OnboardingDraft) {
+  const progression = draft.worsening ? 'worsening' : 'unchanged';
   return {
     injury_history_confirmed: true,
     has_current_symptoms:
       draft.painLevel > 0 || draft.painRegions.length > 0 || draft.worsening,
+    current_symptoms:
+      draft.painRegions.length > 0
+        ? draft.painRegions.map((region) => ({
+            region: mapBodyRegion(region),
+            intensity: draft.painLevel,
+            progression,
+          }))
+        : [],
     professional_clearance: {
       status: draft.restrictions.trim() ? 'cleared_with_restrictions' : 'not_required',
     },
@@ -160,7 +188,54 @@ async function tryPersonalizationSafety(
             data_mode: 'real',
           };
 
-  return { safety: decision, screening: null, sourceMode: 'api' };
+  let screening: ScreeningResponse | null = null;
+  if (decision.status === 'eligible' || decision.status === 'caution') {
+    const screenResp = await fetch('/api/screening/generate', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(toBackendSafetyIntake(draft)),
+      signal: timeout,
+    });
+    if (screenResp.ok) {
+      const screenRaw = (await screenResp.json()) as {
+        movements?: Array<{
+          movement: Movement;
+          variant?: string | null;
+          selected: boolean;
+          explanation: string;
+        }>;
+      };
+      if (Array.isArray(screenRaw.movements)) {
+        const selected = screenRaw.movements.filter((m) => m.selected);
+        const screeningId = `scr-${Date.now()}`;
+        screening = {
+          status: 'ready',
+          id: screeningId,
+          safety: decision,
+          sessions: selected.map((m, idx) => ({
+            id: `${screeningId}-${m.movement}-${idx}`,
+            movement: m.movement,
+            created_at: now,
+            status: 'created',
+            data_mode: 'real',
+          })),
+          steps: selected.map((m) => ({
+            movement: m.movement,
+            rationale: m.explanation,
+            instructions: [
+              m.variant === 'unloaded'
+                ? 'Perform unloaded within a comfortable range.'
+                : 'Maintain controlled tempo and full-body framing.',
+            ],
+            target_repetitions: m.movement === 'squat' ? 3 : null,
+          })),
+          data_mode: 'real',
+        };
+      }
+    }
+  }
+
+  return { safety: decision, screening, sourceMode: 'api' };
 }
 
 export async function submitOnboardingAndSafety(
@@ -373,13 +448,41 @@ export async function persistDiscomfortStop(
 ): Promise<void> {
   const token = getToken?.();
   if (!token) return;
+  const headers = {
+    Authorization: `Bearer ${token}`,
+    'Content-Type': 'application/json',
+  };
   try {
+    await fetch('/api/pain', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        region: 'other',
+        side: 'unknown',
+        location_details: 'Discomfort reported during live camera assessment',
+        intensity: 3,
+        pain_type: 'other',
+        duration_minutes: 1,
+        onset: 'sudden',
+        progression: 'worsening',
+        activity_related_symptoms: {
+          timing: 'during_activity',
+          activity: 'movement_screening',
+          symptoms: 'Discomfort stop triggered in CameraLab',
+        },
+        red_flags: {
+          chest_pain: false,
+          difficulty_breathing: false,
+          fainting_or_loss_of_consciousness: false,
+          new_numbness_or_weakness: false,
+          unable_to_bear_weight: false,
+        },
+      }),
+      signal: AbortSignal.timeout(4000),
+    });
     await fetch('/api/safety/check', {
       method: 'POST',
-      headers: {
-        Authorization: `Bearer ${token}`,
-        'Content-Type': 'application/json',
-      },
+      headers,
       body: JSON.stringify({
         injury_history_confirmed: true,
         has_current_symptoms: true,
