@@ -8,6 +8,7 @@ import httpx
 from pydantic import SecretStr
 import pytest
 
+from backend.app.ai_providers import config as provider_config
 from backend.app.ai_providers.config import ProviderConfiguration, ProviderConfigurationError, ProviderSettings
 from backend.app.ai_providers.readiness import MAX_CATALOG_BYTES, check_catalog
 from backend.app.ai_providers.reliability import (
@@ -75,6 +76,21 @@ def test_config_enabled_is_redacted_and_selects_proven_origins():
         replace(ADAPTION, max_retries=9)
 
 
+def test_selected_configuration_uses_process_override_and_ignores_other_providers(tmp_path, monkeypatch):
+    env_file = tmp_path / ".env"
+    env_file.write_text(f"ADAPTION_ENABLED=0\nADAPTION_API_KEY={CANARY}\n", encoding="utf-8")
+    monkeypatch.setattr(provider_config, "LOCAL_ENV", env_file)
+    monkeypatch.setattr(provider_config.os, "environ", {
+        "ADAPTION_ENABLED": "1", "ELEVENLABS_ENABLED": "1", "ELEVENLABS_BASE_URL": "invalid",
+    })
+    selected = provider_config.load_provider_configuration(only="adaption")
+    assert selected.adaption.enabled and selected.adaption.api_key == SecretStr(CANARY)
+    assert not selected.elevenlabs.enabled
+    assert env_file.read_text(encoding="utf-8").startswith("ADAPTION_ENABLED=0\n")
+    with pytest.raises(ProviderConfigurationError, match="ELEVENLABS_BASE_URL"):
+        provider_config.load_provider_configuration()
+
+
 @pytest.mark.parametrize("settings", [replace(ADAPTION, enabled=False), replace(ADAPTION, api_key=None)])
 def test_disabled_or_missing_provider_never_calls_transport(settings):
     transport = httpx.MockTransport(lambda _: pytest.fail("Unexpected external call"))
@@ -113,7 +129,8 @@ def test_catalogs_use_verified_headers_and_validate_metadata(settings, route, he
 ])
 def test_catalog_rejects_malformed_and_oversized_responses(response):
     result = run(check_catalog(ADAPTION, ProviderExecutor(), transport=httpx.MockTransport(lambda _: response)))
-    assert result.observation.failure.code == "invalid_response" and result.observation.attempts == 1
+    assert result.observation.failure == ProviderFailure("invalid_response", 200)
+    assert result.observation.attempts == 1
 
 
 def test_redirect_never_forwards_credentials():
@@ -190,6 +207,7 @@ def context(status="eligible", analysis="movement/squat", movement="squat"):
     (context("urgent"), "safety_hold"), (context("consult"), "safety_hold"),
     (context(analysis="movement/low_confidence"), "abstained"),
     (context(analysis=None), "assessment_unavailable"),
+    (context(analysis="movement/deadlift"), "assessment_unavailable"),
     (context("caution", movement="deadlift"), "restricted"),
 ])
 def test_deterministic_safety_blocks_providers_and_actionable_fallback(ctx, expected):
@@ -198,6 +216,24 @@ def test_deterministic_safety_blocks_providers_and_actionable_fallback(ctx, expe
     assert decision.gate == expected and decision.source == "blocked" and decision.value is None
     assert run(optional_audio(ctx, choose)) is None
     choose.assert_not_called()
+
+
+def test_session_mismatch_blocks_provider_selection():
+    ctx = context()
+    ctx.safety.session_id = ctx.safety.id
+    choose = AsyncMock(side_effect=AssertionError("Mismatched session sent to provider"))
+    result = run(select_guidance(ctx, {"approved": "Reviewed guidance"}, fallback_id="approved", choose=choose))
+    assert (result.source, result.gate, result.value) == ("blocked", "assessment_unavailable", None)
+    choose.assert_not_called()
+
+
+@pytest.mark.parametrize("code", ["timeout", "rate_limited", "authentication_failed", "invalid_response", "unavailable"])
+def test_caution_only_exposes_reviewed_options_and_uses_deterministic_fallback(code):
+    options = {"reviewed_caution": "Reviewed guidance for a permitted movement"}
+    choose = AsyncMock(return_value=ProviderResult(None, ProviderObservation("degraded", failure=ProviderFailure(code))))
+    result = run(select_guidance(context("caution"), options, fallback_id="reviewed_caution", choose=choose))
+    choose.assert_awaited_once_with(("reviewed_caution",))
+    assert (result.source, result.gate, result.value) == ("local_fallback", "allowed", options["reviewed_caution"])
 
 
 def test_fallback_selection_accepts_only_approved_local_options():
@@ -223,3 +259,58 @@ def test_standalone_readiness_is_offline_by_default_and_redacted(monkeypatch, ca
     assert run(verify_ai_providers.run(live=False)) == 0
     assert capsys.readouterr().out == "Mode: offline configuration\nadaption: unknown\nelevenlabs: unknown\n"
     probe.assert_not_called()
+
+
+@pytest.mark.parametrize("values,state,exit_code", [
+    ({"ADAPTION_ENABLED": "1"}, "missing_credentials", 1),
+    ({"SAFEMOVE_ENV": "mock", "ADAPTION_ENABLED": "1"}, "disabled", 0),
+])
+def test_selected_configuration_reports_missing_and_mock_without_io(values, state, exit_code, monkeypatch, capsys):
+    monkeypatch.setattr(verify_ai_providers, "load_provider_configuration", lambda *, only:
+                        ProviderConfiguration.from_mapping(values, only=only))
+    probe = AsyncMock(side_effect=AssertionError("Offline readiness attempted a request"))
+    monkeypatch.setattr(verify_ai_providers, "check_catalog", probe)
+    assert run(verify_ai_providers.run(live=False, provider="adaption")) == exit_code
+    assert capsys.readouterr().out == f"Mode: offline configuration\nadaption: {state}\n"
+    probe.assert_not_called()
+
+
+@pytest.mark.parametrize("status,model_ids,expected", [
+    (200, ["second", "fixture-model", "second"], 'model IDs: ["fixture-model", "second"]'),
+    (200, [], 'model IDs: []'),
+    (200, [CANARY], "invalid_response (HTTP 200)"),
+    (200, ["invalid\nidentifier"], "invalid_response (HTTP 200)"),
+    (206, ["fixture-model"], "invalid_response (HTTP 206)"),
+    (401, None, "Authentication rejected."),
+    (403, None, "Catalog permission denied"),
+    (429, None, "rate_limited (HTTP 429)"),
+    (503, None, "unavailable (HTTP 503)"),
+    (None, None, "No HTTP status available; HTTPS and authentication not verified."),
+])
+def test_selected_live_verifier_uses_one_simulated_get(status, model_ids, expected, monkeypatch, capsys):
+    settings = replace(ADAPTION, max_retries=2, model_id="fixture-model" if model_ids else None)
+    config = ProviderConfiguration("development", settings, ELEVENLABS)
+    monkeypatch.setattr(verify_ai_providers, "load_provider_configuration", lambda *, only: config)
+    requests = []
+
+    def send(request):
+        requests.append(request)
+        if status is None:
+            raise httpx.ReadTimeout(CANARY)
+        if model_ids is None:
+            return httpx.Response(status, text=CANARY, headers={"Retry-After": "0"})
+        return httpx.Response(status, json={"object": "list", "data": [{"id": value} for value in model_ids]})
+
+    async def probe(settings, executor):
+        return await check_catalog(settings, executor, transport=httpx.MockTransport(send))
+
+    monkeypatch.setattr(verify_ai_providers, "check_catalog", probe)
+    succeeded = status == 200 and expected.startswith("model IDs:")
+    assert run(verify_ai_providers.run(live=True, provider="adaption")) == (0 if succeeded else 1)
+    assert len(requests) == 1
+    request = requests[0]
+    assert str(request.url) == "https://api.prod.adaptionlabs.ai/api/v1/models"
+    assert request.method == "GET" and not request.content
+    output = capsys.readouterr().out
+    assert expected in output and CANARY not in output and "elevenlabs" not in output
+    assert ("authenticated catalog accessible" in output) == succeeded

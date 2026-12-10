@@ -13,6 +13,7 @@
 - [Database migration and local validation plan](docs/DATABASE_MIGRATION_PLAN.md)
 - [Database and private Storage security matrix](docs/DATABASE_SECURITY_MATRIX.md)
 - [External AI provider infrastructure and handoff](docs/AI_PROVIDER_INFRASTRUCTURE.md)
+- [Adaption setup, catalog verification, and evaluation](docs/ADAPTION_INTEGRATION.md)
 
 ## Mock development quick start
 
