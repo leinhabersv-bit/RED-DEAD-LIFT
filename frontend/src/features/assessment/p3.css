@@ -1909,3 +1909,7 @@
   .p3-camera-controls .p3-camera-select,
   .p3-mode-banner .p3-btn { width: 100%; }
 }
+
+.p3-account-form { display: grid; gap: 12px; margin-block: 12px; }
+.p3-account-flags { min-width: 0; }
+.p3-account-flags .p3-check { margin-block: 6px; }

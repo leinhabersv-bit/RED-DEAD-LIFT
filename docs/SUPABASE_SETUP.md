@@ -4,6 +4,12 @@ SafeMove uses the existing `safemove-dev` project. This milestone supplies
 shared configuration and a read-only connectivity verifier. The real
 FastAPI route inventory and the draft wire contracts remain unchanged.
 
+## Configure the Frontier Vercel project
+
+Apply the SQL in [supabase/migrations](../supabase/migrations) in timestamp order. Enable email sign-in in Supabase and use the Frontier deployment as the Auth site URL. Set `SUPABASE_URL` and `VITE_SUPABASE_URL` to the same hosted project origin. Set `SUPABASE_PUBLISHABLE_KEY` and `VITE_SUPABASE_PUBLISHABLE_KEY` to that project's publishable key. The account profile, safety, and coaching endpoints use the authenticated caller's token and row-level security. These operations use the publishable key.
+
+Redeploy the Vercel project after setting the browser variables. Open **Account safety and coaching** in the assessment overview and verify profile creation, a safety decision, and sign-out with a test account. Use synthetic answers for deployment checks.
+
 ## Configure locally
 
 Use Python 3.13 and Node.js 24. Work from the repository root. Keep existing
