@@ -89,26 +89,32 @@ const JOINT_LABELS: Record<number, string> = {
   28: 'R Ankle',
 };
 
-export function validateOnboarding(draft: OnboardingDraft): string | null {
+export function validateActivity(draft: OnboardingDraft): string | null {
   if (!Number.isInteger(draft.experienceMonths) || draft.experienceMonths < 0 || draft.experienceMonths > 600) {
     return 'Enter training experience as a whole number between 0 and 600 months.';
   }
   if (!Number.isInteger(draft.sessionsPerWeek) || draft.sessionsPerWeek < 0 || draft.sessionsPerWeek > 21) {
     return 'Choose a valid weekly training frequency.';
   }
-  if (!draft.consent) {
-    return 'Confirm consent to local camera-based movement screening.';
+  if (draft.classification === 'athlete' && !draft.sport.trim()) {
+    return 'Enter your primary sport or activity.';
   }
+  return null;
+}
+
+export function validateDiscomfort(draft: OnboardingDraft): string | null {
   if (!Number.isInteger(draft.painLevel) || draft.painLevel < 0 || draft.painLevel > 10) {
     return 'Choose a valid discomfort rating between 0 and 10.';
   }
   if (draft.painLevel > 0 && draft.painRegions.length === 0) {
     return 'Select at least one body region where you experience discomfort.';
   }
-  if (draft.classification === 'athlete' && !draft.sport.trim()) {
-    return 'Enter your primary sport or activity.';
-  }
   return null;
+}
+
+export function validateOnboarding(draft: OnboardingDraft): string | null {
+  return validateActivity(draft) ?? validateDiscomfort(draft) ??
+    (draft.consent ? null : 'Confirm consent to local camera-based movement screening.');
 }
 
 export function evaluateLocalSafety(draft: OnboardingDraft): SafetyDecision {

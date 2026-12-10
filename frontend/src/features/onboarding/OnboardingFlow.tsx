@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { validateOnboarding } from '../assessment/p3Logic.ts';
+import { validateActivity, validateDiscomfort, validateOnboarding } from '../assessment/p3Logic.ts';
 import type { OnboardingDraft } from '../assessment/p3Types.ts';
 
 const LIMBS = [
@@ -59,11 +59,12 @@ export function OnboardingFlow({
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    const issue = validateOnboarding(draft);
+    const issue = substep === 1 ? validateActivity(draft) : substep === 2 ? validateDiscomfort(draft) : validateOnboarding(draft);
     setLocalError(issue ?? '');
-    if (!issue) {
-      onSubmit(draft);
-    }
+    if (issue || busy) return;
+    if (substep === 1) setSubstep(2);
+    else if (substep === 2 && !draft.urgentSymptoms) setSubstep(3);
+    else if (substep === 3) onSubmit(draft);
   }
 
   return (
@@ -153,11 +154,12 @@ export function OnboardingFlow({
               </select>
             </div>
 
+            {localError && <p className="p3-callout danger" role="alert">{localError}</p>}
             <div className="p3-actions p3-step-actions">
               <button type="button" className="p3-btn" onClick={onBackToLanding}>
                 ← Overview
               </button>
-              <button type="button" className="p3-btn primary" onClick={() => setSubstep(2)}>
+              <button type="submit" className="p3-btn primary">
                 Next: Injuries &amp; Body Map →
               </button>
             </div>
@@ -213,7 +215,7 @@ export function OnboardingFlow({
               {draft.urgentSymptoms && (
                 <div className="p3-urgent-notice">
                   <p role="alert">Stop physical testing and seek immediate medical evaluation.</p>
-                  <button type="button" className="p3-btn stop" onClick={() => onSubmit(draft)}>View Safety Stop</button>
+                  <button type="button" className="p3-btn stop" disabled={busy} onClick={() => onSubmit(draft)}>View Safety Stop</button>
                 </div>
               )}
             </div>
@@ -270,12 +272,13 @@ export function OnboardingFlow({
                 <output className="p3-pain-num">{draft.painLevel}</output>
               </div>
             </div>
+            {(localError || error) && <p className="p3-callout danger" role="alert">{localError || error}</p>}
             <div className="p3-actions p3-step-actions p3-injury-actions">
-              <button type="button" className="p3-btn" onClick={() => setSubstep(1)}>
+              <button type="button" className="p3-btn" onClick={() => { setLocalError(''); setSubstep(1); }}>
                 ← Activity
               </button>
               {!draft.urgentSymptoms && (
-                <button type="button" className="p3-btn primary" onClick={() => setSubstep(3)}>
+                <button type="submit" className="p3-btn primary">
                   Next: Consent →
                 </button>
               )}
@@ -285,7 +288,17 @@ export function OnboardingFlow({
 
         {substep === 3 && (
           <div className="p3-panel p3-paper">
-            <h2 ref={stepHeading} tabIndex={-1}>Camera consent</h2>
+            <h2 ref={stepHeading} tabIndex={-1}>Review and consent</h2>
+            <dl className="p3-intake-summary">
+              <div>
+                <dt>Training</dt>
+                <dd>{draft.sport.trim() || 'General fitness'} · {draft.experienceMonths} months</dd>
+              </div>
+              <div>
+                <dt>Reported discomfort</dt>
+                <dd>{draft.painLevel} / 10{draft.painRegions.length > 0 && ' · ' + draft.painRegions.join(', ')}</dd>
+              </div>
+            </dl>
             <div className="p3-callout">
               <strong>Camera privacy</strong>
               <p>Your browser processes video locally. Raw video stays on this device. The replay uses skeletal landmarks held in memory.</p>
@@ -307,7 +320,7 @@ export function OnboardingFlow({
               </div>
             )}
             <div className="p3-actions p3-step-actions">
-              <button type="button" className="p3-btn" onClick={() => setSubstep(2)}>
+              <button type="button" className="p3-btn" onClick={() => { setLocalError(''); setSubstep(2); }}>
                 ← Injuries &amp; Body Map
               </button>
               <button type="submit" className="p3-btn primary" disabled={busy}>

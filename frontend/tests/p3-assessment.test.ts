@@ -16,6 +16,8 @@ import {
   smoothAngle,
   smoothVisibleLandmarks,
   inspectPosition,
+  validateActivity,
+  validateDiscomfort,
   validateOnboarding,
 } from '../src/features/assessment/p3Logic.ts';
 import type { OnboardingDraft } from '../src/features/assessment/p3Types.ts';
@@ -39,6 +41,15 @@ test('validateOnboarding enforces consent, athlete sport, and pain regions', () 
   assert.ok(validateOnboarding({ ...baseDraft, classification: 'athlete', sport: '  ' }));
   assert.ok(validateOnboarding({ ...baseDraft, painLevel: 3, painRegions: [] }));
   assert.equal(validateOnboarding(baseDraft), null);
+});
+
+test('intake steps validate the fields visible before consent', () => {
+  const draft = { ...baseDraft, consent: false, painLevel: 3 };
+  assert.equal(validateActivity(draft), null);
+  assert.ok(validateActivity({ ...draft, experienceMonths: 601 }));
+  assert.ok(validateDiscomfort(draft));
+  assert.equal(validateDiscomfort({ ...draft, painRegions: ['Knees'] }), null);
+  assert.ok(validateOnboarding({ ...draft, painRegions: ['Knees'] }));
 });
 
 test('evaluateLocalSafety enforces urgent > consult > eligible precedence', () => {

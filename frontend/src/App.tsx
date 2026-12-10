@@ -159,6 +159,9 @@ function App() {
         <p className="setup-status" role="status">
           {ready ? <><Check size={18} /> Framing checklist complete.</> : 'No camera access is required for this demo.'}
         </p>
+        <a className="button button-accent" href="/assessment">
+          Open assessment <ArrowRight size={16} aria-hidden="true" />
+        </a>
       </dialog>
     </>
   )
