@@ -9,6 +9,9 @@
 - [Team readiness, branch plan, onboarding, and Codex prompts](docs/TEAM_READINESS.md)
 - [Secure Supabase setup and connectivity verification](docs/SUPABASE_SETUP.md)
 - [Authentication and authorization handoff](docs/AUTHENTICATION.md)
+- [Database architecture proposal](docs/DATABASE_ARCHITECTURE.md)
+- [Database migration and local validation plan](docs/DATABASE_MIGRATION_PLAN.md)
+- [Database and private Storage security matrix](docs/DATABASE_SECURITY_MATRIX.md)
 
 ## Mock development quick start
 
