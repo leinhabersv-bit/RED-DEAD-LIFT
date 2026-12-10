@@ -1,0 +1,162 @@
+"""Bound provider attempts and validate outputs before passing them across the boundary."""
+
+import asyncio
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
+import logging
+from threading import Lock
+from time import monotonic
+from typing import Literal
+
+import httpx
+
+from .config import Provider, ProviderSettings
+
+FailureCode = Literal[
+    "disabled", "missing_credentials", "authentication_failed", "timeout", "network_error",
+    "rate_limited", "invalid_response", "request_rejected", "unavailable",
+]
+Availability = Literal["disabled", "missing_credentials", "unknown", "available", "degraded", "unavailable"]
+MAX_RETRY_DELAY = 2.0
+RETRYABLE_STATUS = {500, 502, 503, 504}
+LOG = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True, slots=True)
+class ProviderFailure:
+    code: FailureCode
+    http_status: int | None = None
+    retry_after_seconds: float | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class ProviderObservation:
+    state: Availability
+    attempts: int = 0
+    latency_ms: int | None = None
+    checked_at: datetime | None = None
+    failure: ProviderFailure | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class ProviderResult[T]:
+    value: T | None
+    observation: ProviderObservation
+
+    @property
+    def ok(self) -> bool:
+        return self.observation.state == "available"
+
+
+class InvalidProviderResponse(Exception):
+    """An adapter rejected the external response without reporting raw content."""
+
+
+def configured_availability(settings: ProviderSettings) -> Availability:
+    if not settings.enabled:
+        return "disabled"
+    return "unknown" if settings.api_key else "missing_credentials"
+
+
+def _retry_after(value: str | None) -> float | None:
+    if not value:
+        return None
+    value = value.strip()
+    if value.isascii() and value.isdecimal():
+        # Very long values are unambiguously over the local retry budget.
+        return float(int(value)) if len(value) <= 9 else 1_000_000_000.0
+    try:
+        at = parsedate_to_datetime(value)
+        if at.tzinfo is None:
+            return None
+        return max(0.0, (at - datetime.now(timezone.utc)).total_seconds())
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
+def _http_failure(response: httpx.Response) -> ProviderFailure:
+    status = response.status_code
+    if status == 429:
+        return ProviderFailure("rate_limited", status, _retry_after(response.headers.get("Retry-After")))
+    if status in (401, 403):
+        return ProviderFailure("authentication_failed", status)
+    if 500 <= status:
+        return ProviderFailure("unavailable", status, _retry_after(response.headers.get("Retry-After")))
+    return ProviderFailure("request_rejected", status)
+
+
+def _retry_delay(failure: ProviderFailure, attempt: int) -> float | None:
+    if failure.code == "rate_limited" and failure.retry_after_seconds is None:
+        return None
+    if failure.code not in {"rate_limited", "timeout", "network_error"} and failure.http_status not in RETRYABLE_STATUS:
+        return None
+    delay = failure.retry_after_seconds if failure.retry_after_seconds is not None else 0.25 * (2 ** (attempt - 1))
+    return delay if delay <= MAX_RETRY_DELAY else None
+
+
+class ProviderExecutor:
+    """Process-local availability and a bounded execution boundary for trusted adapters."""
+
+    def __init__(self) -> None:
+        self._observations: dict[Provider, ProviderObservation] = {}
+        self._lock = Lock()
+
+    def availability(self, settings: ProviderSettings) -> ProviderObservation:
+        state = configured_availability(settings)
+        if state != "unknown":
+            return ProviderObservation(state)
+        with self._lock:
+            return self._observations.get(settings.provider, ProviderObservation("unknown"))
+
+    async def execute[T](
+        self,
+        settings: ProviderSettings,
+        request: Callable[[], Awaitable[httpx.Response]],
+        validate: Callable[[httpx.Response], T],
+        *,
+        replay_safe: bool = False,
+    ) -> ProviderResult[T]:
+        state = configured_availability(settings)
+        if state != "unknown":
+            code: FailureCode = "disabled" if state == "disabled" else "missing_credentials"
+            return ProviderResult(None, ProviderObservation(state, failure=ProviderFailure(code)))
+
+        started = monotonic()
+        attempts = 1 + settings.max_retries if replay_safe else 1
+        for attempt in range(1, attempts + 1):
+            try:
+                async with asyncio.timeout(settings.timeout_seconds):
+                    response = await request()
+                    if response.is_success:
+                        return self._record(settings.provider, started, attempt, validate(response), None)
+                    failure = _http_failure(response)
+            except (TimeoutError, httpx.TimeoutException):
+                failure = ProviderFailure("timeout")
+            except httpx.RequestError:
+                failure = ProviderFailure("network_error")
+            except (InvalidProviderResponse, ValueError):
+                failure = ProviderFailure("invalid_response")
+
+            delay = _retry_delay(failure, attempt)
+            if attempt == attempts or delay is None:
+                return self._record(settings.provider, started, attempt, None, failure)
+            await asyncio.sleep(delay)
+
+        raise AssertionError("Expected at least one provider attempt")
+
+    def _record[T](
+        self, provider: Provider, started: float, attempts: int, value: T | None, failure: ProviderFailure | None,
+    ) -> ProviderResult[T]:
+        state: Availability = "available"
+        if failure:
+            state = "degraded" if failure.code in {"rate_limited", "timeout", "network_error"} else "unavailable"
+        observation = ProviderObservation(
+            state, attempts, round((monotonic() - started) * 1000), datetime.now(timezone.utc), failure,
+        )
+        with self._lock:
+            self._observations[provider] = observation
+        LOG.info("provider=%s state=%s code=%s attempts=%d latency_ms=%d",
+                 provider, state, failure.code if failure else "none", attempts, observation.latency_ms)
+        return ProviderResult(value, observation)

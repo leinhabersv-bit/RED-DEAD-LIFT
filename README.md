@@ -14,6 +14,7 @@
 - [Database architecture proposal](docs/DATABASE_ARCHITECTURE.md)
 - [Database migration and local validation plan](docs/DATABASE_MIGRATION_PLAN.md)
 - [Database and private Storage security matrix](docs/DATABASE_SECURITY_MATRIX.md)
+- [External AI provider infrastructure and handoff](docs/AI_PROVIDER_INFRASTRUCTURE.md)
 
 - [Onboarding and movement assessment](docs/P3_INTEGRATION.md)
 - [Personalization and user intelligence API](docs/user-intelligence-api.md)
