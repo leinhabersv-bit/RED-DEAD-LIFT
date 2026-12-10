@@ -138,10 +138,10 @@ token, and real mode rejects a response marked `X-SafeMove-Mode: mock`.
 Use [frontend/.env.example](../frontend/.env.example) and
 [the root .env.example](../.env.example) as templates. Vite can read ignored
 `frontend/.env.local`; export server settings explicitly in the terminal.
-The root provider entries are optional placeholders for future server-side
-configuration. Mocks ignore them. A missing real bearer token leaves the
-request unauthenticated, and mock mode needs no provider credentials. Keep
-secrets out of every `VITE_` variable.
+Optional [AI provider configuration](AI_PROVIDER_INFRASTRUCTURE.md) belongs
+in `backend/.env`. Mocks ignore it and need no provider credentials. In real
+mode a protected request requires a usable session. Keep secrets out of
+every `VITE_` variable.
 
 To switch to real mode, set `VITE_API_MODE=real`, set the real base URL, and
 restart Vite. Run the existing FastAPI app from the root with

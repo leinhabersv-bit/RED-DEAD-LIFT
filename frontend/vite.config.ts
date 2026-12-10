@@ -8,12 +8,23 @@ const frontendRoot = fileURLToPath(new URL('.', import.meta.url))
 const publicVariables = [
   'VITE_API_MODE', 'VITE_API_BASE_URL', 'VITE_MOCK_API_BASE_URL', 'VITE_MOCK_SCENARIO',
   'VITE_SUPABASE_URL', 'VITE_SUPABASE_PUBLISHABLE_KEY',
+  'VITE_POSE_WASM_URL', 'VITE_POSE_MODEL_URL', 'VITE_POSE_DELEGATE',
 ]
+const providerSecrets = ['ADAPTION_API_KEY', 'ELEVENLABS_API_KEY']
 
 export default defineConfig(({ command, mode }) => {
-  const vars = loadEnv(mode, frontendRoot, 'VITE_')
+  const vars = loadEnv(mode, frontendRoot, ['VITE_', ...providerSecrets])
+  const configuredSecrets = providerSecrets.map(name => vars[name]).filter(Boolean)
+  if (Object.entries(vars).some(([name, value]) => name.startsWith('VITE_') && value && (
+    /^VITE_(?:ADAPTION|ELEVENLABS)_/.test(name) ||
+    /pt_live_[A-Za-z0-9_-]{8,}/.test(value) ||
+    configuredSecrets.some(secret => value.includes(secret))
+  ))) {
+    throw new Error('Backend-only AI provider credentials are forbidden in Vite environment variables.')
+  }
   if (Object.entries(vars).some(([name, value]) =>
-    value && (containsPrivilegedKey(value) || /^VITE_SUPABASE_(?:SECRET|SERVICE_ROLE)_KEY$/.test(name))
+    name.startsWith('VITE_') && value &&
+    (containsPrivilegedKey(value) || /^VITE_SUPABASE_(?:SECRET|SERVICE_ROLE)_KEY$/.test(name))
   )) {
     throw new Error('Backend-only Supabase credentials are forbidden in Vite environment variables.')
   }
