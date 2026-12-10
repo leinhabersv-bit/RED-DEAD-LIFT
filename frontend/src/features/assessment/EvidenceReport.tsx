@@ -1,7 +1,9 @@
 import { summarizeMotion } from './motionMeasurements.ts';
 import { useEffect, useMemo, useState } from 'react';
 import { Download, Film } from 'lucide-react';
-import { emitAssessmentComplete } from './p3Api.ts';
+import { CoachingPanel } from '../coaching/CoachingPanel.tsx';
+import { ProgressPanel } from '../dashboard/ProgressPanel.tsx';
+import { emitAssessmentComplete, type TokenProvider } from './p3Api.ts';
 import { captureQualityPercent, MOVEMENTS_META, nearestFrameIndex } from './p3Logic.ts';
 import type { CompletedAssessment } from './p3Types.ts';
 
@@ -28,6 +30,8 @@ interface EvidenceReportProps {
   assessmentId: string;
   sessionId: string;
   result: CompletedAssessment;
+  safetyDecisionId?: string;
+  getToken?: TokenProvider;
   onReassess: () => void;
   onChangeMovement: () => void;
 }
@@ -36,6 +40,8 @@ export function EvidenceReport({
   assessmentId,
   sessionId,
   result,
+  safetyDecisionId,
+  getToken,
   onReassess,
   onChangeMovement,
 }: EvidenceReportProps) {
@@ -354,6 +360,25 @@ export function EvidenceReport({
             </div>
             {handoffNotice && <p className="p3-callout ok" role="status">{handoffNotice}</p>}
           </div>
+
+          <CoachingPanel
+            assessmentId={assessmentId}
+            sessionId={sessionId}
+            movement={movement}
+            safetyDecisionId={safetyDecisionId}
+            reps={result.reps}
+            qualityPct={quality}
+            getToken={getToken}
+          />
+
+          <ProgressPanel
+            assessmentId={assessmentId}
+            sessionId={sessionId}
+            movement={movement}
+            reps={result.reps}
+            qualityPct={quality}
+            getToken={getToken}
+          />
         </aside>
       </div>
     </section>

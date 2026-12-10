@@ -40,6 +40,50 @@
     {
       "source": "/api/coach/session",
       "destination": "/api/index"
+    },
+    {
+      "source": "/api/screening/generate",
+      "destination": "/api/index"
+    },
+    {
+      "source": "/api/injury-history",
+      "destination": "/api/index"
+    },
+    {
+      "source": "/api/pain",
+      "destination": "/api/index"
+    },
+    {
+      "source": "/api/progress",
+      "destination": "/api/index"
+    },
+    {
+      "source": "/api/alerts",
+      "destination": "/api/index"
+    },
+    {
+      "source": "/api/report/(.*)",
+      "destination": "/api/index"
+    },
+    {
+      "source": "/api/coach/(.*)",
+      "destination": "/api/index"
+    },
+    {
+      "source": "/api/voice/(.*)",
+      "destination": "/api/index"
+    },
+    {
+      "source": "/api/recommendations",
+      "destination": "/api/index"
+    },
+    {
+      "source": "/api/integrations/status",
+      "destination": "/api/index"
+    },
+    {
+      "source": "/api/movement/(.*)",
+      "destination": "/api/index"
     }
   ],
   "headers": [

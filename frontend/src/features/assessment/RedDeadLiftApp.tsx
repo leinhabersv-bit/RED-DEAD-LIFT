@@ -214,7 +214,34 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
       </nav>}
 
       <main className="p3-wrap p3-stage-main" data-chapter={chapter} ref={mainRef} tabIndex={-1}>
-        {accountOpen && <AccountAssessment onBack={() => navigate(0)} onContinue={() => navigate(1)} />}
+        {accountOpen && (
+          <AccountAssessment
+            onBack={() => navigate(0)}
+            onContinue={() => navigate(1)}
+            onSafetyDecision={(decision) => {
+              setAccountOpen(false);
+              setCameraCheck(false);
+              setCompleted(null);
+              setLocalId(makeLocalId());
+              setDraft((previous) => ({ ...previous, consent: true }));
+              setBundle({
+                safety: decision,
+                screening: null,
+                sourceMode: 'local',
+              });
+              const preferred = preferredMovement && isMovementAllowed(decision, preferredMovement.id)
+                ? preferredMovement
+                : MOVEMENTS_META.find((m) => isMovementAllowed(decision, m.id));
+              if (preferred) {
+                setMovement(preferred.id);
+                setView(preferred.defaultView);
+              }
+              const nextScreen = decision.status === 'eligible' || decision.status === 'caution' ? 3 : 2;
+              setUnlocked(nextScreen);
+              setScreen(nextScreen);
+            }}
+          />
+        )}
         {screen === 0 && !cameraCheck && !accountOpen && (
           <section className="p3-screen" aria-label="Landing overview">
             <div className="p3-poster">
@@ -384,6 +411,8 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
             assessmentId={completed.assessmentId}
             sessionId={completed.sessionId}
             result={completed}
+            safetyDecisionId={bundle?.safety.id}
+            getToken={effectiveGetToken}
             onChangeMovement={() => navigate(3)}
             onReassess={() => { setCompleted(null); setUnlocked(4); setScreen(4); }}
           />
