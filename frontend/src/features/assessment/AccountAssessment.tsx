@@ -1,0 +1,208 @@
+import { useEffect, useState, type FormEvent } from 'react';
+import { getConfiguredAuthService, type AuthState } from '../../services/auth.ts';
+
+const auth = getConfiguredAuthService;
+const warningSigns = {
+  chest_pain: 'Chest pain',
+  difficulty_breathing: 'Difficulty breathing',
+  fainting_or_loss_of_consciousness: 'Fainting or loss of consciousness',
+  new_numbness_or_weakness: 'New numbness or weakness',
+  unable_to_bear_weight: 'Unable to bear weight',
+};
+
+interface SafetyDecision {
+  status: 'eligible' | 'caution' | 'consult' | 'urgent';
+  explanation: string;
+  escalation_message: string | null;
+  allowed_movements: string[];
+}
+
+interface CoachingResponse {
+  decision: { message: string; status: string };
+  safety: SafetyDecision;
+}
+
+async function accountRequest<T>(path: string, method: string, payload?: unknown): Promise<T> {
+  const token = await auth().getAccessToken();
+  if (!token) throw new Error('Sign in again to continue.');
+  const response = await fetch(path, {
+    method,
+    headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+    body: payload === undefined ? undefined : JSON.stringify(payload),
+    signal: AbortSignal.timeout(12000),
+  });
+  if (!response.ok) {
+    const message = {
+      401: 'Your sign-in expired. Sign in again to continue.',
+      403: 'This account cannot access the service.',
+      409: 'This account already has a profile.',
+      422: 'Check the answers and try again.',
+      503: 'The account service is unavailable. Try again later.',
+    }[response.status] ?? 'The account service could not complete the request.';
+    throw new Error(message);
+  }
+  return response.json() as Promise<T>;
+}
+
+export function AccountAssessment({ onBack }: { onBack: () => void }) {
+  const [account, setAccount] = useState<AuthState | null>(null);
+  const [configured, setConfigured] = useState<boolean | null>(null);
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    const request = new AbortController();
+    void fetch('/api/account/status', { signal: request.signal })
+      .then(response => response.ok ? response.json() : null)
+      .then((status: { configured?: boolean } | null) => setConfigured(status?.configured === true))
+      .catch(() => { if (!request.signal.aborted) setConfigured(false); });
+    const unsubscribe = auth().onAuthStateChange(setAccount);
+    return () => { request.abort(); unsubscribe(); };
+  }, []);
+
+  async function signIn(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true);
+    setNote('');
+    const data = new FormData(event.currentTarget);
+    const email = String(data.get('email')).trim();
+    const password = String(data.get('password'));
+    const result = (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'register'
+      ? await auth().register(email, password)
+      : await auth().login(email, password);
+    if (result.status === 'confirmation-required') setNote('Check your email to confirm your account, then sign in.');
+    else if (result.status !== 'authenticated') setNote('Sign-in could not be completed. Check your email and password or try again later.');
+    setBusy(false);
+  }
+
+  return (
+    <section className="p3-screen p3-intake" aria-label="Account safety and coaching">
+      <button type="button" className="p3-btn" onClick={onBack}>← Assessment overview</button>
+      <div className="p3-screen-head"><div><h1>Account safety and coaching</h1>
+        <p>Sign in to review your safety answers against your saved profile and request guidance from SafeMove.</p>
+      </div></div>
+      {configured === null || (configured && account === null) ? <p role="status">Checking account availability…</p>
+        : !configured || account?.status === 'disabled' ? (
+          <div className="p3-panel p3-paper"><p role="status">Account services are unavailable on this deployment. You can still use the on-device assessment.</p></div>
+        ) : account?.status === 'authenticated' ? (
+          <>
+            <button type="button" className="p3-btn" onClick={() => { setNote(''); void auth().logout(); }}>Sign out</button>
+            <SignedInSafety key={account.userId} />
+          </>
+        ) : (
+          <form className="p3-panel p3-paper p3-account-form" onSubmit={signIn}>
+            <label className="p3-field">Email<input name="email" type="email" autoComplete="email" required /></label>
+            <label className="p3-field">Password<input name="password" type="password" autoComplete="current-password" required /></label>
+            {note && <p role="status">{note}</p>}
+            <div className="p3-actions">
+              <button type="submit" className="p3-btn primary" disabled={busy}>Sign in</button>
+              <button type="submit" className="p3-btn" value="register" disabled={busy}>Create account</button>
+            </div>
+          </form>
+        )}
+    </section>
+  );
+}
+
+function SignedInSafety() {
+  const [decision, setDecision] = useState<SafetyDecision | null>(null);
+  const [coaching, setCoaching] = useState<CoachingResponse | null>(null);
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function saveProfile(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    setBusy(true);
+    setDecision(null);
+    setCoaching(null);
+    try {
+      await accountRequest('/api/profile', 'POST', {
+        age: Number(form.get('age')),
+        classification: form.get('classification'),
+        activity_level: form.get('activity'),
+        training_experience: form.get('experience'),
+        training_days_per_week: Number(form.get('trainingDays')),
+        primary_sport: String(form.get('sport')).trim() || null,
+        fitness_goals: [],
+      });
+      setNote('Profile saved.');
+    } catch (error) {
+      setNote((error as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function submitSafety(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const wantsCoaching = (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'coaching';
+    setBusy(true);
+    setNote('');
+    setDecision(null);
+    setCoaching(null);
+    const intake = {
+      injury_history_confirmed: form.get('history') === 'yes',
+      has_current_symptoms: form.get('symptoms') === 'yes',
+      professional_clearance: { status: form.get('clearance') },
+      red_flags: Object.fromEntries(Object.keys(warningSigns).map(name => [name, form.has(name)])),
+    };
+    try {
+      if (wantsCoaching) {
+        const result = await accountRequest<CoachingResponse>('/api/coach/session', 'POST', { safety_intake: intake });
+        setDecision(result.safety);
+        setCoaching(result);
+      } else {
+        setDecision(await accountRequest<SafetyDecision>('/api/safety/check', 'POST', intake));
+      }
+    } catch (error) {
+      setNote((error as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="p3-account-form">
+      <details className="p3-panel p3-paper">
+        <summary>Create a training profile</summary>
+        <form onSubmit={saveProfile} className="p3-account-form">
+          <div className="p3-row2">
+            <label className="p3-field">Age<input name="age" type="number" min="1" max="120" required /></label>
+            <label className="p3-field">Training days per week<input name="trainingDays" type="number" min="0" max="7" required /></label>
+          </div>
+          <label className="p3-field">Training type<select name="classification"><option value="non_athlete">Recreational</option><option value="athlete">Athlete</option></select></label>
+          <label className="p3-field">Usual activity<select name="activity"><option value="sedentary">Sedentary</option><option value="light">Light</option><option value="moderate">Moderate</option><option value="high">High</option><option value="very_high">Very high</option></select></label>
+          <label className="p3-field">Training experience<select name="experience"><option value="none">None</option><option value="beginner">Beginner</option><option value="intermediate">Intermediate</option><option value="advanced">Advanced</option></select></label>
+          <label className="p3-field">Primary sport<input name="sport" maxLength={120} /></label>
+          <button type="submit" className="p3-btn" disabled={busy}>Create profile</button>
+        </form>
+      </details>
+      <form className="p3-panel p3-paper p3-account-form" onSubmit={submitSafety}>
+        <h2>Server safety screening</h2>
+        <label className="p3-field">Is your saved injury history complete?<select name="history" defaultValue="" required><option value="" disabled>Choose an answer</option><option value="yes">Yes, including if I have no injuries to report</option><option value="no">No or unsure</option></select></label>
+        <label className="p3-field">Are you experiencing symptoms now?<select name="symptoms" defaultValue="" required><option value="" disabled>Choose an answer</option><option value="no">No</option><option value="yes">Yes</option></select></label>
+        <label className="p3-field">Professional clearance<select name="clearance" defaultValue="" required><option value="" disabled>Choose an answer</option><option value="not_required">No known requirement for clearance</option><option value="cleared">Cleared without restrictions</option><option value="cleared_with_restrictions">Cleared with restrictions</option><option value="not_cleared">Not cleared</option><option value="unknown">Unsure</option></select></label>
+        <fieldset className="p3-account-flags">
+          <legend>Warning signs you currently have</legend>
+          {Object.entries(warningSigns).map(([key, label]) => <label className="p3-check" key={key}><input name={key} type="checkbox" />{label}</label>)}
+          <label className="p3-check"><input type="checkbox" required />I reviewed every warning sign above.</label>
+        </fieldset>
+        <div className="p3-actions">
+          <button type="submit" className="p3-btn primary" disabled={busy}>Run server safety check</button>
+          <button type="submit" className="p3-btn" value="coaching" disabled={busy}>Check coaching availability</button>
+        </div>
+        {busy && <p role="status">Contacting SafeMove…</p>}
+        {note && <p role="status">{note}</p>}
+      </form>
+      {decision && <div className="p3-panel p3-paper p3-safety-board" data-safety={decision.status} role="status">
+        <h2>{decision.status === 'urgent' ? 'Stop the assessment' : decision.status === 'consult' ? 'Consult before continuing' : 'Screening result'}</h2>
+        <p>{decision.explanation}</p>
+        {decision.escalation_message && <p>{decision.escalation_message}</p>}
+        {decision.allowed_movements.length > 0 && <p>Permitted movements · {decision.allowed_movements.join(', ')}</p>}
+        {coaching && <p>{coaching.decision.status === 'insufficient_evidence' ? 'Personalized coaching needs movement findings from a connected analysis service.' : coaching.decision.message}</p>}
+      </div>}
+    </div>
+  );
+}

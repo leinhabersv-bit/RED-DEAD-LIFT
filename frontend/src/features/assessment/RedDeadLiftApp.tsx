@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, ClipboardCheck, Dumbbell, Film, ScanLine } from 'lucide-react';
 import type { Movement } from '../../types/contracts.ts';
 import { OnboardingFlow } from '../onboarding/OnboardingFlow.tsx';
+import { AccountAssessment } from './AccountAssessment.tsx';
 import { CameraLab } from './CameraLab.tsx';
 import { EvidenceReport } from './EvidenceReport.tsx';
 import { submitOnboardingAndSafety, type TokenProvider } from './p3Api.ts';
@@ -48,6 +49,7 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
   const [screen, setScreen] = useState<Screen>(preferredMovement ? 1 : 0);
   const [unlocked, setUnlocked] = useState<Screen>(preferredMovement ? 1 : 0);
   const [draft, setDraft] = useState<OnboardingDraft>(INITIAL_DRAFT);
+  const [accountOpen, setAccountOpen] = useState(false);
   const [cameraCheck, setCameraCheck] = useState(false);
   const [busy, setBusy] = useState(false);
   const [submitError, setSubmitError] = useState('');
@@ -71,7 +73,7 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
   const allowLive = draft.consent && (bundle?.sourceMode === 'local' || (requiresSession && !!selectedSession && !!getToken?.()));
 
   const mainRef = useRef<HTMLElement>(null);
-  const chapter = cameraCheck ? 'camera' : screen;
+  const chapter = accountOpen ? 'account' : cameraCheck ? 'camera' : screen;
   const previousChapter = useRef(chapter);
 
   useEffect(() => {
@@ -94,6 +96,7 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
   }
 
   function navigate(next: Screen) {
+    setAccountOpen(false);
     setCameraCheck(false);
     if (next === 1 || (busy && next === 0)) invalidateAssessment();
     if (next === 4 && !canEnterLab) return;
@@ -165,13 +168,13 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
         </div>
       </div>
 
-      {chapter !== 0 && synthetic && (screen === 4 || screen === 5) && (
+      {!accountOpen && chapter !== 0 && synthetic && (screen === 4 || screen === 5) && (
         <div className="p3-wrap p3-mode-banner">
           <p><strong>Synthetic squat demo</strong> · Plays sample landmarks without a camera.</p>
           <button type="button" className="p3-btn primary" onClick={() => navigate(1)}>Start live assessment <ArrowRight size={16} aria-hidden="true" /></button>
         </div>
       )}
-      {chapter !== 0 && !(synthetic && (screen === 4 || screen === 5)) && <nav className="p3-nav" aria-label="Assessment steps">
+      {!accountOpen && chapter !== 0 && !(synthetic && (screen === 4 || screen === 5)) && <nav className="p3-nav" aria-label="Assessment steps">
         <div className="p3-wrap p3-nav-rail">
           {[
             { id: 0 as const, num: '00', label: 'Overview' },
@@ -197,7 +200,8 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
 
       <main className="p3-wrap p3-stage-main" data-chapter={chapter} ref={mainRef} tabIndex={-1}>
         <div key={chapter} className="p3-ink-wipe" aria-hidden="true" />
-        {screen === 0 && !cameraCheck && (
+        {accountOpen && <AccountAssessment onBack={() => navigate(0)} />}
+        {screen === 0 && !cameraCheck && !accountOpen && (
           <section className="p3-screen" aria-label="Landing overview">
             <div className="p3-poster">
               <div className="p3-poster-heading">
@@ -226,6 +230,7 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
                 <button type="button" className="p3-camera-link" onClick={() => setCameraCheck(true)}>
                   Check camera setup
                 </button>
+                <button type="button" className="p3-camera-link" onClick={() => setAccountOpen(true)}>Account safety and coaching</button>
               </div>
             </div>
 
