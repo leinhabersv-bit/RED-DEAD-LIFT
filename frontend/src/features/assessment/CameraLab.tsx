@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { ArrowRight, ScanLine, VideoOff } from 'lucide-react';
 import type { PoseLandmarker } from '@mediapipe/tasks-vision';
 import type { Movement } from '../../types/contracts.ts';
 import { analyzeCapturedBatch, emitVoiceCue, stopVoiceCues, type TokenProvider } from './p3Api.ts';
@@ -515,10 +516,10 @@ export function CameraLab({
   const ss = String(elapsedSec % 60).padStart(2, '0');
 
   return (
-    <section className="p3-screen" aria-label="Calibration and live assessment laboratory">
+    <section className="p3-screen p3-workbench" aria-label="Calibration and live assessment laboratory">
       <div className="p3-screen-head">
         <div>
-          <span className="p3-cap p3-gold">{diagnostic ? 'Camera diagnostics' : capturing || framesCount > 0 ? 'Capture and tracking' : 'Camera calibration'}</span>
+          <span className="p3-cap p3-gold">{diagnostic ? 'Camera diagnostics' : 'Camera lab'}</span>
           <h1>{diagnostic ? 'Check your camera' : meta?.title ?? 'Assessment'}</h1>
           <p>
             {diagnostic
@@ -529,17 +530,17 @@ export function CameraLab({
       </div>
 
       {diagnostic && (
-        <label className="p3-check p3-panel">
+        <label className="p3-check p3-panel p3-paper p3-camera-consent">
           <input type="checkbox" checked={consent} onChange={e => { stopAll(); resetCapture(); setConsent(e.target.checked); }} />
           <span>I consent to a camera setup check. Video and landmarks stay on this device.</span>
         </label>
       )}
       <div className="p3-lab-layout">
-        <div>
-          <div className="p3-viewport">
+        <div className="p3-workbench-main">
+          <div className="p3-viewport p3-paper">
             <div className="p3-viewport-head">
-              <span className="p3-cap">Camera &amp; Skeletal Viewport</span>
-              <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+              <h2 className="p3-view-title"><ScanLine size={18} aria-hidden="true" /> {diagnostic ? 'Camera preview' : 'Movement preview'}</h2>
+              <div className="p3-view-meta">
                 <span className={`p3-pill ${mode === 'live' ? 'live' : ''}`}>
                   {mode === 'live' ? diagnostic ? 'SETUP CHECK' : 'LIVE CAMERA' : 'SYNTHETIC DEMO'}
                 </span>
@@ -594,12 +595,18 @@ export function CameraLab({
                   )}
                 </svg>
               )}
-              {mode === 'live' && <div className="p3-framing-guide" aria-hidden="true" />}
+              {mode === 'live' && running && <div className="p3-framing-guide" aria-hidden="true" />}
+              {mode === 'live' && !running && (
+                <div className="p3-camera-idle">
+                  <VideoOff size={28} aria-hidden="true" />
+                  <span>Camera is off</span>
+                </div>
+              )}
               <span className="p3-hud-tl">
                 MODE: {mode.toUpperCase()} · {view.toUpperCase()} VIEW
               </span>
               <span className="p3-hud-br">
-                {calibration.ready ? 'CALIBRATION: LOCKED' : `CALIBRATING ${calibration.progress}%`}
+                {calibration.ready ? 'CALIBRATION: LOCKED' : running ? `CALIBRATING ${calibration.progress}%` : 'AWAITING CAPTURE'}
               </span>
             </div>
 
@@ -611,7 +618,7 @@ export function CameraLab({
                 onChange={(e) =>
                   setFacing(e.target.value === 'environment' ? 'environment' : 'user')
                 }
-                style={{ width: 'auto', minWidth: 145, minHeight: 44 }}
+                className="p3-camera-select"
               >
                 <option value="user">Front / Webcam</option>
                 <option value="environment">Rear Camera</option>
@@ -681,32 +688,34 @@ export function CameraLab({
             </div>
           </div>
 
-          <div className={`p3-callout ${isError ? 'danger' : ''}`} role="status">
-            {canSimulate ? 'Synthetic demo. Physical testing requires authenticated screening. ' : ''}{statusMsg}
+          <div className="p3-panel p3-paper p3-capture-summary" data-error={isError}>
+            <div role="status">
+              <h2>Capture status</h2>
+              <p>{statusMsg}</p>
+              {framesCount > 0 && !reviewable && <p>Evidence requires at least one second of retained frames and 65% accepted tracking.</p>}
+            </div>
+            {!diagnostic && (
+              <button type="button" className="p3-btn primary" disabled={finishing || !reviewable} onClick={handleFinish}>
+                {finishing ? 'Analyzing captured landmarks…' : 'Finish & View Evidence'} <ArrowRight size={16} aria-hidden="true" />
+              </button>
+            )}
           </div>
         </div>
 
-        <aside style={{ display: 'grid', gap: 14 }}>
-          <div className="p3-panel">
-            <span className="p3-cap p3-gold">Reliability Engine</span>
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                marginTop: 6,
-              }}
-            >
-              <strong style={{ fontSize: 13 }}>
+        <aside className="p3-workbench-aside" aria-label="Capture details">
+          <div className="p3-panel p3-paper">
+            <h2>Framing and tracking</h2>
+            <div className="p3-calibration-label">
+              <strong>
                 {calibration.ready
                   ? 'Calibrated · Tracking Locked'
                   : inspection.usable
                     ? 'Hold steady to calibrate…'
-                    : 'Reposition camera — joints clipped'}
+                    : running ? 'Reposition camera — joints clipped' : 'Waiting for capture'}
               </strong>
               <span className="p3-mono">{calibration.progress}%</span>
             </div>
-            <div className="p3-cal-bar">
+            <div className="p3-cal-bar" role="progressbar" aria-label="Camera calibration" aria-valuenow={calibration.progress} aria-valuemin={0} aria-valuemax={100}>
               <div
                 className={`p3-cal-fill ${calibration.ready ? 'ready' : ''}`}
                 style={{ width: `${calibration.progress}%` }}
@@ -744,16 +753,13 @@ export function CameraLab({
             </div>
           </div>
 
-          {!diagnostic && <div className="p3-panel">
-            <h3>Live Observations</h3>
-            <div style={{ fontSize: 12, color: 'var(--muted)', margin: '8px 0' }}>
+          {!diagnostic && <div className="p3-panel p3-paper">
+            <h2>Observations</h2>
+            <div className="p3-observation-list">
               {findings.length === 0
                 ? 'No observations yet. Start capture to analyze motion.'
                 : findings.slice(-3).map((f, idx) => (
-                    <div
-                      key={idx}
-                      style={{ padding: '6px 0', borderBottom: '1px solid var(--line)' }}
-                    >
+                    <div key={idx}>
                       <span className="p3-gold p3-mono">
                         {(f.timestamp_ms / 1000).toFixed(1)}s
                       </span>{' '}
@@ -771,18 +777,8 @@ export function CameraLab({
                   if (!e.target.checked) stopVoiceCues();
                 }}
               />
-              <span>Emit throttled voice coaching cues (P4)</span>
+              <span>Enable spoken coaching cues</span>
             </label>}
-            {framesCount > 0 && !reviewable && <p>Evidence requires at least one second of retained frames and 65% accepted tracking.</p>}
-            <button
-              type="button"
-              className="p3-btn primary"
-              disabled={finishing || !reviewable}
-              onClick={handleFinish}
-              style={{ width: '100%', marginTop: 8 }}
-            >
-              {finishing ? 'Analyzing captured landmarks…' : 'Finish & View Evidence →'}
-            </button>
           </div>}
         </aside>
       </div>
