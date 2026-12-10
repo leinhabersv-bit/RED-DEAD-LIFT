@@ -53,6 +53,10 @@ class ProviderResult[T]:
 class InvalidProviderResponse(Exception):
     """An adapter rejected the external response without reporting raw content."""
 
+    def __init__(self, http_status: int | None = None) -> None:
+        super().__init__()
+        self.http_status = http_status
+
 
 def configured_availability(settings: ProviderSettings) -> Availability:
     if not settings.enabled:
@@ -126,9 +130,11 @@ class ProviderExecutor:
         started = monotonic()
         attempts = 1 + settings.max_retries if replay_safe else 1
         for attempt in range(1, attempts + 1):
+            status = None
             try:
                 async with asyncio.timeout(settings.timeout_seconds):
                     response = await request()
+                    status = response.status_code
                     if response.is_success:
                         return self._record(settings.provider, started, attempt, validate(response), None)
                     failure = _http_failure(response)
@@ -136,8 +142,10 @@ class ProviderExecutor:
                 failure = ProviderFailure("timeout")
             except httpx.RequestError:
                 failure = ProviderFailure("network_error")
-            except (InvalidProviderResponse, ValueError):
-                failure = ProviderFailure("invalid_response")
+            except InvalidProviderResponse as exc:
+                failure = ProviderFailure("invalid_response", status or exc.http_status)
+            except ValueError:
+                failure = ProviderFailure("invalid_response", status)
 
             delay = _retry_delay(failure, attempt)
             if attempt == attempts or delay is None:

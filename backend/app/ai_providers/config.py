@@ -89,7 +89,9 @@ class ProviderConfiguration:
     elevenlabs: ProviderSettings
 
     @classmethod
-    def from_mapping(cls, values: Mapping[str, str | None]) -> "ProviderConfiguration":
+    def from_mapping(
+        cls, values: Mapping[str, str | None], *, only: Provider | None = None,
+    ) -> "ProviderConfiguration":
         environment = (values.get("SAFEMOVE_ENV") or "development").strip().lower()
         if environment not in {"development", "mock", "production"}:
             raise ProviderConfigurationError("SAFEMOVE_ENV must be development, mock, or production.")
@@ -101,7 +103,7 @@ class ProviderConfiguration:
 
         def provider(name: Provider) -> ProviderSettings:
             prefix = name.upper()
-            if environment == "mock" or not _flag(values, f"{prefix}_ENABLED"):
+            if environment == "mock" or (only is not None and only != name) or not _flag(values, f"{prefix}_ENABLED"):
                 return ProviderSettings(name, enabled=False)
             raw_origin = (values.get(f"{prefix}_BASE_URL") or ORIGINS[name]).strip()
             if raw_origin not in {ORIGINS[name], ORIGINS[name] + "/"}:
@@ -121,10 +123,10 @@ class ProviderConfiguration:
         return cls(environment, provider("adaption"), provider("elevenlabs"))
 
 
-def load_provider_configuration() -> ProviderConfiguration:
+def load_provider_configuration(*, only: Provider | None = None) -> ProviderConfiguration:
     """Prefer process values and avoid expanding references in the local env file."""
     try:
         local = dotenv_values(LOCAL_ENV, interpolate=False)
     except (OSError, UnicodeError):
         raise ProviderConfigurationError("Unable to read backend/.env.") from None
-    return ProviderConfiguration.from_mapping({**local, **os.environ})
+    return ProviderConfiguration.from_mapping({**local, **os.environ}, only=only)

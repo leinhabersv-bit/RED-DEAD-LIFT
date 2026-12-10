@@ -88,8 +88,9 @@ into public settings. Keep opaque keys out of all frontend files even if a
 particular value cannot be recognized by a build-time scanner.
 
 Once provider access and the cost of catalog checks have been explicitly
-approved, append `--live` to the verifier command. It issues metadata GETs
-only, uses verified origins and documented headers, and prints sanitized
+approved, append `--provider adaption --live` to check just Adaption, or
+select `--provider elevenlabs` for ElevenLabs. The verifier issues one
+metadata GET per enabled provider it checks, uses verified origins and documented headers, and prints sanitized
 states. It sends no prompts, user records, or identifiers in a request body.
 A live attempt fails if no request was made, a configured provider failed,
 or a configured model was missing from its catalog. No live probe, model
@@ -144,8 +145,9 @@ inference, or synthesis was run for this milestone.
   server key, organization if needed, exact model or stack ID, documented
   response shape, minimum data policy, and evaluation criteria for selecting
   local options. P5 reviews outbound egress, access scope, cost approval,
-  and fallback before any live generation. Public examples carry no
-  SafeMove model approval.
+  and fallback before any live generation. See the [Adaption integration
+  guide](ADAPTION_INTEGRATION.md) for the current probe status and synthetic
+  evaluation protocol.
 - **M8C, ElevenLabs:** P2 confirms a restricted workspace API key, exact
   accessible voice and TTS model IDs, voice license, required language and
   audio formats, retention, and explicit cost authorization. P5 reviews

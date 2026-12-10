@@ -1,12 +1,12 @@
 """Read-only model catalog probes using documented API origins and headers."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Literal
 
 import httpx
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 
-from .config import ProviderSettings
+from .config import IDENTIFIER, ProviderSettings
 from .reliability import InvalidProviderResponse, ProviderExecutor, ProviderResult
 
 MAX_CATALOG_BYTES = 256 * 1024
@@ -35,19 +35,33 @@ _eleven_catalog = TypeAdapter(list[_ElevenModel])
 class CatalogReadiness:
     model_count: int
     configured_model: Literal["unconfigured", "listed", "not_listed"]
+    http_status: int
+    model_ids: tuple[str, ...] = field(default=(), repr=False)
 
 
 def _catalog(settings: ProviderSettings, response: httpx.Response) -> CatalogReadiness:
     if response.headers.get("Content-Type", "").split(";", 1)[0].strip().lower() != "application/json":
         raise InvalidProviderResponse
     if settings.provider == "adaption":
+        if response.status_code != httpx.codes.OK:
+            raise InvalidProviderResponse
         models = [item.id for item in _AdaptionCatalog.model_validate_json(response.content).data]
     else:
         models = [item.model_id for item in _eleven_catalog.validate_json(response.content)]
     match: Literal["unconfigured", "listed", "not_listed"] = "unconfigured"
+    ids: tuple[str, ...] = ()
+    if settings.provider == "adaption":
+        key = settings.api_key.get_secret_value() if settings.api_key else None
+        if any(
+            not IDENTIFIER.fullmatch(model) or (key and key in model)
+            or model.startswith(("pt_live_", "pt_test_", "sb_secret_"))
+            for model in models
+        ):
+            raise InvalidProviderResponse
+        ids = tuple(sorted(set(models)))
     if settings.model_id:
         match = "listed" if settings.model_id in models else "not_listed"
-    return CatalogReadiness(len(models), match)
+    return CatalogReadiness(len(models), match, response.status_code, ids)
 
 
 async def check_catalog(
@@ -79,11 +93,11 @@ async def check_catalog(
                 body = bytearray()
                 if response.is_success:
                     if response.headers.get("Content-Encoding", "identity").lower() != "identity":
-                        raise InvalidProviderResponse
+                        raise InvalidProviderResponse(response.status_code)
                     async for chunk in response.aiter_bytes(chunk_size=16_384):
                         body.extend(chunk)
                         if len(body) > MAX_CATALOG_BYTES:
-                            raise InvalidProviderResponse
+                            raise InvalidProviderResponse(response.status_code)
                 return httpx.Response(response.status_code, headers=metadata, content=bytes(body))
 
     return await executor.execute(settings, request, lambda response: _catalog(settings, response), replay_safe=True)
