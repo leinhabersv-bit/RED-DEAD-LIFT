@@ -1875,3 +1875,14 @@
   .p3-workbench .p3-replay-controls { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
   .p3-workbench .p3-replay-controls .primary { width: 100%; }
 }
+
+.p3-intake-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 12px 24px;
+  padding-block: 14px;
+  margin: 0 0 18px;
+  border-block: 1px solid #c6a280;
+}
+.p3-intake-summary dt { color: #694838; font-weight: 650; }
+.p3-intake-summary dd { margin: 4px 0 0; overflow-wrap: anywhere; }

@@ -213,6 +213,7 @@ export function EvidenceReport({
                 min={0}
                 max={Math.max(0, frames.length - 1)}
                 value={index}
+                disabled={frames.length < 2}
                 aria-label="Scrub replay frame"
                 onChange={(e) => {
                   setPlaying(false);
@@ -223,6 +224,7 @@ export function EvidenceReport({
             <button
               type="button"
               className="p3-btn primary"
+              disabled={frames.length < 2}
               onClick={() => {
                 if (index >= frames.length - 1) setIndex(0);
                 setPlaying((p) => !p);
@@ -274,7 +276,7 @@ export function EvidenceReport({
                   type="button"
                   key={i}
                   aria-label={'Jump to ' + (f.timestamp_ms / 1000).toFixed(2) + ' seconds'}
-                  aria-pressed={Math.abs(i - index) < chartStep}
+                  aria-pressed={index >= i && index < i + chartStep}
                   style={{
                     height: f.angle === null ? '4px' : `${Math.max(8, (f.angle / 180) * 100)}%`,
                   }}

@@ -120,7 +120,7 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
 
   function handleQuickDemo() {
     const demoDraft = { ...INITIAL_DRAFT, consent: true };
-    invalidateAssessment(demoDraft);
+    invalidateAssessment();
     setLocalId(makeLocalId());
     setBundle({
       safety: evaluateLocalSafety(demoDraft),
@@ -169,7 +169,7 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
               key={tab.id}
               type="button"
               disabled={busy || tab.id > unlocked || (tab.id === 4 && !isMovementAllowed(bundle?.safety ?? null, movement))}
-              aria-current={screen === tab.id ? 'step' : undefined}
+              aria-current={!cameraCheck && screen === tab.id ? 'step' : undefined}
               onClick={() => navigate(tab.id)}
             >
               <b>{tab.num}</b>
@@ -298,11 +298,11 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
                     {
                       movement: null,
                       kind: 'pause',
-                      reason: 'Discomfort reported during live assessment.',
+                      reason: 'Discomfort reported during the assessment.',
                     },
                   ],
                   reasons: [
-                    'Discomfort reported during live assessment. Capture discarded and testing halted.',
+                    'Discomfort reported during the assessment. Capture discarded and testing halted.',
                   ],
                   referral: {
                     urgency: 'routine',

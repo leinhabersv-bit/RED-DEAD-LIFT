@@ -72,9 +72,11 @@ h2 { font-size: clamp(1.8rem, 3.5vw, 3rem); line-height: 1.12; margin-block: 10p
 .workflow li span { display: block; color: #f2d9bb; }
 .site-footer p { color: var(--muted); font-size: .87rem; }
 dialog { width: min(495px, calc(100% - 32px)); border: 4px double #a66e50; padding: 31px; color: var(--ink); background: var(--paper-grain), #f9eed7; box-shadow: 5px 6px 0 #1c110e; }
+dialog .setup-status { margin-bottom: 16px; }
+dialog[open] { max-height: calc(100dvh - 32px); overflow-y: auto; }
 dialog::backdrop { background: #170b08cc; }
 .dialog-close { position: absolute; top: 12px; right: 12px; }
-.icon-button { display: grid; place-items: center; background: #eed4b0; color: var(--red); border: 1px solid #a7835c; width: 36px; height: 36px; }
+.icon-button { display: grid; place-items: center; background: #eed4b0; color: var(--red); border: 1px solid #a7835c; width: 44px; height: 44px; }
 .icon-button:hover { background: #ebc79b; }
 .check-row { display: flex; align-items: center; gap: 10px; padding: 13px; margin-block: 20px 12px; border: 1px solid var(--line); cursor: pointer; }
 .check-row input { width: 18px; height: 18px; accent-color: var(--red); }
@@ -149,4 +151,8 @@ dialog::backdrop { background: #170b08cc; }
   .site-header nav { gap: 9px; }
   .hero-actions { align-items: flex-start; flex-direction: column; gap: 12px; }
   .site-footer p { font-size: .75rem; }
+}
+
+@media (max-width: 600px) {
+  dialog .button-accent { width: 100%; }
 }
