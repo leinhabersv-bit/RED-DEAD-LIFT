@@ -15,6 +15,12 @@
 - [External AI provider infrastructure and handoff](docs/AI_PROVIDER_INFRASTRUCTURE.md)
 - [Adaption setup, catalog verification, and evaluation](docs/ADAPTION_INTEGRATION.md)
 - [ElevenLabs setup, catalog verification, and voice handoff](docs/ELEVENLABS_INTEGRATION.md)
+- [Provider resilience and offline verification](docs/PROVIDER_RELIABILITY.md)
+- [Staging provider failure runbook](docs/PROVIDER_FAILURE_RUNBOOK.md)
+- [Staging and production deployment architecture](docs/DEPLOYMENT_ARCHITECTURE.md)
+- [Repository audit and team integration readiness](docs/INTEGRATION_READINESS.md)
+- [Environment isolation and configuration](docs/ENVIRONMENT_STRATEGY.md)
+- [Release gates, verification, and rollback](docs/RELEASE_CHECKLIST.md)
 
 ## Mock development quick start
 
