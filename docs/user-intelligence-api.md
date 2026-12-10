@@ -9,7 +9,7 @@ From `backend/`, run the following with the project's Python environment active.
 ```powershell
 $env:SAFEMOVE_ENV = "development"
 $env:SAFEMOVE_ENABLE_MOCK = "1"
-python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+python -m uvicorn --factory app.main:create_app --host 127.0.0.1 --port 8000
 ```
 
 Set both switches to use the shared local demo identity with synthetic data. Its in-memory repository resets on restart. Without the demo switches or Supabase configuration, protected routes return 503. Supabase mode requires a signed-in user and persists these records. [Database and screening setup](database-and-screening.md) · [Synthetic request bodies](../backend/tests/fixtures/user_intelligence.json)

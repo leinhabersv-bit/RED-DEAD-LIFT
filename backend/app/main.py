@@ -47,23 +47,20 @@ def health():
 @info_router.get("/api/info")
 def project_info(request: Request, response: Response):
     response.headers["Cache-Control"] = "no-store"
+    info = {
+        "name": "SafeMove",
+        "tagline": "Predict. Prevent. Perform.",
+        "movements": ["Squat", "Lunge", "Running", "Jump", "Deadlift"],
+        "integrations": {"adaption_ai": "pending", "elevenlabs": "pending", "supabase": "pending"},
+    }
+    if not request.app.state.enable_personalization:
+        return info
+
     coaching = request.app.state.coaching_provider.status
     speech = request.app.state.speech_provider.status
     return {
-        "name": "SafeMove",
-        "tagline": "Predict. Prevent. Perform.",
-        "movements": [
-            "Squat",
-            "Lunge",
-            "Running",
-            "Jump",
-            "Deadlift"
-        ],
-        "integrations": {
-            "adaption_ai": coaching.state,
-            "elevenlabs": speech.state,
-            "supabase": "pending"
-        },
+        **info,
+        "integrations": {"adaption_ai": coaching.state, "elevenlabs": speech.state, "supabase": "pending"},
         "provider_status": {"adaption_ai": coaching, "elevenlabs": speech},
     }
 
@@ -72,6 +69,7 @@ def create_app(
     repository: UserIntelligenceRepository | None = None,
     sport_dna: SportDNA | None = None,
     *,
+    enable_personalization: bool = True,
     safety_rules: SafetyRules | None = None,
     supabase: SupabaseAccess | None = None,
     practice_library: PracticeLibrary | None = None,
@@ -94,6 +92,11 @@ def create_app(
         allow_headers=["*"],
         expose_headers=["Content-Disposition"],
     )
+    app.state.enable_personalization = enable_personalization
+    app.include_router(info_router)
+    if not enable_personalization:
+        return app
+
     app.state.supabase = supabase if supabase is not None or repository is not None else SupabaseAccess.from_environment()
     app.state.repository = repository
     if repository is None and app.state.supabase is None:
@@ -112,7 +115,6 @@ def create_app(
     safe_gate = SafeGate(safety_rules or SafetyRules())
     if practice_library is None:
         practice_library = PracticeLibrary.load(Path(__file__).with_name("personalization") / "practice_library.json")
-    app.include_router(info_router)
     app.include_router(create_user_intelligence_router(sport_dna, safe_gate))
     app.include_router(create_screening_router(safe_gate, sport_dna))
     app.include_router(create_recommendation_router(safe_gate, sport_dna, practice_library))
@@ -125,6 +127,7 @@ def create_app(
     return app
 
 
-app = create_app()
+# Keep the public app on the agreed contract until the P2 and client contracts align.
+app = create_app(enable_personalization=False)
 
 

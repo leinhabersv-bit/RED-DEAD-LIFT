@@ -1,0 +1,422 @@
+import { useEffect, useRef, useState } from 'react';
+import { captureQualityPercent, MOVEMENTS_META, nearestFrameIndex } from './p3Logic.ts';
+import { emitAssessmentComplete, requestMovementForecast, type TokenProvider } from './p3Api.ts';
+import type { ForecastResponse } from '../../types/contracts.ts';
+import type { CompletedAssessment } from './p3Types.ts';
+
+const SKELETON_LINKS: Array<[number, number]> = [
+  [11, 12],
+  [11, 13],
+  [13, 15],
+  [12, 14],
+  [14, 16],
+  [11, 23],
+  [12, 24],
+  [23, 24],
+  [23, 25],
+  [25, 27],
+  [27, 31],
+  [24, 26],
+  [26, 28],
+  [28, 32],
+  [0, 11],
+  [0, 12],
+];
+
+interface EvidenceReportProps {
+  assessmentId: string;
+  sessionId: string;
+  result: CompletedAssessment;
+  onReassess: () => void;
+  getToken?: TokenProvider;
+}
+
+export function EvidenceReport({
+  assessmentId,
+  sessionId,
+  result,
+  onReassess,
+  getToken,
+}: EvidenceReportProps) {
+  const [index, setIndex] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const [handoffNotice, setHandoffNotice] = useState('');
+  const [replayNotice, setReplayNotice] = useState('');
+  const forecastRequest = useRef<AbortController | null>(null);
+  const [forecast, setForecast] = useState<ForecastResponse | null>(null);
+  const [forecastStatus, setForecastStatus] = useState<'idle' | 'loading' | 'unavailable'>('idle');
+  useEffect(() => () => forecastRequest.current?.abort(), []);
+
+  const quality = captureQualityPercent(result.captureQuality.observed, result.captureQuality.accepted);
+
+  const frames = result.frames;
+  const frame = frames[Math.min(index, Math.max(0, frames.length - 1))];
+
+  useEffect(() => {
+    if (!playing) return;
+    const current = frames[index];
+    const next = frames[index + 1];
+    if (!current || !next) return;
+    const timer = window.setTimeout(() => {
+      setIndex(index + 1);
+      if (index + 1 === frames.length - 1) setPlaying(false);
+    }, next.timestamp_ms - current.timestamp_ms);
+    return () => window.clearTimeout(timer);
+  }, [playing, frames, index]);
+
+  const analysis = result.backendAnalysis;
+  const measured = analysis?.outcome === 'measured' ? analysis : null;
+  const movementName = MOVEMENTS_META.find(m => m.id === result.movement)?.title;
+  const confidence = (value: number | null) => value === null ? 'uncertainty unavailable' : Math.round(value * 100) + '% confidence';
+
+  const validAngles = frames.map((f) => f.angle).filter((a): a is number => a !== null);
+  const minKnee = validAngles.length ? `${Math.min(...validAngles)}°` : '—';
+
+  const chartStep = Math.max(1, Math.ceil(frames.length / 64));
+  const chartBars = frames
+    .map((f, i) => ({ f, i }))
+    .filter(({ i }) => i % chartStep === 0);
+
+  function jumpToTimestamp(ts: number) {
+    if (!frames.length) return;
+    const best = nearestFrameIndex(frames, ts);
+    setPlaying(false);
+    if (best === null) { setReplayNotice('Evidence for this timestamp is no longer retained.'); return; }
+    setReplayNotice('');
+    setIndex(best);
+  }
+
+  async function loadForecast() {
+    if (!measured || result.mode !== 'live' || forecastRequest.current) return;
+    const request = new AbortController();
+    forecastRequest.current = request;
+    setForecastStatus('loading');
+    const response = await requestMovementForecast(measured, request.signal, getToken).catch(() => null);
+    if (request.signal.aborted) return;
+    forecastRequest.current = null;
+    setForecast(response);
+    setForecastStatus(response ? 'idle' : 'unavailable');
+  }
+
+  function handleExport() {
+    const payload = {
+      schema_version: 1,
+      data_mode: result.mode === 'live' ? 'real' : 'synthetic',
+      product: 'RED DEAD Lift',
+      assessment_id: assessmentId,
+      session_id: sessionId,
+      mode: result.mode,
+      movement: result.movement,
+      view: result.view,
+      repetitions: validAngles.length ? result.reps : null,
+      findings: result.findings,
+      frames: result.frames,
+      backend_analysis: result.backendAnalysis,
+      backend_forecast: forecast,
+      capture_quality: result.captureQuality,
+      disclaimer: 'Experimental preventive screening record. Not medical diagnosis or clearance.',
+    };
+    const url = URL.createObjectURL(
+      new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }),
+    );
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `red-dead-lift-${result.movement}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  return (
+    <section className="p3-screen p3-evidence" aria-label="Assessment report and landmark replay">
+      <div className="p3-screen-head">
+        <div>
+          <span className="p3-cap p3-gold">Chapter 06 / Field Dossier</span>
+          <h1>Movement Field Dossier</h1>
+          <p>
+            {movementName} · {result.view} view · {frames.length} retained landmark frames
+          </p>
+        </div>
+        <span className="p3-chapter-num" aria-hidden="true">06</span>
+      </div>
+
+      <div className="p3-lab-layout">
+        <div className="p3-viewport">
+          <div className="p3-viewport-head">
+            <span className="p3-cap">Interactive Landmark Replay</span>
+            <span className="p3-pill">
+              {result.mode === 'live' ? 'LIVE TRACKING' : 'SYNTHETIC DEMO'}
+            </span>
+          </div>
+          <div className="p3-stage">
+            {frame && (
+              <svg
+                viewBox={`0 0 400 ${Math.round(400 / frame.aspect)}`}
+                aria-label="Recorded landmark replay"
+              >
+                <g stroke="#5A4535" opacity="0.22">
+                  {Array.from({ length: 9 }, (_, i) => (
+                    <line
+                      key={`v-${i}`}
+                      x1={i * 50}
+                      y1={0}
+                      x2={i * 50}
+                      y2={Math.round(400 / frame.aspect)}
+                    />
+                  ))}
+                </g>
+                {SKELETON_LINKS.map(([a, b]) => {
+                  const pa = frame.landmarks[a];
+                  const pb = frame.landmarks[b];
+                  if (!pa || !pb || pa.visibility < 0.6 || pb.visibility < 0.6) return null;
+                  const h = 400 / frame.aspect;
+                  return (
+                    <line
+                      key={`${a}-${b}`}
+                      x1={pa.x * 400}
+                      y1={pa.y * h}
+                      x2={pb.x * 400}
+                      y2={pb.y * h}
+                      stroke="#FFB900"
+                      strokeWidth="3.2"
+                      strokeLinecap="round"
+                    />
+                  );
+                })}
+                {frame.landmarks.map((pt, i) =>
+                  pt.visibility >= 0.6 ? (
+                    <circle
+                      key={i}
+                      cx={pt.x * 400}
+                      cy={pt.y * (400 / frame.aspect)}
+                      r={i === 0 ? 7 : 3.5}
+                      fill="#F4EDE0"
+                      stroke="#0D0B0A"
+                      strokeWidth="1.2"
+                    />
+                  ) : null,
+                )}
+              </svg>
+            )}
+            <span className="p3-hud-tl">
+              {frame ? `${(frame.timestamp_ms / 1000).toFixed(2)}s · ${frame.phase}` : '0.00s'}
+            </span>
+            <span className="p3-hud-br">LANDMARKS ONLY · NO RAW VIDEO</span>
+          </div>
+          <div className="p3-viewport-foot">
+            <button
+              type="button"
+              className="p3-btn primary"
+              onClick={() => {
+                if (index >= frames.length - 1) setIndex(0);
+                setPlaying((p) => !p);
+              }}
+            >
+              {playing ? 'Pause Replay' : 'Play Replay'}
+            </button>
+            <input
+              type="range"
+              min={0}
+              max={Math.max(0, frames.length - 1)}
+              value={index}
+              aria-label="Scrub replay frame"
+              onChange={(e) => {
+                setPlaying(false);
+                setIndex(Number(e.target.value));
+              }}
+              style={{ flex: 1, minWidth: 100 }}
+            />
+            <div className="p3-frame-controls">
+              <button type="button" className="p3-btn" aria-label="Previous frame" disabled={index === 0} onClick={() => {
+                setPlaying(false);
+                setIndex(index - 1);
+              }}>←</button>
+              <button type="button" className="p3-btn" aria-label="Next frame" disabled={index >= frames.length - 1} onClick={() => {
+                setPlaying(false);
+                setIndex(index + 1);
+              }}>→</button>
+            </div>
+            <span className="p3-mono">
+              {frames.length ? `${index + 1} / ${frames.length}` : '0 / 0'}
+            </span>
+          </div>
+        </div>
+
+        <aside style={{ display: 'grid', gap: 14 }}>
+          <div className="p3-panel">
+            <span className="p3-cap p3-gold">Frame Geometry &amp; Timeline</span>
+            <div className="p3-metrics-grid">
+              <div className="p3-metric-box">
+                <span>Selected Knee</span>
+                <strong>{frame?.angle == null ? '—' : `${frame.angle}°`}</strong>
+              </div>
+              <div className="p3-metric-box">
+                <span>Min Knee Angle</span>
+                <strong>{minKnee}</strong>
+              </div>
+              <div className="p3-metric-box">
+                <span>Completed Reps</span>
+                <strong>{validAngles.length ? result.reps : '—'}</strong>
+              </div>
+              <div className="p3-metric-box">
+                <span>Calibrated observations</span>
+                <strong>{quality === null ? '—' : `${quality}%`}</strong>
+              </div>
+            </div>
+
+            <p>{result.captureQuality.accepted} accepted · {result.captureQuality.observed - result.captureQuality.accepted} excluded during calibration or tracking loss</p>
+            <span className="p3-cap">Joint-angle trace</span>
+            {!validAngles.length && <p>Projected angles are unavailable for this movement or camera view.</p>}
+            <div className="p3-chart">
+              {chartBars.map(({ f, i }) => (
+                <button
+                  type="button"
+                  key={i}
+                  aria-label={'Jump to ' + (f.timestamp_ms / 1000).toFixed(2) + ' seconds'}
+                  aria-pressed={Math.abs(i - index) < chartStep}
+                  style={{
+                    height: f.angle === null ? '4px' : `${Math.max(8, (f.angle / 180) * 100)}%`,
+                  }}
+                  onClick={() => {
+                    setPlaying(false);
+                    setIndex(i);
+                  }}
+                />
+              ))}
+            </div>
+          </div>
+
+          <div className="p3-panel p3-dossier">
+            <h3>Timestamp-Linked Findings</h3>
+            <ul className="p3-findings-list">
+              {result.findings.length === 0 ? (
+                <li>
+                  <span>No local observations were recorded.</span>
+                </li>
+              ) : (
+                result.findings.map((f, idx) => (
+                  <li key={idx}>
+                    <span>{f.message}</span>
+                    <button
+                      type="button"
+                      className="p3-btn"
+                      style={{ minHeight: 30, padding: '4px 10px', fontSize: 11 }}
+                      onClick={() => jumpToTimestamp(f.timestamp_ms)}
+                    >
+                      {(f.timestamp_ms / 1000).toFixed(1)}s ↗
+                    </button>
+                  </li>
+                ))
+              )}
+            </ul>
+            {replayNotice && <p role="status">{replayNotice}</p>}
+            <p style={{ fontSize: 12, marginTop: 8 }}>
+              <strong>Limitations:</strong> 2D projected image geometry depends on camera
+              alignment. Not a clinical or load-bearing measurement.
+            </p>
+            <div className="p3-field-engine">
+              <h3>Movement engine</h3>
+              {analysis?.outcome === 'abstained' && <p>{analysis.reason} {analysis.retry_hint}</p>}
+              {!analysis && <p>{result.mode === 'synthetic' ? 'Generated landmarks and local measurements only.' : 'P1 analysis unavailable. The local record contains the retained evidence.'}</p>}
+              {measured && (
+                <>
+                  <p>Analysis · {confidence(measured.confidence)}</p>
+                  {measured.repetitions !== null && <p>P1 repetitions: {measured.repetitions}</p>}
+                  {measured.score?.value != null && <p>P1 movement score: {measured.score.value} ({confidence(measured.score.confidence)})</p>}
+                  {measured.findings.length === 0 && <p>P1 returned no findings.</p>}
+                  {measured.findings.map(f => (
+                    <div className="p3-engine-entry" key={f.id}>
+                      <strong>{f.observation}</strong>
+                      <p>{f.explanation} · {f.origin} · {confidence(f.confidence)}</p>
+                      {Array.from(new Set(f.frame_indices)).map(i => frames[i] && (
+                        <button key={i} type="button" className="p3-evidence-link" onClick={() => jumpToTimestamp(frames[i].timestamp_ms)}>
+                          {(frames[i].timestamp_ms / 1000).toFixed(2)}s ↗
+                        </button>
+                      ))}
+                    </div>
+                  ))}
+                  {!!measured.angles.length && (
+                    <div className="p3-engine-entry">
+                      <strong>P1 joint measurements</strong>
+                      {measured.angles.map((angle, i) => <p key={i}>{angle.joint} · {angle.side} · {angle.angle_degrees === null ? 'unavailable' : angle.angle_degrees + '°'} · {angle.origin} · {confidence(angle.confidence)}</p>)}
+                    </div>
+                  )}
+                  {measured.baseline && (
+                    <div className="p3-engine-entry">
+                      <strong>Personal movement baseline</strong>
+                      <p>{new Date(measured.baseline.measured_at).toLocaleDateString()} · {measured.baseline.source_session_ids.length} source sessions</p>
+                      {measured.baseline.score?.value != null && <p>Baseline score: {measured.baseline.score.value} ({confidence(measured.baseline.score.confidence)})</p>}
+                      {measured.baseline.angles.map((angle, i) => <p key={i}>{angle.joint} · {angle.side} · {angle.angle_degrees === null ? 'unavailable' : angle.angle_degrees + '°'}</p>)}
+                    </div>
+                  )}
+                  {measured.suggestions.length > 0 && (
+                    <div className="p3-engine-entry">
+                      <strong>Predicted effects</strong>
+                      {measured.suggestions.map((suggestion, i) => (
+                        <p key={i}>{suggestion.adjustment} · {suggestion.expected_effect} ({confidence(suggestion.confidence)})</p>
+                      ))}
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+            {result.mode === 'live' && measured && (
+              <section className="p3-field-engine" aria-label="P1 movement forecast">
+                <h3>Movement forecast</h3>
+                {!forecast && (
+                  <button type="button" className="p3-btn" disabled={forecastStatus === 'loading'} onClick={loadForecast}>
+                    {forecastStatus === 'unavailable' ? 'Retry forecast' : 'Request 1-second forecast'}
+                  </button>
+                )}
+                {forecastStatus === 'loading' && <p role="status">Requesting P1 forecast…</p>}
+                {forecastStatus === 'unavailable' && <p role="status">P1 forecast unavailable. Your measured evidence is still available.</p>}
+                {forecast?.outcome === 'abstained' && <p>P1 withheld the prediction. {forecast.reason} · {confidence(forecast.confidence)}</p>}
+                {forecast?.outcome === 'predicted' && (
+                  <>
+                    <p>Predicted movement over {(forecast.horizon_ms / 1000).toFixed(2)} s after the final captured frame · {confidence(forecast.confidence)}</p>
+                    {forecast.deterioration && <p>{forecast.deterioration.explanation} · {confidence(forecast.deterioration.confidence)}</p>}
+                    {forecast.points.length > 0 && (
+                      <table className="p3-forecast-table">
+                        <caption>Predicted joint angles</caption>
+                        <thead><tr><th scope="col">Offset</th><th scope="col">Joint</th><th scope="col">Angle</th><th scope="col">Uncertainty</th></tr></thead>
+                        <tbody>
+                          {forecast.points.flatMap((point, pointIndex) => point.joint_angles.map((angle, angleIndex) => (
+                            <tr key={pointIndex + '-' + angleIndex}>
+                              <td>+{point.offset_ms} ms</td>
+                              <td>{angle.joint} · {angle.side}</td>
+                              <td>{angle.angle_degrees === null ? 'Unavailable' : angle.angle_degrees + '°'}</td>
+                              <td>{confidence(angle.confidence)}</td>
+                            </tr>
+                          )))}
+                        </tbody>
+                      </table>
+                    )}
+                  </>
+                )}
+              </section>
+            )}
+            <div className="p3-actions">
+              <button type="button" className="p3-btn primary" onClick={handleExport}>
+                Export Record (JSON)
+              </button>
+              <button
+                type="button"
+                disabled={result.mode !== 'live' || !result.backendAnalysis || result.backendAnalysis.outcome !== 'measured'}
+                className="p3-btn crimson"
+                onClick={() => {
+                  emitAssessmentComplete(assessmentId, sessionId, result.movement);
+                  setHandoffNotice('Assessment and session identifiers sent to the coaching integration.');
+                }}
+              >
+                Send to P4 Coaching
+              </button>
+              <button type="button" className="p3-btn" onClick={onReassess}>
+                Reassess
+              </button>
+            </div>
+            {handoffNotice && <div className="p3-callout ok">{handoffNotice}</div>}
+          </div>
+        </aside>
+      </div>
+    </section>
+  );
+}

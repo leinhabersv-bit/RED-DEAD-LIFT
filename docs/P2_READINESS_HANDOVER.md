@@ -105,7 +105,7 @@ $env:SAFEMOVE_ENV = "development"
 $env:SAFEMOVE_ENABLE_MOCK = "1"
 $env:ADAPTION_MODE = "mock"
 Set-Location backend
-..\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+..\.venv\Scripts\python.exe -m uvicorn --factory app.main:create_app --host 127.0.0.1 --port 8000
 ~~~
 
 On Linux/macOS, use `python3.13 -m venv .venv` and install `backend/requirements.txt` directly with `.venv/bin/python -m pip`. Use the same two demo environment values in that shell, then start Uvicorn from `backend/` with `../.venv/bin/python`. For authenticated staging, ensure demo flags and inherited local provider settings are removed and inject credentials from the environment or secret store. The root `.env.example` covers provider variables. Avoid adding environment files, service keys, reports, or real data to Git.

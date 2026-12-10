@@ -15,6 +15,7 @@
 - [Database migration and local validation plan](docs/DATABASE_MIGRATION_PLAN.md)
 - [Database and private Storage security matrix](docs/DATABASE_SECURITY_MATRIX.md)
 
+- [Onboarding and movement assessment](docs/P3_INTEGRATION.md)
 - [Personalization and user intelligence API](docs/user-intelligence-api.md)
 - [Screening and movement guidance API](docs/movement-guidance-api.md)
 - [Longitudinal progress API](docs/longitudinal-progress-api.md)

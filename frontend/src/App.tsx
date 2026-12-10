@@ -1,6 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
-import { Activity, ArrowDown, ArrowRight, ArrowUpRight, Check, Crosshair, Dumbbell, Footprints, ScanLine, X, Zap } from 'lucide-react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { Activity, ArrowRight, ArrowUpRight, Check, Crosshair, Dumbbell, Footprints, ScanLine, X, Zap } from 'lucide-react'
 import './App.css'
+
+const Assessment = lazy(async () => {
+  const { RedDeadLiftApp } = await import('./features/assessment/RedDeadLiftApp')
+  return { default: RedDeadLiftApp }
+})
 
 const movements = [
   { name: 'Deadlift', icon: Dumbbell, detail: 'Hip hinge & trunk control', setup: 'Set up sideways to the camera with your entire body and the barbell in frame.' },
@@ -63,7 +68,7 @@ function App() {
           </a>
           <nav aria-label="Main navigation">
             <a href="#movements">Movements</a>
-            <a href="#how-it-works">How it works</a>
+            <a href="/assessment">Assessment</a>
           </nav>
           <button className="button button-outline" onClick={() => openSetup(movement)}>
             Try the demo <ArrowUpRight size={16} />
@@ -90,7 +95,7 @@ function App() {
                 <button className="button button-accent" onClick={() => openSetup(movement)}>
                   Try the setup demo <ArrowRight size={18} />
                 </button>
-                <a className="explore" href="#movements">Explore movements <ArrowDown size={15} /></a>
+                <a className="explore" href="/assessment">Open assessment <ArrowUpRight size={15} /></a>
               </div>
             </div>
           </div>
@@ -157,4 +162,13 @@ function App() {
   )
 }
 
-export default App
+export default function Site() {
+  if (window.location.pathname.replace(/\/$/, '') === '/assessment') {
+    return (
+      <Suspense fallback={<main className="shell"><p role="status">Loading assessment…</p></main>}>
+        <Assessment />
+      </Suspense>
+    )
+  }
+  return <App />
+}
