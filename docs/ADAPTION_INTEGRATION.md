@@ -142,3 +142,5 @@ Remaining work includes account-specific catalog cost and access, selection
 and review of an exact model or stack, retention and cost approval, and
 P1/P2 signoff on the synthetic evaluation. Feature adapter wiring and any
 live generation belong to a separately approved milestone.
+Use the [shared resilience policy](PROVIDER_RELIABILITY.md) when wiring the
+adapter. Operations with uncertain billing or side effects use one attempt.

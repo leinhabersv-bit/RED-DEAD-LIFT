@@ -5,6 +5,10 @@ safety gates, and read-only readiness probes. Milestone 8C adds offline-tested
 voice infrastructure. Live generation and feature routing await approval and
 coordinated integration.
 
+Milestone 8D adds per-provider circuit breakers, local request budgets and
+offline failure verification. See [provider resilience](PROVIDER_RELIABILITY.md)
+for policy and [the staging runbook](PROVIDER_FAILURE_RUNBOOK.md) for incident steps.
+
 ## Architecture and ownership
 
 P5 owns `backend/app/ai_providers/`, the verifier, and browser build

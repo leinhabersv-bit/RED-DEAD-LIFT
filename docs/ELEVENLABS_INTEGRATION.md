@@ -127,13 +127,16 @@ reachability remains unverified. Share sanitized status and counts only.
   HTTP 200 `audio/mpeg`, rejects unexpected encodings, and checks the first
   complete frame for the selected MP3 format. Playback and full decoding of
   real provider output remain unverified.
-- Use one service per worker event loop. It allows one generation in flight and
-  holds up to 256 operation reservations for 15 minutes. Keep the same ID for
+- Share a `ProviderExecutor` per worker. Its default local budget permits one
+  generation in flight per provider, 12 admissions per rolling 60 seconds,
+  and up to 256 operation reservations for 15 minutes. Keep the same ID for
   the same logical synthesis. Timeout, failed response, and cancellation keep
   the reservation because the provider may already have consumed credits.
   Full capacity or concurrency returns no audio. Reservations are in memory.
   Before enabling multiple workers, add coordinated durable idempotency,
   workspace-wide rate limits, and a reviewed spending ceiling.
+  See [provider resilience](PROVIDER_RELIABILITY.md) for budget configuration
+  and circuit behavior.
 - Optional caching is off by default. With explicit approval and per-line
   opt-in, the service holds up to eight successful static clips in memory for
   five minutes. Confirm that the selected voice and output rights allow reuse.
@@ -152,7 +155,8 @@ reachability remains unverified. Share sanitized status and counts only.
 - **P2** supplies current authorized safety and movement context and selects
   a reviewed static cue ID for that specific context. Cancel in-flight work
   when the current context changes and recheck authorization before serving
-  audio. Reuse `optional_audio()` for the no-audio fallback. Use stable
+  audio. Pass a `CoachingRevision` covering the current context and cue approval.
+  Reuse `optional_audio()` for the no-audio fallback. Use stable
   operation IDs to avoid rebilling. Coordinate license, model capabilities,
   plan limits and retention with P5 before enabling synthesis.
 - **P4** keeps visual guidance independent of audio. Use mock fixtures while

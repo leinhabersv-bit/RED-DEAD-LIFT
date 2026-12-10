@@ -187,7 +187,7 @@ def test_read_only_retry_bounded_and_respects_retry_after():
 
     for headers in ({}, {"Retry-After": "99999999"}, {"Retry-After": "bad"}):
         request = AsyncMock(return_value=httpx.Response(429, headers=headers))
-        result = run(executor.execute(ADAPTION, request, lambda _: None, replay_safe=True))
+        result = run(ProviderExecutor().execute(ADAPTION, request, lambda _: None, replay_safe=True))
         assert result.observation.attempts == 1 and result.observation.failure.code == "rate_limited"
     request = AsyncMock(return_value=limited)
     result = run(executor.execute(replace(ADAPTION, max_retries=2), request, lambda _: None, replay_safe=True))
