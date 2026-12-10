@@ -44,10 +44,13 @@ test('public assessment permits on-device capture only after consent and safety 
   assert.equal(ready.screening, null);
   assert.equal(ready.safety.data_mode, 'real');
   assert.equal(isMovementAllowed(ready.safety, 'squat'), true);
-  assert.equal(isMovementAllowed(ready.safety, 'running'), false);
+  assert.equal(isMovementAllowed(ready.safety, 'running'), true);
+  assert.equal(isMovementAllowed(ready.safety, 'jump'), true);
 
   const restricted = await submitOnboardingAndSafety({ ...baseDraft, restrictions: 'No lifting' });
   assert.equal(isMovementAllowed(restricted.safety, 'squat'), false);
+  assert.equal(isMovementAllowed(restricted.safety, 'running'), false);
+  assert.equal(isMovementAllowed(restricted.safety, 'jump'), false);
   const urgent = await submitOnboardingAndSafety({ ...baseDraft, urgentSymptoms: true, consent: false });
   assert.equal(urgent.safety.status, 'urgent');
   assert.deepEqual(urgent.safety.permitted_movements, []);

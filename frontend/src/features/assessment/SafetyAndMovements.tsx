@@ -107,10 +107,10 @@ export function SafetyAndMovements({
       </div>
       <div className="p3-panel p3-paper p3-movement-panel">
         <h2>Choose a movement</h2>
-        {sourceMode === 'local' && <p>Camera capture is available for squat, forward lunge, and hip hinge. Running and jump are setup guides.</p>}
+        {sourceMode === 'local' && <p>All five exercises support live landmark capture and replay. Side-view squat also shows knee angle and estimated repetitions.</p>}
         <div className="p3-movement-grid">
           {MOVEMENTS_META.map((m) => {
-            const allowed = !blocked && m.supported && (sourceMode !== 'synthetic_fallback' || m.id === 'squat') && isMovementAllowed(safety, m.id);
+            const allowed = !blocked && (sourceMode !== 'synthetic_fallback' || m.id === 'squat') && isMovementAllowed(safety, m.id);
             const active = selectedMovement === m.id && allowed;
             return (
               <button
@@ -131,7 +131,7 @@ export function SafetyAndMovements({
                   <p>{m.preparation}</p>
                   <div className="p3-movement-meta">
                     <span>VIEW: {m.defaultView.toUpperCase()}</span>
-                    <span>{active ? 'SELECTED' : allowed ? 'SELECT' : m.supported ? 'LOCKED' : 'GUIDE ONLY'}</span>
+                    <span>{active ? 'SELECTED' : allowed ? 'SELECT' : 'LOCKED'}</span>
                   </div>
                 </div>
               </button>
@@ -143,7 +143,7 @@ export function SafetyAndMovements({
           <div>
             <h2>Camera orientation</h2>
             <p>
-              Squat supports side-view measurements. Lunge and hip hinge support landmark capture.
+              Use the recommended angle shown on the exercise card, or choose another view for landmark replay.
             </p>
           </div>
           <div className="p3-choice-row" aria-label="Camera orientation">

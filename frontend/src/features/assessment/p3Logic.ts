@@ -21,7 +21,6 @@ export const MOVEMENTS_META: Array<{
   title: string;
   desc: string;
   defaultView: LocalView;
-  supported: boolean;
   badge: string;
   cueId: string;
   preparation: string;
@@ -31,7 +30,6 @@ export const MOVEMENTS_META: Array<{
     title: 'Bodyweight Squat',
     desc: 'Controlled descent and return. Side-view knee projection and repetition estimates.',
     defaultView: 'side',
-    supported: true,
     badge: 'CORE SUPPORTED',
     cueId: 'assessment.squat.start',
     preparation: 'Place the camera at hip height. Face across the frame and keep both feet in view.',
@@ -41,7 +39,6 @@ export const MOVEMENTS_META: Array<{
     title: 'Forward Lunge',
     desc: 'Controlled split-stance descent. Capture & tracking preview.',
     defaultView: 'front',
-    supported: true,
     badge: 'CAPTURE PREVIEW',
     cueId: 'assessment.lunge.start',
     preparation: 'Clear a step-length space and face the lens. Keep your full stance in frame.',
@@ -51,7 +48,6 @@ export const MOVEMENTS_META: Array<{
     title: 'Hip Hinge / Deadlift',
     desc: 'Unloaded posterior chain hinge. Capture & tracking preview.',
     defaultView: 'side',
-    supported: true,
     badge: 'CAPTURE PREVIEW',
     cueId: 'assessment.hip_hinge.start',
     preparation: 'Set the camera side-on at hip height and keep the movement unloaded.',
@@ -59,22 +55,20 @@ export const MOVEMENTS_META: Array<{
   {
     id: 'running',
     title: 'Running Gait',
-    desc: 'Protocol preview only — requires P1 high-frame-rate engine.',
+    desc: 'Record body landmarks from a side view and replay your strides.',
     defaultView: 'side',
-    supported: false,
-    badge: 'UNAVAILABLE IN PREVIEW',
+    badge: 'LANDMARK CAPTURE',
     cueId: 'assessment.running.start',
-    preparation: 'The protocol uses a fixed side view with room for a full stride.',
+    preparation: 'Set the camera side-on. Keep your head and feet visible across a short, clear path.',
   },
   {
     id: 'jump',
     title: 'Jump Landing',
-    desc: 'Protocol preview only — requires P1 plyometric engine.',
+    desc: 'Record body landmarks through takeoff and landing for replay.',
     defaultView: 'front',
-    supported: false,
-    badge: 'UNAVAILABLE IN PREVIEW',
+    badge: 'LANDMARK CAPTURE',
     cueId: 'assessment.jump.start',
-    preparation: 'The protocol uses a front view that includes the full landing area.',
+    preparation: 'Face the camera. Leave room above your head and keep both feet and the landing area visible.',
   },
 ];
 
@@ -210,20 +204,9 @@ export function evaluateLocalSafety(draft: OnboardingDraft, dataMode: SafetyDeci
     status: 'eligible',
     assessed_at: now,
     session_id: null,
-    permitted_movements: ['squat', 'lunge', 'deadlift'],
-    restricted_movements: ['running', 'jump'],
-    restrictions: [
-      {
-        movement: 'running',
-        kind: 'avoid',
-        reason: 'Running gait requires P1 high-frame-rate engine.',
-      },
-      {
-        movement: 'jump',
-        kind: 'avoid',
-        reason: 'Jump landing requires P1 plyometric engine.',
-      },
-    ],
+    permitted_movements: dataMode === 'real' ? MOVEMENTS_META.map(item => item.id) : ['squat'],
+    restricted_movements: dataMode === 'real' ? [] : ['lunge', 'deadlift', 'running', 'jump'],
+    restrictions: [],
     reasons: [
       dataMode === 'real'
         ? 'No discomfort or restrictions reported. This screening cannot provide clinical clearance.'
