@@ -805,3 +805,40 @@ export interface AlertsPage {
     items: Array<SafetyAlert>;
     next_cursor: Cursor | null;
 }
+
+export interface ReplayValues {
+    knee_angle: number | null;
+    left_knee_degrees: number | null;
+    right_knee_degrees: number | null;
+    hip_height_pct: number | null;
+    knee_spacing_pct: number | null;
+}
+
+export interface ReplaySample {
+    timestamp_ms: number;
+    values: ReplayValues;
+}
+
+export interface ReplayReviewRequest {
+    samples: Array<ReplaySample>;
+}
+
+export interface ReplayMeasurementRange {
+    minimum: number;
+    maximum: number;
+    sample_count: number;
+}
+
+export interface ReplayMeasurements {
+    knee_angle: ReplayMeasurementRange | null;
+    left_knee_degrees: ReplayMeasurementRange | null;
+    right_knee_degrees: ReplayMeasurementRange | null;
+    hip_height_pct: ReplayMeasurementRange | null;
+    knee_spacing_pct: ReplayMeasurementRange | null;
+}
+
+export interface ReplayReview {
+    duration_ms: number;
+    longest_gap_ms: number;
+    measurements: ReplayMeasurements;
+}

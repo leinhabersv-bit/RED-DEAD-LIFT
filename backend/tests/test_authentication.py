@@ -195,7 +195,7 @@ def test_fastapi_dependency_status_and_ownership(monkeypatch, signing_key):
         assert response.status_code == 503
         assert token not in response.text
     factory.assert_called_with(ORIGIN, SETTINGS.publishable_key)
-    assert set(production_app.openapi()["paths"]) == {"/", "/health", "/api/info"}
+    assert set(production_app.openapi()["paths"]) == {"/", "/health", "/api/info", "/api/replay/review"}
 
 
 def test_scoped_and_privileged_boundaries(monkeypatch, signing_key):

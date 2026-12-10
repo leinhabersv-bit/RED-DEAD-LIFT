@@ -1039,3 +1039,52 @@ $defs:
     properties:
       items: {type: array, items: {$ref: '#/$defs/SafetyAlert'}}
       next_cursor: {anyOf: [{$ref: '#/$defs/Cursor'}, {type: 'null'}]}
+  ReplayValues:
+    type: object
+    additionalProperties: false
+    required: [knee_angle, left_knee_degrees, right_knee_degrees, hip_height_pct, knee_spacing_pct]
+    properties:
+      knee_angle: {anyOf: [{type: number, minimum: 0, maximum: 180}, {type: "null"}]}
+      left_knee_degrees: {anyOf: [{type: number, minimum: 0, maximum: 180}, {type: "null"}]}
+      right_knee_degrees: {anyOf: [{type: number, minimum: 0, maximum: 180}, {type: "null"}]}
+      hip_height_pct: {anyOf: [{type: number, minimum: 0, maximum: 100}, {type: "null"}]}
+      knee_spacing_pct: {anyOf: [{type: number, minimum: 0, maximum: 100}, {type: "null"}]}
+  ReplaySample:
+    type: object
+    additionalProperties: false
+    required: [timestamp_ms, values]
+    properties:
+      timestamp_ms: {type: integer, minimum: 0, maximum: 30000}
+      values: {$ref: '#/$defs/ReplayValues'}
+  ReplayReviewRequest:
+    type: object
+    additionalProperties: false
+    required: [samples]
+    properties:
+      samples: {type: array, minItems: 2, maxItems: 240, items: {$ref: '#/$defs/ReplaySample'}}
+  ReplayMeasurementRange:
+    type: object
+    additionalProperties: false
+    required: [minimum, maximum, sample_count]
+    properties:
+      minimum: {type: number, minimum: 0, maximum: 180}
+      maximum: {type: number, minimum: 0, maximum: 180}
+      sample_count: {type: integer, minimum: 2, maximum: 240}
+  ReplayMeasurements:
+    type: object
+    additionalProperties: false
+    required: [knee_angle, left_knee_degrees, right_knee_degrees, hip_height_pct, knee_spacing_pct]
+    properties:
+      knee_angle: {anyOf: [{$ref: '#/$defs/ReplayMeasurementRange'}, {type: "null"}]}
+      left_knee_degrees: {anyOf: [{$ref: '#/$defs/ReplayMeasurementRange'}, {type: "null"}]}
+      right_knee_degrees: {anyOf: [{$ref: '#/$defs/ReplayMeasurementRange'}, {type: "null"}]}
+      hip_height_pct: {anyOf: [{$ref: '#/$defs/ReplayMeasurementRange'}, {type: "null"}]}
+      knee_spacing_pct: {anyOf: [{$ref: '#/$defs/ReplayMeasurementRange'}, {type: "null"}]}
+  ReplayReview:
+    type: object
+    additionalProperties: false
+    required: [duration_ms, longest_gap_ms, measurements]
+    properties:
+      duration_ms: {type: integer, minimum: 0, maximum: 30000}
+      longest_gap_ms: {type: integer, minimum: 0, maximum: 30000}
+      measurements: {$ref: '#/$defs/ReplayMeasurements'}

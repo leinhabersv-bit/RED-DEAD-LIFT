@@ -88,7 +88,9 @@ def test_live_operations_match_fastapi():
     with TestClient(app) as client:
         for path, method, operation in OPERATIONS:
             if (path, method) in expected:
-                response = client.request(method, path)
+                request_fixture = f"http/{path.rsplit('/', 1)[-1]}_request"
+                request = {"json": CASES_BY_NAME[request_fixture]} if "requestBody" in operation else {}
+                response = client.request(method, path, **request)
                 assert response.status_code == 200
                 payload = response.json()
                 name = model_name(operation["responses"]["200"]["content"])

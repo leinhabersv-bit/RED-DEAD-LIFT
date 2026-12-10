@@ -863,3 +863,40 @@ class ProgressPage(WireModel):
 class AlertsPage(WireModel):
     items: list[SafetyAlert]
     next_cursor: Cursor | None
+
+
+class ReplayValues(WireModel):
+    knee_angle: Annotated[float, Field(ge=0, le=180, allow_inf_nan=False)] | None
+    left_knee_degrees: Annotated[float, Field(ge=0, le=180, allow_inf_nan=False)] | None
+    right_knee_degrees: Annotated[float, Field(ge=0, le=180, allow_inf_nan=False)] | None
+    hip_height_pct: Annotated[float, Field(ge=0, le=100, allow_inf_nan=False)] | None
+    knee_spacing_pct: Annotated[float, Field(ge=0, le=100, allow_inf_nan=False)] | None
+
+
+class ReplaySample(WireModel):
+    timestamp_ms: Annotated[JsonInteger, Field(ge=0, le=30000)]
+    values: ReplayValues
+
+
+class ReplayReviewRequest(WireModel):
+    samples: Annotated[list[ReplaySample], Field(min_length=2, max_length=240)]
+
+
+class ReplayMeasurementRange(WireModel):
+    minimum: Annotated[float, Field(ge=0, le=180, allow_inf_nan=False)]
+    maximum: Annotated[float, Field(ge=0, le=180, allow_inf_nan=False)]
+    sample_count: Annotated[JsonInteger, Field(ge=2, le=240)]
+
+
+class ReplayMeasurements(WireModel):
+    knee_angle: ReplayMeasurementRange | None
+    left_knee_degrees: ReplayMeasurementRange | None
+    right_knee_degrees: ReplayMeasurementRange | None
+    hip_height_pct: ReplayMeasurementRange | None
+    knee_spacing_pct: ReplayMeasurementRange | None
+
+
+class ReplayReview(WireModel):
+    duration_ms: Annotated[JsonInteger, Field(ge=0, le=30000)]
+    longest_gap_ms: Annotated[JsonInteger, Field(ge=0, le=30000)]
+    measurements: ReplayMeasurements

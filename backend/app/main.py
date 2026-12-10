@@ -10,6 +10,7 @@ from .integrations.elevenlabs.provider import ElevenLabsSpeech
 from .integrations.router import create_integration_router
 from .longitudinal.analysis import LongitudinalRules
 from .longitudinal.router import create_longitudinal_router
+from .movement.replay_review import router as replay_review_router
 from .personalization.data_access import SupabaseAccess
 from .personalization.recommendation_router import create_recommendation_router
 from .personalization.recommendation_schemas import PracticeLibrary
@@ -94,6 +95,7 @@ def create_app(
     )
     app.state.enable_personalization = enable_personalization
     app.include_router(info_router)
+    app.include_router(replay_review_router)
     if not enable_personalization:
         return app
 

@@ -24,6 +24,8 @@ import type {
     ProfileRequest,
     ProgressPage,
     RecommendationRequest,
+    ReplayReview,
+    ReplayReviewRequest,
     RootResponse,
     SafetyCheckRequest,
     SafetyDecision,
@@ -39,6 +41,7 @@ export interface OperationInput {
     getRoot: Record<string, never>;
     getHealth: Record<string, never>;
     getInfo: Record<string, never>;
+    reviewReplay: { body: ReplayReviewRequest };
     getProfile: Record<string, never>;
     putProfile: { body: ProfileRequest };
     listInjuries: { query?: { cursor?: Cursor; limit?: PageLimit } };
@@ -64,6 +67,7 @@ export interface OperationOutput {
     getRoot: RootResponse;
     getHealth: HealthResponse;
     getInfo: InfoResponse;
+    reviewReplay: ReplayReview;
     getProfile: UserProfile;
     putProfile: UserProfile;
     listInjuries: InjuryPage;
@@ -89,6 +93,7 @@ export const operations = {
     getRoot: { method: "GET", path: "/", authenticated: false },
     getHealth: { method: "GET", path: "/health", authenticated: false },
     getInfo: { method: "GET", path: "/api/info", authenticated: false },
+    reviewReplay: { method: "POST", path: "/api/replay/review", authenticated: false },
     getProfile: { method: "GET", path: "/api/profile", authenticated: true },
     putProfile: { method: "PUT", path: "/api/profile", authenticated: true },
     listInjuries: { method: "GET", path: "/api/injury-history", authenticated: true },

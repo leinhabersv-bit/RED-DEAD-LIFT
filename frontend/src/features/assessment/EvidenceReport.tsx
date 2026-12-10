@@ -1,3 +1,4 @@
+import { BackendReplayReview } from './BackendReplayReview.tsx';
 import { summarizeMotion } from './motionMeasurements.ts';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Download, Film } from 'lucide-react';
@@ -432,6 +433,8 @@ export function EvidenceReport({
             )}
           </div>
 
+          {result.mode === 'live' && <BackendReplayReview result={result} />}
+
           <div className="p3-panel p3-paper">
             <h2>Assessment record</h2>
             <p>Save the landmark data and observations as a JSON file.</p>
@@ -439,17 +442,16 @@ export function EvidenceReport({
               <button type="button" className="p3-btn primary" onClick={handleExport}>
                 <Download size={16} aria-hidden="true" /> Export Record (JSON)
               </button>
-              <button
+              {result.mode === 'live' && measured && <button
                 type="button"
-                disabled={result.mode !== 'live' || !result.backendAnalysis || result.backendAnalysis.outcome !== 'measured'}
                 className="p3-btn crimson"
                 onClick={() => {
                   emitAssessmentComplete(assessmentId, sessionId, result.movement);
                   setHandoffNotice('Assessment and session identifiers sent to the coaching integration.');
                 }}
               >
-                Send to P4 Coaching
-              </button>
+                Send to coaching
+              </button>}
               <button type="button" className="p3-btn" onClick={onReassess}>
                 Reassess
               </button>

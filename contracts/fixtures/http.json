@@ -49,6 +49,61 @@
         ],
         "retry_after_seconds": null
       }
+    },
+    "review_request": {
+      "schema": "ReplayReviewRequest",
+      "value": {
+        "samples": [
+          {
+            "timestamp_ms": 80,
+            "values": {
+              "knee_angle": 90,
+              "left_knee_degrees": null,
+              "right_knee_degrees": null,
+              "hip_height_pct": null,
+              "knee_spacing_pct": null
+            }
+          },
+          {
+            "timestamp_ms": 160,
+            "values": {
+              "knee_angle": 120,
+              "left_knee_degrees": null,
+              "right_knee_degrees": null,
+              "hip_height_pct": null,
+              "knee_spacing_pct": null
+            }
+          },
+          {
+            "timestamp_ms": 400,
+            "values": {
+              "knee_angle": 100,
+              "left_knee_degrees": null,
+              "right_knee_degrees": null,
+              "hip_height_pct": null,
+              "knee_spacing_pct": null
+            }
+          }
+        ]
+      }
+    },
+    "review": {
+      "schema": "ReplayReview",
+      "value": {
+        "duration_ms": 320,
+        "longest_gap_ms": 240,
+        "measurements": {
+          "knee_angle": {
+            "minimum": 90.0,
+            "maximum": 120.0,
+            "sample_count": 3
+          },
+          "left_knee_degrees": null,
+          "right_knee_degrees": null,
+          "hip_height_pct": null,
+          "knee_spacing_pct": null
+        }
+      }
     }
   }
 }
