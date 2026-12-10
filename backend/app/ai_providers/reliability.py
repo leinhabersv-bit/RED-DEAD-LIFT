@@ -1,7 +1,7 @@
 """Bound provider attempts and validate outputs before passing them across the boundary."""
 
 import asyncio
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
@@ -56,6 +56,44 @@ class InvalidProviderResponse(Exception):
     def __init__(self, http_status: int | None = None) -> None:
         super().__init__()
         self.http_status = http_status
+
+
+async def bounded_response(
+    settings: ProviderSettings, method: str, path: str, *, headers: Mapping[str, str],
+    media_type: str, max_bytes: int, params: Mapping[str, str] | None = None,
+    payload: Mapping[str, str] | None = None, transport: httpx.AsyncBaseTransport | None = None,
+) -> httpx.Response:
+    """Read only bounded, uncompressed success bodies from the configured origin."""
+    if not path.startswith("/") or path.startswith("//") or "\\" in path:
+        raise ValueError("Provider requests require an origin-relative path.")
+    request = httpx.Request(
+        method, settings.origin + path, params=params, json=payload,
+        headers={**headers, "Accept": media_type, "Accept-Encoding": "identity"},
+        extensions={"timeout": httpx.Timeout(settings.timeout_seconds).as_dict()},
+    )
+    # The transport sends once without forwarding redirects or logging the raw HTTP reason phrase.
+    async with transport if transport is not None else httpx.AsyncHTTPTransport(trust_env=False) as sender:
+        response = await sender.handle_async_request(request)
+        response.request = request
+        try:
+            metadata = {"Content-Type": response.headers.get("Content-Type", "")}
+            if hint := response.headers.get("Retry-After"):
+                metadata["Retry-After"] = hint
+            body = bytearray()
+            if response.is_success:
+                actual_type = metadata["Content-Type"].split(";", 1)[0].strip().lower()
+                if (
+                    response.status_code != httpx.codes.OK or actual_type != media_type
+                    or response.headers.get("Content-Encoding", "identity").lower() != "identity"
+                ):
+                    raise InvalidProviderResponse(response.status_code)
+                async for chunk in response.aiter_bytes():
+                    if len(body) + len(chunk) > max_bytes:
+                        raise InvalidProviderResponse(response.status_code)
+                    body.extend(chunk)
+            return httpx.Response(response.status_code, headers=metadata, content=bytes(body))
+        finally:
+            await response.aclose()
 
 
 def configured_availability(settings: ProviderSettings) -> Availability:

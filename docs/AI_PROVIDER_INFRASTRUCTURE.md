@@ -1,9 +1,9 @@
 # SafeMove external AI provider infrastructure
 
 Milestone 8A supplies shared, server-only configuration, request reliability,
-safety gates, and read-only readiness probes. The production routes, synthetic
-fixtures, and draft wire contracts are unchanged. Provider generation and
-feature routing remain outside this milestone.
+safety gates, and read-only readiness probes. Milestone 8C adds offline-tested
+voice infrastructure. Live generation and feature routing await approval and
+coordinated integration.
 
 ## Architecture and ownership
 
@@ -20,7 +20,7 @@ their modules. [P2 branch comparison](https://github.com/leinhabersv-bit/RED-DEA
 
 Load configuration only when a future consumer needs it. Use one
 `ProviderExecutor` per application process for bounded execution and
-recent availability. Catalog probes are the only HTTP operations added here.
+recent availability. The manual verifier makes catalog requests only.
 Feature adapters can use `execute(settings, request, validate)` with a
 trusted async transport callback and a strict response validator. Translate
 expected SDK failures to the shared transport or validation failures. Validate
@@ -78,7 +78,7 @@ default off. Mock mode ignores both providers and their credentials.
 | `*_TIMEOUT_SECONDS` | Five seconds per attempt by default. Accepted range is 1–30 seconds. |
 | `*_MAX_RETRIES` | One retry by default, only for replay-safe operations selected by the adapter. Accepted range is 0–2. |
 | `ADAPTION_MODEL_ID`, `ELEVENLABS_MODEL_ID` | Optional account-scoped IDs. No model is chosen by default. |
-| `ADAPTION_ORGANIZATION_ID`, `ELEVENLABS_VOICE_ID` | Optional organization selector and approved voice ID. Catalog checks do not establish voice access. |
+| `ADAPTION_ORGANIZATION_ID`, `ELEVENLABS_VOICE_ID` | Optional organization selector and approved voice ID. A voice catalog result can establish visibility. Synthesis entitlement requires separate verification. |
 
 There are no new browser-public variables. Provider keys stay in the
 ignored backend env file or an approved server secret store. Vite's public
@@ -88,9 +88,10 @@ into public settings. Keep opaque keys out of all frontend files even if a
 particular value cannot be recognized by a build-time scanner.
 
 Once provider access and the cost of catalog checks have been explicitly
-approved, append `--provider adaption --live` to check just Adaption, or
-select `--provider elevenlabs` for ElevenLabs. The verifier issues one
-metadata GET per enabled provider it checks, uses verified origins and documented headers, and prints sanitized
+approved, append `--provider adaption --live` to check just Adaption. For
+ElevenLabs, select it explicitly and choose `--catalog models` or
+`--catalog voices`. The verifier issues one metadata GET per enabled provider
+it checks, uses verified origins and documented headers, and prints sanitized
 states. It sends no prompts, user records, or identifiers in a request body.
 A live attempt fails if no request was made, a configured provider failed,
 or a configured model was missing from its catalog. No live probe, model
@@ -128,9 +129,9 @@ inference, or synthesis was run for this milestone.
   available where implemented.
 - Deliver visual safety and coaching independently of optional audio.
   If synthesis is disabled or unavailable, continue with visual guidance.
-  Urgent messages never wait on synthesis. P2 must validate future audio
-  media before returning it from the adapter and cancel in-flight
-  enhancement when safety changes.
+  Urgent messages never wait on synthesis. The shared ElevenLabs boundary
+  validates the response before passing it to P2. P2 must cancel in-flight
+  enhancement and recheck authorized context before delivery when safety changes.
 - Keep raw camera recordings, frames, identifiable health data, access
   tokens, and unnecessary user data out of vendor requests. Use synthetic,
   minimized development inputs and approved static text. For future
@@ -152,9 +153,10 @@ inference, or synthesis was run for this milestone.
   accessible voice and TTS model IDs, voice license, required language and
   audio formats, retention, and explicit cost authorization. P5 reviews
   spending limits, timeout and no-replay policies, and safe media delivery.
-  P4 consumes the existing visual output independently of audio.
+  P4 consumes the existing visual output independently of audio. See the
+  [ElevenLabs integration guide](ELEVENLABS_INTEGRATION.md) for probe status,
+  provider capabilities, and the concrete voice handoff.
 
 Continue to use the [mock environment](MOCK_DEVELOPMENT.md). No provider
-credentials are required for routine development or CI. Provider-specific
-request and response schemas, account verification and production route
-registration await their respective milestones.
+credentials are required for routine development or CI. Account verification
+and production route registration await their respective milestones.

@@ -18,6 +18,7 @@ ORIGINS: Mapping[Provider, str] = {
     "elevenlabs": "https://api.elevenlabs.io",
 }
 IDENTIFIER = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:/-]{0,255}")
+ELEVENLABS_IDENTIFIER = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,255}")
 
 
 class ProviderConfigurationError(ValueError):
@@ -45,9 +46,9 @@ def _bounded_number(
     return value
 
 
-def _identifier(values: Mapping[str, str | None], name: str) -> str | None:
+def _identifier(values: Mapping[str, str | None], name: str, pattern: re.Pattern[str] = IDENTIFIER) -> str | None:
     value = (values.get(name) or "").strip()
-    if value and not IDENTIFIER.fullmatch(value):
+    if value and not pattern.fullmatch(value):
         raise ProviderConfigurationError(f"{name} must be a provider identifier.")
     return value or None
 
@@ -76,6 +77,11 @@ class ProviderSettings:
             self.model_id, self.voice_id, self.organization_id,
         )):
             raise ProviderConfigurationError("Provider model, voice, and organization settings must be identifiers.")
+        if self.provider == "elevenlabs":
+            key = self.api_key.get_secret_value() if self.api_key else None
+            if any(value and (not ELEVENLABS_IDENTIFIER.fullmatch(value) or (key and key in value))
+                   for value in (self.model_id, self.voice_id)):
+                raise ProviderConfigurationError("ElevenLabs model and voice settings must be safe identifiers.")
 
     @property
     def origin(self) -> str:
@@ -115,8 +121,8 @@ class ProviderConfiguration:
                 provider=name, enabled=True, api_key=SecretStr(raw_key) if raw_key else None,
                 timeout_seconds=_bounded_number(values, f"{prefix}_TIMEOUT_SECONDS", 5, 1, 30),
                 max_retries=_bounded_number(values, f"{prefix}_MAX_RETRIES", 1, 0, 2),
-                model_id=_identifier(values, f"{prefix}_MODEL_ID"),
-                voice_id=_identifier(values, "ELEVENLABS_VOICE_ID") if name == "elevenlabs" else None,
+                model_id=_identifier(values, f"{prefix}_MODEL_ID", ELEVENLABS_IDENTIFIER if name == "elevenlabs" else IDENTIFIER),
+                voice_id=_identifier(values, "ELEVENLABS_VOICE_ID", ELEVENLABS_IDENTIFIER) if name == "elevenlabs" else None,
                 organization_id=_identifier(values, "ADAPTION_ORGANIZATION_ID") if name == "adaption" else None,
             )
 

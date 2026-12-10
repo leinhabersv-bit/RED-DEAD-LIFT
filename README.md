@@ -16,6 +16,7 @@
 - [Database and private Storage security matrix](docs/DATABASE_SECURITY_MATRIX.md)
 - [External AI provider infrastructure and handoff](docs/AI_PROVIDER_INFRASTRUCTURE.md)
 - [Adaption setup, catalog verification, and evaluation](docs/ADAPTION_INTEGRATION.md)
+- [ElevenLabs setup, catalog verification, and voice handoff](docs/ELEVENLABS_INTEGRATION.md)
 
 - [Onboarding and movement assessment](docs/P3_INTEGRATION.md)
 - [Personalization and user intelligence API](docs/user-intelligence-api.md)
