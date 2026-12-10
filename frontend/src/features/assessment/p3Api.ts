@@ -501,3 +501,132 @@ export async function persistDiscomfortStop(
     // Discomfort stop must still halt local capture immediately even if offline.
   }
 }
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function toAssessmentUuid(sessionId: string): string {
+  const trimmed = sessionId.trim();
+  if (UUID_RE.test(trimmed)) return trimmed.toLowerCase();
+  let h1 = 0x811c9dc5;
+  let h2 = 0x9e3779b9;
+  let h3 = 0x85ebca6b;
+  let h4 = 0xc2b2ae35;
+  for (let i = 0; i < trimmed.length; i += 1) {
+    const c = trimmed.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 0x01000193) >>> 0;
+    h2 = Math.imul(h2 ^ (c + i), 0x85ebca6b) >>> 0;
+    h3 = Math.imul(h3 ^ (c * 31), 0xc2b2ae35) >>> 0;
+    h4 = Math.imul(h4 ^ (c ^ 0x5a), 0x27d4eb2f) >>> 0;
+  }
+  const hex = [h1, h2, h3, h4].map((n) => n.toString(16).padStart(8, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+}
+
+export interface PersistAssessmentCompletionParams {
+  sessionId: string;
+  movement: Movement;
+  view: LocalView;
+  qualityPct: number | null;
+  completedAt?: string;
+}
+
+export async function persistAssessmentCompletion(
+  params: PersistAssessmentCompletionParams,
+  getToken?: TokenProvider,
+): Promise<boolean> {
+  const token = getToken?.();
+  if (!token) return false;
+
+  const confidence =
+    params.qualityPct == null || !Number.isFinite(params.qualityPct)
+      ? null
+      : Math.max(0, Math.min(1, Number((params.qualityPct / 100).toFixed(3))));
+  const score =
+    params.qualityPct == null || !Number.isFinite(params.qualityPct)
+      ? null
+      : Math.max(0, Math.min(100, Number(params.qualityPct.toFixed(2))));
+
+  const payload = {
+    session_id: toAssessmentUuid(params.sessionId),
+    completed_at: params.completedAt ?? new Date(Date.now() - 1000).toISOString(),
+    movements: [
+      {
+        movement: params.movement,
+        conditions: {
+          protocol: 'camera_live',
+          camera_view: params.view,
+          scoring_version: 'p3_v1',
+        },
+        confidence,
+        score,
+        joint_metrics: [],
+      },
+    ],
+  };
+
+  try {
+    const response = await fetch('/api/assessment/complete', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(5000),
+    });
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function downloadAssessmentPdf(
+  sessionId: string,
+  getToken?: TokenProvider,
+): Promise<{ ok: boolean; message: string }> {
+  const token = getToken?.();
+  if (!token) {
+    return { ok: false, message: 'Sign in to download the PDF report.' };
+  }
+
+  const reportId = toAssessmentUuid(sessionId);
+  try {
+    const response = await fetch(`/api/report/${encodeURIComponent(reportId)}`, {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+      signal: AbortSignal.timeout(10000),
+    });
+
+    if (!response.ok) {
+      let detail = `PDF report unavailable (${response.status}).`;
+      try {
+        const errBody = (await response.json()) as { message?: string; detail?: string };
+        if (typeof errBody.message === 'string' && errBody.message.trim()) {
+          detail = errBody.message;
+        } else if (typeof errBody.detail === 'string' && errBody.detail.trim()) {
+          detail = errBody.detail;
+        }
+      } catch {
+        // Keep status-based fallback message
+      }
+      return { ok: false, message: detail };
+    }
+
+    const blob = await response.blob();
+    const filename = `safemove-report-${reportId}.pdf`;
+    if (typeof document !== 'undefined' && typeof URL.createObjectURL === 'function') {
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    return { ok: true, message: `Downloaded ${filename}.` };
+  } catch {
+    return { ok: false, message: 'Unable to reach the report service. Please retry.' };
+  }
+}

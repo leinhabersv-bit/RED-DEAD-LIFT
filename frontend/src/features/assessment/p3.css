@@ -1895,3 +1895,245 @@
     to { opacity: 1; transform: none; }
   }
 }
+
+/* --- UI & UX Polish Pass: HUD Telemetry, Cards, Editorial Contrast & Touch Targets --- */
+
+.p3-workbench .p3-viewport[data-mode='demo'] { border-color: #c28d38; }
+.p3-workbench .p3-viewport[data-mode='live'] { border-color: #5b8765; }
+
+.p3-workbench .p3-viewport-head .p3-pill.demo {
+  color: #693b08;
+  background: #fae6be;
+  border-color: #c28d38;
+}
+
+.p3-workbench .p3-viewport-head .p3-pill.setup {
+  color: #4f2f21;
+  background: #efe0cb;
+  border-color: #a9835f;
+}
+
+.p3-workbench .p3-viewport-head .p3-pill.live {
+  color: #1f4b34;
+  background: #deecd9;
+  border-color: #5b8765;
+}
+
+.p3-timer-pill {
+  font-variant-numeric: tabular-nums;
+  padding: 4px 8px;
+  border: 1px solid #c6a280;
+  background: #fff8e7;
+  color: #432a1c;
+}
+
+.p3-telemetry-bar {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-top: 1px solid #c6a280;
+  background: #efe0c5;
+}
+
+.p3-telemetry-bar[data-mode='demo'] {
+  background: #f5e6c8;
+  border-top-color: #c28d38;
+}
+
+.p3-telemetry-bar[data-mode='live'] {
+  background: #e6ede0;
+  border-top-color: #6d8b72;
+}
+
+.p3-telemetry-cell {
+  padding: 9px 12px;
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  border-inline-end: 1px solid rgba(169, 131, 95, 0.38);
+}
+
+.p3-telemetry-cell:last-child {
+  border-inline-end: 0;
+}
+
+.p3-telemetry-cell .p3-cap {
+  color: #694838;
+  font-size: 10px;
+  letter-spacing: 0.14em;
+}
+
+.p3-telemetry-cell strong {
+  color: #2e1912;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.p3-camera-controls {
+  gap: 10px;
+  align-items: stretch;
+}
+
+.p3-camera-controls :is(.p3-btn, .p3-camera-select) {
+  min-height: 44px;
+}
+
+.p3-camera-controls .p3-camera-select {
+  padding: 8px 12px;
+  border: 1px solid #a9835f;
+  font: 600 0.88rem/1.2 var(--body);
+}
+
+.p3-safety-board {
+  display: grid;
+  gap: 16px;
+}
+
+.p3-safety-decision {
+  border: 1px solid rgba(94, 67, 55, 0.22);
+  border-inline-start: 5px solid var(--decision);
+  padding: 16px 18px;
+}
+
+.p3-safety-notes {
+  padding-top: 4px;
+  gap: 12px;
+}
+
+.p3-safety-restrictions {
+  background: #fff8e7;
+  border-color: #c6a280;
+  padding: 12px 14px;
+}
+
+.p3-movement-card {
+  border-color: #5b433a;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.p3-movement-card:enabled:is(:hover, :focus-visible) {
+  border-color: var(--gold-dim);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+}
+
+.p3-movement-card[aria-pressed='true'] {
+  border: 2px solid var(--gold);
+  box-shadow: 0 0 0 1px rgba(239, 177, 127, 0.35), 0 10px 24px rgba(0, 0, 0, 0.5);
+}
+
+.p3-movement-meta {
+  border-top-color: #46342e;
+  padding-top: 10px;
+}
+
+.p3-workbench-aside {
+  gap: 16px;
+}
+
+.p3-workbench-aside > .p3-panel.p3-paper {
+  padding: 20px;
+  display: grid;
+  gap: 10px;
+}
+
+.p3-workbench-aside > .p3-panel.p3-paper h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 2px;
+  font-size: clamp(1.15rem, 2.2vw, 1.45rem);
+}
+
+.p3-workbench-aside > .p3-panel.p3-paper > .p3-viewport-head {
+  padding: 0 0 10px;
+  margin-bottom: 2px;
+  background: transparent;
+  border-bottom: 1px solid #cfb391;
+}
+
+.p3-workbench-aside > .p3-panel.p3-paper .p3-actions {
+  margin-top: 6px;
+  gap: 8px;
+}
+
+.p3-workbench-aside > .p3-panel.p3-paper .p3-actions .p3-btn {
+  min-height: 44px;
+}
+
+.p3-workbench-aside > .p3-panel.p3-paper .p3-callout {
+  margin: 4px 0;
+  padding: 10px 12px;
+  border: 1px solid #c6a280;
+  border-inline-start: 3px solid #922c20;
+}
+
+.p3-workbench-aside > .p3-panel.p3-paper .p3-callout.ok {
+  border-inline-start-color: #2f684c;
+  background: #eef4e7;
+}
+
+.p3-paper .p3-findings-list {
+  margin: 6px 0;
+  gap: 8px;
+}
+
+.p3-paper .p3-findings-list li {
+  background: #fff8e7;
+  color: #2e1912;
+  border: 1px solid #cfb391;
+  border-left: 3px solid #922c20;
+  padding: 10px 12px;
+  line-height: 1.4;
+}
+
+.p3-workbench .p3-chart {
+  background: #fff8e7;
+  border: 1px solid #cfb391;
+  border-bottom: 2px solid #9c7554;
+  padding: 10px 8px 6px;
+  gap: 3px;
+}
+
+.p3-workbench .p3-chart button {
+  border-radius: 2px 2px 0 0;
+  transition: background-color 120ms ease, opacity 120ms ease;
+}
+
+.p3-workbench .p3-chart button:hover {
+  background: #922c20;
+  opacity: 0.9;
+}
+
+.p3-workbench .p3-cal-bar {
+  height: 10px;
+  background: #ebd7b8;
+  border: 1px solid #ab8767;
+}
+
+@media (max-width: 640px) {
+  .p3-telemetry-bar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .p3-telemetry-cell:nth-child(-n + 2) {
+    border-bottom: 1px solid rgba(169, 131, 95, 0.38);
+  }
+  .p3-telemetry-cell:nth-child(even) {
+    border-inline-end: 0;
+  }
+  .p3-camera-controls {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .p3-camera-controls :is(.p3-btn, .p3-camera-select) {
+    width: 100%;
+    min-height: 44px;
+    justify-content: center;
+  }
+  .p3-camera-controls :is(.p3-camera-select, .p3-btn.primary, .p3-btn.stop) {
+    grid-column: 1 / -1;
+  }
+}

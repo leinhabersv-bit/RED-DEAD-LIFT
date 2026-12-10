@@ -502,6 +502,24 @@ export function CameraLab({
         ? 'Stand in the recommended view until calibration locks. Then select Start Capture.'
         : 'Enable the camera to begin calibration.';
 
+  const modeKind = diagnostic ? 'setup' : demoActive ? 'demo' : 'live';
+  const framingLabel = calibration.ready
+    ? 'Locked'
+    : running
+      ? inspection.usable
+        ? 'Hold steady'
+        : 'Adjust'
+      : 'Standby';
+  const activeSideLabel = inspection.side ? inspection.side.toUpperCase() : '—';
+  const retainedFramesLabel = diagnostic ? 'N/A' : String(framesCount);
+  const qualityLabel = diagnostic
+    ? 'N/A'
+    : captureQuality !== null
+      ? `${captureQuality}%`
+      : running
+        ? `${Math.round(inspection.quality * 100)}%`
+        : '—';
+
   return (
     <section className="p3-screen p3-workbench" aria-label="Calibration and live assessment laboratory">
       <div className="p3-screen-head">
@@ -527,14 +545,14 @@ export function CameraLab({
       )}
       <div className="p3-lab-layout">
         <div className="p3-workbench-main">
-          <div className="p3-viewport p3-paper">
+          <div className="p3-viewport p3-paper" data-mode={modeKind}>
             <div className="p3-viewport-head">
               <h2 className="p3-view-title"><ScanLine size={18} aria-hidden="true" /> {diagnostic ? 'Camera preview' : 'Movement preview'}</h2>
               <div className="p3-view-meta">
-                <span className="p3-pill live">
+                <span className={`p3-pill ${modeKind}`}>
                   {diagnostic ? 'SETUP CHECK' : demoActive ? 'SYNTHETIC DEMO' : 'LIVE CAMERA'}
                 </span>
-                <span className="p3-mono">
+                <span className="p3-mono p3-timer-pill">
                   {mm}:{ss}
                 </span>
               </div>
@@ -551,11 +569,30 @@ export function CameraLab({
                 </div>
               )}
               <span className="p3-hud-tl">
-                LIVE · {view.toUpperCase()} VIEW
+                {diagnostic ? 'CHECK' : demoActive ? 'DEMO' : running ? 'LIVE' : 'STANDBY'} · {view.toUpperCase()} VIEW
               </span>
               <span className="p3-hud-br">
                 {calibration.ready ? 'CALIBRATION: LOCKED' : running ? `CALIBRATING ${calibration.progress}%` : 'AWAITING CAPTURE'}
               </span>
+            </div>
+
+            <div className="p3-telemetry-bar" data-mode={modeKind} aria-label="Live capture telemetry">
+              <div className="p3-telemetry-cell">
+                <span className="p3-cap">Framing</span>
+                <strong>{framingLabel}</strong>
+              </div>
+              <div className="p3-telemetry-cell">
+                <span className="p3-cap">Active Side</span>
+                <strong>{activeSideLabel}</strong>
+              </div>
+              <div className="p3-telemetry-cell">
+                <span className="p3-cap">Retained Frames</span>
+                <strong className="p3-mono">{retainedFramesLabel}</strong>
+              </div>
+              <div className="p3-telemetry-cell">
+                <span className="p3-cap">Quality %</span>
+                <strong className="p3-mono">{qualityLabel}</strong>
+              </div>
             </div>
 
             <div className="p3-viewport-foot p3-camera-controls">
