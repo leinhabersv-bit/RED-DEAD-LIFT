@@ -1,5 +1,10 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
-import { Activity, ArrowRight, ArrowUpRight, Check, Crosshair, Dumbbell, Footprints, ScanLine, X, Zap } from 'lucide-react'
+import { ArrowRight, ArrowUpRight, Check, Crosshair, Dumbbell, ScanLine, X } from 'lucide-react'
+import hingeArt from './features/assessment/art/movement-hinge.webp'
+import squatArt from './features/assessment/art/movement-squat.webp'
+import lungeArt from './features/assessment/art/movement-lunge.webp'
+import runArt from './features/assessment/art/movement-run.webp'
+import landArt from './features/assessment/art/movement-land.webp'
 import './App.css'
 
 const Assessment = lazy(async () => {
@@ -8,11 +13,11 @@ const Assessment = lazy(async () => {
 })
 
 const movements = [
-  { name: 'Deadlift', icon: Dumbbell, detail: 'Hip hinge & trunk control', setup: 'Set up sideways to the camera with your entire body and the barbell in frame.' },
-  { name: 'Squat', icon: Activity, detail: 'Depth & lower-body alignment', setup: 'Leave enough room in the frame to stay visible at the top and bottom of the squat.' },
-  { name: 'Lunge', icon: Footprints, detail: 'Balance & single-leg control', setup: 'Keep both feet in frame and leave space to take a full step.' },
-  { name: 'Running', icon: Zap, detail: 'Stride & running mechanics', setup: 'Choose a clear side view with room to capture several strides.' },
-  { name: 'Jump', icon: ArrowUpRight, detail: 'Takeoff & landing mechanics', setup: 'Leave headroom above your standing position and keep the landing area in frame.' },
+  { name: 'Deadlift', art: hingeArt, detail: 'Hip hinge & trunk control', setup: 'Set up sideways to the camera with your entire body and the barbell in frame.' },
+  { name: 'Squat', art: squatArt, detail: 'Depth & lower-body alignment', setup: 'Leave enough room in the frame to stay visible at the top and bottom of the squat.' },
+  { name: 'Lunge', art: lungeArt, detail: 'Balance & single-leg control', setup: 'Keep both feet in frame and leave space to take a full step.' },
+  { name: 'Running', art: runArt, detail: 'Stride & running mechanics', setup: 'Choose a clear side view with room to capture several strides.' },
+  { name: 'Jump', art: landArt, detail: 'Takeoff & landing mechanics', setup: 'Leave headroom above your standing position and keep the landing area in frame.' },
 ] as const
 
 type Movement = (typeof movements)[number]
@@ -115,9 +120,12 @@ function App() {
           <div className="movement-grid">
             {catalog.map((item) => (
               <button key={item.name} className="movement-card" onClick={() => openSetup(item)}>
-                <span className="card-icons"><span className="tile"><item.icon size={24} /></span><ArrowUpRight size={18} /></span>
-                <strong>{item.name}</strong>
-                <span className="movement-detail">{item.detail}</span>
+                <img className="movement-art" src={item.art} alt="" loading="lazy" />
+                <span className="movement-caption">
+                  <strong>{item.name}</strong>
+                  <span className="movement-detail">{item.detail}</span>
+                </span>
+                <ArrowUpRight className="movement-arrow" size={19} aria-hidden="true" />
               </button>
             ))}
           </div>
@@ -149,8 +157,13 @@ function App() {
         <form method="dialog" className="dialog-close">
           <button className="icon-button" aria-label="Close setup"><X size={21} /></button>
         </form>
-        <p className="eyebrow section-label"><ScanLine size={16} /> Setup demo</p>
-        <h2 id="setup-title">{movement.name} setup</h2>
+        <div className="setup-heading">
+          <img src={movement.art} alt="" width="66" height="96" />
+          <div>
+            <p className="eyebrow section-label"><ScanLine size={16} /> Setup guide</p>
+            <h2 id="setup-title">{movement.name} setup</h2>
+          </div>
+        </div>
         <p>{movement.setup}</p>
         <label className="check-row">
           <input type="checkbox" checked={ready} onChange={(event) => setReady(event.target.checked)} />
