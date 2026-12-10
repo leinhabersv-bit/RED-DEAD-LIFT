@@ -15,15 +15,30 @@ export interface NormalizedPoint {
   visibility: number;
 }
 
+export interface RedFlagChecks {
+  chest_pain: boolean;
+  difficulty_breathing: boolean;
+  fainting_or_loss_of_consciousness: boolean;
+  new_numbness_or_weakness: boolean;
+  unable_to_bear_weight: boolean;
+}
+
 export interface OnboardingDraft {
   classification: 'athlete' | 'non_athlete';
+  age?: number;
   sport: string;
   experienceMonths: number;
   sessionsPerWeek: number;
+  fitnessGoals?: string[];
   injuryHistory: string;
+  injuryRegion?: string;
+  injurySide?: 'left' | 'right' | 'bilateral' | 'unknown';
+  injuryRecovery?: 'recovering' | 'recovered' | 'ongoing' | 'unknown';
   restrictions: string;
+  clearanceStatus?: 'not_required' | 'cleared' | 'cleared_with_restrictions' | 'not_cleared' | 'unknown';
   worsening: boolean;
   urgentSymptoms: boolean;
+  redFlags?: RedFlagChecks;
   painRegions: string[];
   painLevel: number;
   consent: boolean;

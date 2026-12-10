@@ -1,17 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Activity, Bell } from 'lucide-react';
-import type {
-  AlertsPage,
-  Movement,
-  ProgressEntry,
-  ProgressPage,
-  SafetyAlert,
-} from '../../types/contracts.ts';
-import type { TokenProvider } from '../assessment/p3Api.ts';
+import { Activity, Bell, Check, PlusCircle } from 'lucide-react';
+import type { Movement } from '../../types/contracts.ts';
+import { toAssessmentUuid, type TokenProvider } from '../assessment/p3Api.ts';
 import {
   buildLocalSessionSummary,
-  formatProgressDelta,
-  sortAlertsBySeverityAndDate,
+  normalizeAlertsPayload,
+  normalizePainTrendsPayload,
+  normalizeProgressPayload,
+  type NormalizedAlertItem,
+  type NormalizedPainTrend,
+  type NormalizedProgressSession,
 } from '../coaching/p4Logic.ts';
 
 interface AssessmentCompleteDetail {
@@ -43,9 +41,13 @@ export function ProgressPanel({
     movement: Movement;
   } | null>(null);
   const activeIds = eventIds ?? { assessmentId, sessionId, movement };
-  const [progress, setProgress] = useState<ProgressEntry[]>([]);
-  const [alerts, setAlerts] = useState<SafetyAlert[]>([]);
+  const [sessions, setSessions] = useState<NormalizedProgressSession[]>([]);
+  const [practiceSummary, setPracticeSummary] = useState<string | null>(null);
+  const [interpretation, setInterpretation] = useState<string | null>(null);
+  const [alerts, setAlerts] = useState<NormalizedAlertItem[]>([]);
+  const [painTrends, setPainTrends] = useState<NormalizedPainTrend[]>([]);
   const [loading, setLoading] = useState(false);
+  const [actionBusy, setActionBusy] = useState(false);
   const [statusNote, setStatusNote] = useState('');
 
   useEffect(() => {
@@ -67,8 +69,9 @@ export function ProgressPanel({
   const fetchDashboard = useCallback(async (signal?: AbortSignal) => {
     const currentToken = getToken?.();
     if (!currentToken) {
-      setProgress([]);
+      setSessions([]);
       setAlerts([]);
+      setPainTrends([]);
       setStatusNote('');
       return;
     }
@@ -81,21 +84,27 @@ export function ProgressPanel({
       : AbortSignal.timeout(8000);
 
     try {
-      const [progressRes, alertsRes] = await Promise.all([
-        fetch('/api/progress?limit=5', { method: 'GET', headers, signal: reqSignal }),
-        fetch('/api/alerts?limit=5', { method: 'GET', headers, signal: reqSignal }),
+      const [progressRes, alertsRes, trendsRes] = await Promise.all([
+        fetch('/api/progress', { method: 'GET', headers, signal: reqSignal }),
+        fetch('/api/alerts', { method: 'GET', headers, signal: reqSignal }),
+        fetch('/api/pain/trends', { method: 'GET', headers, signal: reqSignal }),
       ]);
 
       if (progressRes.ok) {
-        const page = (await progressRes.json()) as ProgressPage;
-        setProgress(Array.isArray(page.items) ? page.items : []);
+        const parsed = normalizeProgressPayload(await progressRes.json());
+        setSessions(parsed.sessions);
+        setPracticeSummary(parsed.practiceSummary);
+        setInterpretation(parsed.interpretation);
       } else if (progressRes.status === 401) {
         setStatusNote('Sign in again to sync progress history.');
       }
 
       if (alertsRes.ok) {
-        const page = (await alertsRes.json()) as AlertsPage;
-        setAlerts(sortAlertsBySeverityAndDate(Array.isArray(page.items) ? page.items : []));
+        setAlerts(normalizeAlertsPayload(await alertsRes.json()));
+      }
+
+      if (trendsRes.ok) {
+        setPainTrends(normalizePainTrendsPayload(await trendsRes.json()));
       }
 
       if (!progressRes.ok && !alertsRes.ok && progressRes.status !== 401) {
@@ -122,6 +131,64 @@ export function ProgressPanel({
       controller.abort();
     };
   }, [token, activeIds.sessionId, fetchDashboard]);
+
+  async function handleAcknowledgeAlert(alertId: string) {
+    const currentToken = getToken?.();
+    if (!currentToken) return;
+    setActionBusy(true);
+    try {
+      const res = await fetch(`/api/alerts/${encodeURIComponent(alertId)}/acknowledge`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${currentToken}` },
+        signal: AbortSignal.timeout(6000),
+      });
+      if (res.ok) {
+        setAlerts((prev) =>
+          prev.map((item) => (item.id === alertId ? { ...item, acknowledged: true } : item)),
+        );
+      }
+    } finally {
+      setActionBusy(false);
+    }
+  }
+
+  async function handleLogPractice() {
+    const currentToken = getToken?.();
+    if (!currentToken) return;
+    setActionBusy(true);
+    setStatusNote('');
+    try {
+      const practiceId =
+        typeof crypto.randomUUID === 'function'
+          ? crypto.randomUUID()
+          : toAssessmentUuid(`practice-${Date.now()}`);
+      const res = await fetch('/api/progress', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${currentToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          id: practiceId,
+          movement: activeIds.movement,
+          completion_percent: 100,
+          notes: `Logged from ${activeIds.movement} assessment dossier`,
+          recorded_at: new Date(Date.now() - 1000).toISOString(),
+        }),
+        signal: AbortSignal.timeout(6000),
+      });
+      if (res.ok) {
+        setStatusNote('Practice session logged.');
+        await fetchDashboard();
+      } else {
+        setStatusNote('Could not log practice session right now.');
+      }
+    } catch {
+      setStatusNote('Offline: practice session could not be synced.');
+    } finally {
+      setActionBusy(false);
+    }
+  }
 
   const localSummary = buildLocalSessionSummary({
     assessmentId: activeIds.assessmentId,
@@ -154,40 +221,70 @@ export function ProgressPanel({
       </div>
 
       {!token ? (
-        <p>Local session summary active ({localSummary.sessionId}). Sign in to track cross-session progress and safety alerts.</p>
+        <p>Local session summary active ({localSummary.sessionId}). Sign in to track cross-session progress, pain trends, and safety alerts.</p>
       ) : (
         <div>
-          {loading && <p role="status">Loading progress and safety alerts…</p>}
+          {loading && <p role="status">Loading progress, pain trends, and safety alerts…</p>}
           {statusNote && <p className="p3-callout" role="status">{statusNote}</p>}
 
-          {progress.length > 0 ? (
-            <div>
+          {sessions.length > 0 ? (
+            <div style={{ marginTop: 10 }}>
               <span className="p3-cap">Recent sessions</span>
               <ul className="p3-findings-list">
-                {progress.map((entry) => (
-                  <li key={entry.session_id}>
+                {sessions.slice(0, 5).map((entry) => (
+                  <li key={entry.sessionId}>
                     <span>
-                      <strong>{entry.movement}</strong> · {entry.safety_status} · {formatProgressDelta(entry)}
+                      <strong>{entry.movementLabel}</strong> · {entry.safetyStatus} · {entry.detailLabel}
                     </span>
-                    <span className="p3-mono">{entry.measured_at.slice(0, 10)}</span>
+                    <span className="p3-mono">{entry.dateLabel}</span>
                   </li>
                 ))}
               </ul>
+              {practiceSummary && <p className="p3-field-note">{practiceSummary}</p>}
+              {interpretation && <p className="p3-field-note">{interpretation}</p>}
             </div>
           ) : !loading && (
             <p>No prior server sessions recorded yet.</p>
           )}
 
+          {painTrends.length > 0 && (
+            <div style={{ marginTop: 10 }}>
+              <span className="p3-cap">Pain trends</span>
+              <ul className="p3-findings-list">
+                {painTrends.map((trend, idx) => (
+                  <li key={`${trend.region}-${idx}`}>
+                    <span>
+                      <strong>{trend.region}</strong> · {trend.status}
+                    </span>
+                    <span className="p3-mono">{trend.spanDays}d</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
           {alerts.length > 0 && (
-            <div>
+            <div style={{ marginTop: 10 }}>
               <span className="p3-cap"><Bell size={13} aria-hidden="true" /> Safety alerts</span>
               <ul className="p3-findings-list">
                 {alerts.map((alert) => (
                   <li key={alert.id}>
                     <span>
-                      <strong>{alert.severity.toUpperCase()}:</strong> {alert.message}
+                      <strong>{alert.severity.toUpperCase()}:</strong> {alert.message} — {alert.action}
                     </span>
-                    <span>{alert.action}</span>
+                    {alert.acknowledged ? (
+                      <span className="p3-mono"><Check size={13} aria-hidden="true" /> Ack</span>
+                    ) : (
+                      <button
+                        type="button"
+                        className="p3-btn"
+                        style={{ minHeight: 36, padding: '4px 10px', fontSize: 11 }}
+                        disabled={actionBusy}
+                        onClick={() => { void handleAcknowledgeAlert(alert.id); }}
+                      >
+                        Acknowledge
+                      </button>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -198,10 +295,18 @@ export function ProgressPanel({
             <button
               type="button"
               className="p3-btn"
-              disabled={loading}
+              disabled={loading || actionBusy}
               onClick={() => { void fetchDashboard(); }}
             >
               Refresh progress
+            </button>
+            <button
+              type="button"
+              className="p3-btn primary"
+              disabled={loading || actionBusy}
+              onClick={() => { void handleLogPractice(); }}
+            >
+              <PlusCircle size={15} aria-hidden="true" /> Log Practice
             </button>
           </div>
         </div>

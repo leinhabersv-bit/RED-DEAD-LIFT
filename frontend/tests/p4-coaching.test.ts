@@ -6,9 +6,14 @@ import {
   toAssessmentUuid,
 } from '../src/features/assessment/p3Api.ts';
 import {
+  buildGuidanceRequest,
   buildLocalSessionSummary,
   formatProgressDelta,
+  normalizeAlertsPayload,
+  normalizePainTrendsPayload,
+  normalizeProgressPayload,
   sortAlertsBySeverityAndDate,
+  toCoachFindingCode,
   toContractSafetyDecision,
 } from '../src/features/coaching/p4Logic.ts';
 import type { ProgressEntry, SafetyAlert } from '../src/types/contracts.ts';
@@ -272,4 +277,55 @@ test('downloadAssessmentPdf fetches /api/report/{id} with Bearer token and handl
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+test('normalizeProgressPayload, normalizeAlertsPayload, and normalizePainTrendsPayload parse backend schemas', () => {
+  const prog = normalizeProgressPayload({
+    assessments: [
+      {
+        assessment: {
+          session_id: 's1',
+          completed_at: '2026-12-10T10:00:00Z',
+          safety_status: 'eligible',
+          movements: [{ movement: 'squat', score: 91 }],
+        },
+        comparisons: [{ status: 'comparable', score_difference: 4.5 }],
+      },
+    ],
+    practice_adherence: { logged_sessions: 3, mean_completion_percent: 85 },
+    interpretation: 'Performance only.',
+  });
+  assert.equal(prog.sessions.length, 1);
+  assert.equal(prog.sessions[0].detailLabel, '+4.5 pts');
+  assert.match(prog.practiceSummary ?? '', /3 practice logs/);
+
+  const alerts = normalizeAlertsPayload({
+    alerts: [
+      { id: 'a1', severity: 'caution', reason_codes: ['minor_pain'], created_at: '2026-12-10T10:00:00Z', recommended_next_action: 'Monitor', acknowledged_at: null },
+      { id: 'a2', severity: 'urgent', reason_codes: ['red_flag'], created_at: '2026-12-10T09:00:00Z', recommended_next_action: 'Stop', acknowledged_at: null },
+    ],
+  });
+  assert.equal(alerts[0].id, 'a2');
+  assert.equal(alerts[0].acknowledged, false);
+
+  const trends = normalizePainTrendsPayload({
+    trends: [{ region: 'lower_back', status: 'improving', change: -2, span_days: 7 }],
+  });
+  assert.equal(trends[0].region, 'lower back');
+  assert.equal(trends[0].status, 'improving');
+});
+
+test('buildGuidanceRequest maps P3 findings and safetyIntake to backend CoachRequest schema', () => {
+  assert.equal(toCoachFindingCode('DEEP_FLEXION'), 'limited_range_of_motion');
+  assert.equal(toCoachFindingCode('REP_COMPLETE'), 'movement_control_deviation');
+  const req = buildGuidanceRequest({
+    movement: 'squat',
+    reps: 3,
+    qualityPct: 90,
+    findings: [{ code: 'DEEP_FLEXION', message: 'Deep knee flexion', timestamp_ms: 1200 }],
+    language: 'es',
+  });
+  assert.equal(req.analysis.movement, 'squat');
+  assert.equal(req.analysis.findings[0].code, 'limited_range_of_motion');
+  assert.equal(req.language, 'es');
 });

@@ -1,6 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
-import { validateActivity, validateDiscomfort, validateOnboarding } from '../assessment/p3Logic.ts';
-import type { OnboardingDraft } from '../assessment/p3Types.ts';
+import { hasAnyRedFlag, validateActivity, validateDiscomfort, validateOnboarding } from '../assessment/p3Logic.ts';
+import type { OnboardingDraft, RedFlagChecks } from '../assessment/p3Types.ts';
+
+const DEFAULT_RED_FLAGS: RedFlagChecks = {
+  chest_pain: false,
+  difficulty_breathing: false,
+  fainting_or_loss_of_consciousness: false,
+  new_numbness_or_weakness: false,
+  unable_to_bear_weight: false,
+};
+
+const RED_FLAG_LABELS: Array<[keyof RedFlagChecks, string]> = [
+  ['chest_pain', 'Chest pain or pressure'],
+  ['difficulty_breathing', 'Shortness of breath or difficulty breathing'],
+  ['fainting_or_loss_of_consciousness', 'Fainting, dizziness, or loss of consciousness'],
+  ['new_numbness_or_weakness', 'New numbness, tingling, or limb weakness'],
+  ['unable_to_bear_weight', 'Unable to bear weight or acute severe joint pain'],
+];
 
 const LIMBS = [
   ['Neck', 'M52 36H68L72 48H48Z'],
@@ -72,8 +88,22 @@ export function OnboardingFlow({
     setLocalError(issue ?? '');
     if (issue || busy) return;
     if (substep === 1) setSubstep(2);
-    else if (substep === 2 && !draft.urgentSymptoms) setSubstep(3);
+    else if (substep === 2 && !hasAnyRedFlag(draft)) setSubstep(3);
     else if (substep === 3) onSubmit(draft);
+  }
+
+  function toggleRedFlag(key: keyof RedFlagChecks, checked: boolean) {
+    const nextFlags: RedFlagChecks = {
+      ...(draft.redFlags ?? DEFAULT_RED_FLAGS),
+      [key]: checked,
+    };
+    const anyFlag = Object.values(nextFlags).some(Boolean);
+    setLocalError('');
+    onChange({
+      ...draft,
+      redFlags: nextFlags,
+      urgentSymptoms: anyFlag,
+    });
   }
 
   return (
@@ -150,17 +180,50 @@ export function OnboardingFlow({
               </div>
             </div>
 
+            <div className="p3-row2">
+              <div className="p3-field">
+                <label htmlFor="p3-age">Age (years)</label>
+                <input
+                  id="p3-age"
+                  type="number"
+                  min={1}
+                  max={120}
+                  value={draft.age ?? 25}
+                  onChange={(e) => patch('age', Number(e.target.value || 25))}
+                />
+              </div>
+              <div className="p3-field">
+                <label htmlFor="p3-freq">Weekly Sessions</label>
+                <select
+                  id="p3-freq"
+                  value={draft.sessionsPerWeek}
+                  onChange={(e) => patch('sessionsPerWeek', Number(e.target.value))}
+                >
+                  <option value={1}>Occasional (0–1 days/week)</option>
+                  <option value={2}>Moderate (2–3 days/week)</option>
+                  <option value={5}>High (4+ days/week)</option>
+                </select>
+              </div>
+            </div>
+
             <div className="p3-field">
-              <label htmlFor="p3-freq">Weekly Sessions</label>
-              <select
-                id="p3-freq"
-                value={draft.sessionsPerWeek}
-                onChange={(e) => patch('sessionsPerWeek', Number(e.target.value))}
-              >
-                <option value={1}>Occasional (0–1 days/week)</option>
-                <option value={2}>Moderate (2–3 days/week)</option>
-                <option value={5}>High (4+ days/week)</option>
-              </select>
+              <label htmlFor="p3-goals">Movement Goals (optional, comma-separated)</label>
+              <input
+                id="p3-goals"
+                value={(draft.fitnessGoals ?? []).join(', ')}
+                maxLength={160}
+                placeholder="e.g. Squat depth, Knee stability"
+                onChange={(e) =>
+                  patch(
+                    'fitnessGoals',
+                    e.target.value
+                      .split(',')
+                      .map((g) => g.trim())
+                      .filter(Boolean)
+                      .slice(0, 10),
+                  )
+                }
+              />
             </div>
 
             {localError && <p className="p3-callout danger" role="alert">{localError}</p>}
@@ -203,6 +266,25 @@ export function OnboardingFlow({
                   onChange={(e) => patch('restrictions', e.target.value)}
                 />
               </div>
+              <div className="p3-field">
+                <label htmlFor="p3-clearance">Professional Clearance</label>
+                <select
+                  id="p3-clearance"
+                  value={draft.clearanceStatus ?? 'not_required'}
+                  onChange={(e) =>
+                    patch(
+                      'clearanceStatus',
+                      e.target.value as NonNullable<OnboardingDraft['clearanceStatus']>,
+                    )
+                  }
+                >
+                  <option value="not_required">No known requirement for clearance</option>
+                  <option value="cleared">Cleared without restrictions</option>
+                  <option value="cleared_with_restrictions">Cleared with restrictions</option>
+                  <option value="not_cleared">Not cleared for exercise</option>
+                  <option value="unknown">Unsure</option>
+                </select>
+              </div>
               <label className="p3-check">
                 <input
                   type="checkbox"
@@ -211,17 +293,22 @@ export function OnboardingFlow({
                 />
                 <span>Current discomfort is persistent or worsening.</span>
               </label>
-              <label className="p3-check">
-                <input
-                  type="checkbox"
-                  checked={draft.urgentSymptoms}
-                  onChange={(e) => patch('urgentSymptoms', e.target.checked)}
-                />
-                <span>
-                  I have urgent symptoms (severe acute pain, dizziness, inability to bear weight).
-                </span>
-              </label>
-              {draft.urgentSymptoms && (
+              <fieldset className="p3-field" style={{ border: 0, padding: 0, margin: '12px 0' }}>
+                <legend style={{ fontWeight: 600, fontSize: 13, marginBottom: 6 }}>
+                  Urgent symptom red flags
+                </legend>
+                {RED_FLAG_LABELS.map(([flagKey, label]) => (
+                  <label className="p3-check" key={flagKey}>
+                    <input
+                      type="checkbox"
+                      checked={Boolean(draft.redFlags?.[flagKey] || (flagKey === 'unable_to_bear_weight' && draft.urgentSymptoms && !draft.redFlags))}
+                      onChange={(e) => toggleRedFlag(flagKey, e.target.checked)}
+                    />
+                    <span>{label}</span>
+                  </label>
+                ))}
+              </fieldset>
+              {hasAnyRedFlag(draft) && (
                 <div className="p3-urgent-notice">
                   <p role="alert">Stop physical testing and seek immediate medical evaluation.</p>
                   <button type="button" className="p3-btn stop" disabled={busy} onClick={() => onSubmit(draft)}>View Safety Stop</button>
@@ -286,7 +373,7 @@ export function OnboardingFlow({
               <button type="button" className="p3-btn" onClick={() => { setLocalError(''); setSubstep(1); }}>
                 ← Activity
               </button>
-              {!draft.urgentSymptoms && (
+              {!hasAnyRedFlag(draft) && (
                 <button type="submit" className="p3-btn primary">
                   Next: Consent →
                 </button>
@@ -310,7 +397,7 @@ export function OnboardingFlow({
             </dl>
             <div className="p3-callout">
               <strong>Camera privacy</strong>
-              <p>Your browser processes video locally. When you finish capture, SafeMove receives the hip, knee, and ankle coordinates, visibility, and relative timing needed to calculate your measurements. Raw video stays on this device.</p>
+              <p>Your browser processes video locally. When you finish capture, RED DEAD Lift receives the hip, knee, and ankle coordinates, visibility, and relative timing needed to calculate your measurements. Raw video stays on this device.</p>
             </div>
             <label className="p3-check">
               <input

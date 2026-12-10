@@ -82,6 +82,9 @@ const JOINT_LABELS: Record<number, string> = {
 };
 
 export function validateActivity(draft: OnboardingDraft): string | null {
+  if (draft.age !== undefined && (!Number.isInteger(draft.age) || draft.age < 1 || draft.age > 120)) {
+    return 'Enter age as a whole number between 1 and 120.';
+  }
   if (!Number.isInteger(draft.experienceMonths) || draft.experienceMonths < 0 || draft.experienceMonths > 600) {
     return 'Enter training experience as a whole number between 0 and 600 months.';
   }
@@ -92,6 +95,12 @@ export function validateActivity(draft: OnboardingDraft): string | null {
     return 'Enter your primary sport or activity.';
   }
   return null;
+}
+
+export function hasAnyRedFlag(draft: OnboardingDraft): boolean {
+  if (draft.urgentSymptoms) return true;
+  if (!draft.redFlags) return false;
+  return Object.values(draft.redFlags).some(Boolean);
 }
 
 export function validateDiscomfort(draft: OnboardingDraft): string | null {
@@ -111,7 +120,7 @@ export function validateOnboarding(draft: OnboardingDraft): string | null {
 
 export function evaluateLocalSafety(draft: OnboardingDraft): SafetyDecision {
   const now = new Date().toISOString();
-  if (draft.urgentSymptoms) {
+  if (hasAnyRedFlag(draft)) {
     return {
       id: 'local-urgent',
       status: 'urgent',
@@ -148,6 +157,8 @@ export function evaluateLocalSafety(draft: OnboardingDraft): SafetyDecision {
     draft.worsening ||
     draft.restrictions.trim().length > 0 ||
     draft.injuryHistory.trim().length > 0 ||
+    draft.clearanceStatus === 'not_cleared' ||
+    draft.clearanceStatus === 'cleared_with_restrictions' ||
     draft.painLevel > 0 ||
     draft.painRegions.length > 0
   ) {
@@ -160,6 +171,9 @@ export function evaluateLocalSafety(draft: OnboardingDraft): SafetyDecision {
     }
     if (draft.restrictions.trim() || draft.injuryHistory.trim()) {
       reasons.push('Previous injury or active activity restriction reported.');
+    }
+    if (draft.clearanceStatus === 'not_cleared' || draft.clearanceStatus === 'cleared_with_restrictions') {
+      reasons.push(`Professional clearance status: ${draft.clearanceStatus.replace(/_/g, ' ')}.`);
     }
     if (draft.worsening) {
       reasons.push('Persistent or worsening symptoms reported.');

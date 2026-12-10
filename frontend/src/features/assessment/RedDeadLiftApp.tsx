@@ -7,7 +7,13 @@ import { OnboardingFlow } from '../onboarding/OnboardingFlow.tsx';
 import { AccountAssessment } from './AccountAssessment.tsx';
 import { CameraLab } from './CameraLab.tsx';
 import { EvidenceReport } from './EvidenceReport.tsx';
-import { persistDiscomfortStop, submitOnboardingAndSafety, type TokenProvider } from './p3Api.ts';
+import {
+  fetchSignedInProfile,
+  persistDiscomfortStop,
+  submitOnboardingAndSafety,
+  toBackendSafetyIntake,
+  type TokenProvider,
+} from './p3Api.ts';
 import { isMovementAllowed, MOVEMENTS_META } from './p3Logic.ts';
 import type {
   AssessmentBundle,
@@ -74,7 +80,22 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
         }
         void auth.getAccessToken().then((token) => {
           authTokenRef.current = token;
-          if (mounted) setAuthToken(token);
+          if (mounted) {
+            setAuthToken(token);
+            if (token) {
+              void fetchSignedInProfile(() => token).then((profile) => {
+                if (!mounted || !profile) return;
+                setDraft((prev) => ({
+                  ...prev,
+                  age: profile.age,
+                  classification: profile.classification,
+                  sport: profile.primary_sport ?? prev.sport,
+                  sessionsPerWeek: profile.training_days_per_week,
+                  fitnessGoals: profile.fitness_goals.length ? profile.fitness_goals : prev.fitnessGoals,
+                }));
+              });
+            }
+          }
         });
       });
     } catch {
@@ -411,7 +432,7 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
             assessmentId={completed.assessmentId}
             sessionId={completed.sessionId}
             result={completed}
-            safetyDecisionId={bundle?.safety.id}
+            safetyIntake={toBackendSafetyIntake(draft)}
             getToken={effectiveGetToken}
             onChangeMovement={() => navigate(3)}
             onReassess={() => { setCompleted(null); setUnlocked(4); setScreen(4); }}

@@ -7,8 +7,10 @@ import {
   downloadAssessmentPdf,
   emitAssessmentComplete,
   persistAssessmentCompletion,
+  reviewCapturedReplay,
   type TokenProvider,
 } from './p3Api.ts';
+import type { ReplayReview } from '../../types/contracts.ts';
 import { captureQualityPercent, MOVEMENTS_META, nearestFrameIndex } from './p3Logic.ts';
 import type { CompletedAssessment } from './p3Types.ts';
 
@@ -35,7 +37,7 @@ interface EvidenceReportProps {
   assessmentId: string;
   sessionId: string;
   result: CompletedAssessment;
-  safetyDecisionId?: string;
+  safetyIntake?: Record<string, unknown>;
   getToken?: TokenProvider;
   onReassess: () => void;
   onChangeMovement: () => void;
@@ -45,7 +47,7 @@ export function EvidenceReport({
   assessmentId,
   sessionId,
   result,
-  safetyDecisionId,
+  safetyIntake,
   getToken,
   onReassess,
   onChangeMovement,
@@ -56,8 +58,23 @@ export function EvidenceReport({
   const [handoffNotice, setHandoffNotice] = useState('');
   const [pdfBusy, setPdfBusy] = useState(false);
   const [pdfNotice, setPdfNotice] = useState<{ ok: boolean; message: string } | null>(null);
+  const [replayReview, setReplayReview] = useState<ReplayReview | null>(null);
   const persistedSessionRef = useRef<string | null>(null);
   const quality = captureQualityPercent(result.captureQuality.observed, result.captureQuality.accepted);
+
+  const validAngles = useMemo(
+    () => result.frames.map((f) => f.angle).filter((a): a is number => a !== null),
+    [result.frames],
+  );
+  const minKneeNumeric = validAngles.length ? Math.min(...validAngles) : null;
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void reviewCapturedReplay(result.measurements.samples, controller.signal).then((review) => {
+      if (!controller.signal.aborted && review) setReplayReview(review);
+    });
+    return () => controller.abort();
+  }, [result.measurements.samples]);
 
   useEffect(() => {
     if (!getToken?.()) return;
@@ -69,10 +86,15 @@ export function EvidenceReport({
         movement: result.movement,
         view: result.view,
         qualityPct: quality,
+        safetyIntake: safetyIntake as never,
+        jointMetrics:
+          minKneeNumeric !== null
+            ? [{ name: 'knee_flexion_min', side: 'unknown', unit: 'degrees', value: minKneeNumeric }]
+            : [],
       },
       getToken,
     );
-  }, [sessionId, result.movement, result.view, quality, getToken]);
+  }, [sessionId, result.movement, result.view, quality, minKneeNumeric, safetyIntake, getToken]);
 
   const { frames, movement, view, measurements } = result;
   const motion = useMemo(() => movement === 'running' || movement === 'jump' || (movement === 'lunge' && view === 'front')
@@ -94,8 +116,7 @@ export function EvidenceReport({
 
   const movementName = MOVEMENTS_META.find(m => m.id === movement)?.title;
 
-  const validAngles = frames.map((f) => f.angle).filter((a): a is number => a !== null);
-  const minKnee = validAngles.length ? `${Math.min(...validAngles)}°` : '—';
+  const minKnee = minKneeNumeric !== null ? `${minKneeNumeric}°` : '—';
 
   const chartStep = Math.max(1, Math.ceil(frames.length / 64));
   const chartBars = frames
@@ -308,6 +329,11 @@ export function EvidenceReport({
             </div>
 
             <p>{result.captureQuality.accepted} accepted · {result.captureQuality.observed - result.captureQuality.accepted} excluded during calibration or tracking loss</p>
+            {replayReview && (
+              <p className="p3-field-note">
+                Server replay audit: {(replayReview.duration_ms / 1000).toFixed(1)}s duration · max frame gap {replayReview.longest_gap_ms}ms
+              </p>
+            )}
             <span className="p3-cap">Joint-angle trace</span>
             {!validAngles.length && <p>Projected angles are unavailable for this movement or camera view.</p>}
             <div className="p3-chart">
@@ -408,7 +434,8 @@ export function EvidenceReport({
             assessmentId={assessmentId}
             sessionId={sessionId}
             movement={movement}
-            safetyDecisionId={safetyDecisionId}
+            safetyIntake={safetyIntake}
+            findings={result.findings}
             reps={result.reps}
             qualityPct={quality}
             getToken={getToken}
