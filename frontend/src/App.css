@@ -52,7 +52,8 @@ main { background: var(--paper-grain), radial-gradient(ellipse at center, #f8eed
 .movements { padding-block: 47px 58px; }
 .section-label { color: var(--red); }
 h2 { font-size: clamp(1.8rem, 3.5vw, 3rem); line-height: 1.12; margin-block: 10px; }
-.movements > p:last-of-type, dialog > p:not(.eyebrow) { color: var(--muted); }
+.movements > p:not(.section-label), dialog > p:not(.eyebrow) { color: var(--muted); }
+.catalog-status { margin-top: 8px; font-size: .85rem; }
 .movement-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; margin-top: 25px; }
 .movement-card { display: flex; flex-direction: column; text-align: left; min-width: 0; padding: 16px; background: var(--paper-grain), #f7e9cd; border: 3px double #aa815c; color: inherit; transition: background-color .15s, border-color .15s; }
 .movement-card:hover { background-color: #f2d5af; border-color: var(--red); }
@@ -83,18 +84,61 @@ dialog::backdrop { background: #170b08cc; }
   .movement-grid { grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); }
 }
 
-@media (max-width: 700px) {
-  .shell { width: calc(100% - 36px); }
-  .header-inner, .site-footer { min-height: 64px; gap: 12px; }
-  .header-inner { flex-wrap: wrap; padding-block: 12px; }
-  nav { order: 1; flex-basis: 100%; gap: 22px; }
-  .hero-inner { min-height: 0; padding-block: 34px 0; }
-  .hero-copy { max-width: none; }
-  .hero-visual { position: relative; inset: auto; margin: 20px -18px 0; aspect-ratio: 1.55; }
-  .hero-visual::after { background: linear-gradient(180deg, #28130e, transparent 25%), linear-gradient(0deg, #1c110edf, transparent 26%); }
-  .hero-actions { margin-top: 21px; }
-  .movements, .workflow { padding-block: 35px; }
-  .movement-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .workflow-inner { grid-template-columns: 1fr; gap: 12px; }
+@media (max-width: 780px) {
+  .shell { width: calc(100% - 40px); }
+  .header-inner { min-height: 64px; gap: 12px; }
+  .site-header .brand { font-size: .9rem; }
+  .site-header .brand-mark { width: 30px; height: 30px; margin-right: 2px; }
+  .site-header .button-outline { display: none; }
+  nav { gap: 14px; font-size: .69rem; letter-spacing: 0; }
+  nav a { padding-block: 12px; }
+
+  .hero-inner { min-height: 0; padding-block: 31px 0; }
+  .hero-copy { max-width: 100%; }
+  h1 { font-size: clamp(2.55rem, 11vw, 5rem); margin-block: 15px 10px; }
+  .intro { font-size: 1rem; }
+  .hero-actions { margin-top: 18px; gap: 10px 16px; }
+  .hero-visual {
+    position: relative;
+    inset: auto;
+    margin: 4px -20px 0;
+    aspect-ratio: 1.6;
+    max-height: 390px;
+  }
+  .hero-visual img { object-position: center 51%; }
+  .hero-visual::after {
+    background: linear-gradient(180deg, #28130e, transparent 19%),
+      linear-gradient(0deg, #1c110edf, transparent 22%);
+  }
+  .top-right { display: none; }
+  .bottom-right { right: 20px; bottom: 12px; }
+  figcaption { bottom: 17px; right: 29px; }
+
+  .movements, .workflow { padding-block: 32px; }
+  .movement-grid { grid-template-columns: 1fr; gap: 8px; margin-top: 17px; }
+  .movement-card {
+    display: grid;
+    grid-template-columns: 38px minmax(0, 1fr) 17px;
+    column-gap: 12px;
+    row-gap: 3px;
+    align-items: center;
+    padding: 10px 12px;
+  }
+  .card-icons { display: contents; }
+  .card-icons > .tile { grid-area: 1 / 1 / 3 / 2; width: 38px; height: 38px; }
+  .card-icons > svg { grid-area: 1 / 3 / 3 / 4; }
+  .movement-card strong { grid-area: 1 / 2 / 2 / 3; align-self: end; font-size: 1rem; }
+  .movement-detail { grid-area: 2 / 2 / 3 / 3; align-self: start; margin: 0; }
+  .workflow-inner { grid-template-columns: 1fr; gap: 10px; }
+  .site-footer { min-height: 67px; gap: 12px; }
   .site-footer p { text-align: right; }
+  dialog { padding: 24px 18px; }
+}
+
+@media (max-width: 360px) {
+  .shell { width: calc(100% - 32px); }
+  .hero-visual { margin-inline: -16px; }
+  nav { gap: 9px; }
+  .hero-actions { align-items: flex-start; flex-direction: column; gap: 12px; }
+  .site-footer p { font-size: .75rem; }
 }

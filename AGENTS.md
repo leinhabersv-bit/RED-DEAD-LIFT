@@ -10,7 +10,8 @@ Python for the backend, MediaPipe for movement analysis, Supabase and PostgreSQL
 for persistence, Adaption AI for personalization, ElevenLabs for voice, ReportLab
 for PDFs, and GitHub Actions for CI.
 
-The current frontend is a Vite starter. The FastAPI app exposes `GET /`,
+The Frontier frontend provides the movement library and camera setup guides.
+The FastAPI app exposes `GET /`,
 `GET /health`, and `GET /api/info`. The API reports Adaption AI, ElevenLabs,
 and Supabase as pending. Treat placeholder directories and installed
 dependencies as scaffolding. Verify implementation and execution before
