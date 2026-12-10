@@ -1129,35 +1129,9 @@
   text-shadow: 0 2px 4px #170c08;
 }
 
-.p3-ink-wipe {
-  display: none;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .p3-stage-main:not([data-chapter='0']) .p3-ink-wipe {
-    display: block;
-    position: absolute;
-    inset: 28px 32px auto;
-    height: 170px;
-    z-index: 2;
-    background:
-      repeating-linear-gradient(171deg, transparent 0 3px, #25060342 4px 5px),
-      linear-gradient(95deg, #b01a12, #77120d 72%, #f87b2a);
-    clip-path: polygon(0 1%, 100% 0, 99% 12%, 100% 16%, 99% 36%, 100% 47%, 99% 65%, 100% 77%, 99% 98%, 0 100%);
-    pointer-events: none;
-    animation: p3InkSweep 300ms cubic-bezier(.2,.68,.2,1) both;
-  }
-
-  @keyframes p3InkSweep {
-    from { transform: translateX(-16%) scaleX(0.9); opacity: 0.38; }
-    to { transform: translateX(110%) scaleX(0.15); opacity: 0; }
-  }
-}
-
 @media (max-width: 760px) {
   .p3-screen-head { min-height: 148px; padding: 22px 16px 18px; gap: 8px; }
   .p3-screen-head h1 { overflow-wrap: anywhere; }
-  .p3-stage-main:not([data-chapter='0']) .p3-ink-wipe { inset: 20px 16px auto; height: 148px; }
 }
 
 @font-face {
@@ -1913,3 +1887,25 @@
 .p3-account-form { display: grid; gap: 12px; margin-block: 12px; }
 .p3-account-flags { min-width: 0; }
 .p3-account-flags .p3-check { margin-block: 6px; }
+
+.p3-stage-main[data-chapter='account'] { --chapter-art: url('./art/frontier.webp'); }
+.p3-protocol-strip li { overflow: hidden; display: grid; grid-template-rows: auto auto auto 1fr auto; align-items: start; }
+.protocol-art { display: block; width: calc(100% + 36px); max-width: none; height: clamp(86px, 11vw, 142px); margin: -18px -18px 12px; object-fit: cover; object-position: center 56%; border-bottom: 2px solid #a55d3e; }
+.protocol-picture { display: contents; }
+.p3-protocol-strip li:last-child .protocol-art { object-position: center 34%; }
+.p3-protocol-strip .protocol-icon { justify-self: start; }
+.p3-protocol-strip .guide-action { justify-self: start; text-align: left; }
+@media (max-width: 780px) {
+  .p3-protocol-strip li { grid-template: auto auto auto / 76px minmax(0, 1fr); gap: 3px 14px; padding: 11px; }
+  .protocol-art { grid-area: 1 / 1 / 4 / 2; width: 100%; height: 100%; min-height: 100px; margin: 0; border: 1px solid #a55d3e; }
+  .p3-protocol-strip .protocol-icon { display: none; }
+  .p3-protocol-strip h3 { margin-top: 0; }
+  .p3-protocol-strip p { margin: 0; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .p3-stage-main > .p3-screen { animation: frontier-stage-arrival 210ms ease-out both; }
+  @keyframes frontier-stage-arrival {
+    from { opacity: .72; transform: translateY(5px); }
+    to { opacity: 1; transform: none; }
+  }
+}

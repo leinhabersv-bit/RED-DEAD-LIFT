@@ -15,6 +15,10 @@ import type {
 } from './p3Types.ts';
 import { SafetyAndMovements } from './SafetyAndMovements.tsx';
 import './p3.css';
+import highPass from './art/high-pass.webp';
+import redMoon from './art/red-moon.webp';
+import frontier from './art/frontier.webp';
+import squatPoster from './art/movement-squat.webp';
 import rider from './art/rider.webp';
 import riderSmall from './art/rider-480.webp';
 import riderMedium from './art/rider-768.webp';
@@ -199,8 +203,7 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
       </nav>}
 
       <main className="p3-wrap p3-stage-main" data-chapter={chapter} ref={mainRef} tabIndex={-1}>
-        <div key={chapter} className="p3-ink-wipe" aria-hidden="true" />
-        {accountOpen && <AccountAssessment onBack={() => navigate(0)} />}
+        {accountOpen && <AccountAssessment onBack={() => navigate(0)} onContinue={() => navigate(1)} />}
         {screen === 0 && !cameraCheck && !accountOpen && (
           <section className="p3-screen" aria-label="Landing overview">
             <div className="p3-poster">
@@ -238,18 +241,24 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
               <h2 id="assessment-guide-title">How assessment works</h2>
               <ol className="p3-protocol-strip">
                 <li>
+                  <img className="protocol-art" src={highPass} alt="" loading="lazy" decoding="async" />
                   <ClipboardCheck className="protocol-icon" size={24} aria-hidden="true" />
                   <h3>Screen first</h3>
                   <p>Review symptoms and restrictions before choosing a movement.</p>
                   <button type="button" className="guide-action" onClick={() => navigate(1)}>Start screening <ArrowRight size={15} aria-hidden="true" /></button>
                 </li>
                 <li>
+                  <img className="protocol-art" src={redMoon} alt="" loading="lazy" decoding="async" />
                   <ScanLine className="protocol-icon" size={24} aria-hidden="true" />
                   <h3>Check your framing</h3>
                   <p>Check lighting, camera angle, and whether your whole body is in view.</p>
                   <button type="button" className="guide-action" onClick={() => setCameraCheck(true)}>Open camera check <ArrowRight size={15} aria-hidden="true" /></button>
                 </li>
                 <li>
+                  <picture className="protocol-picture">
+                    <source media="(min-width: 781px)" srcSet={frontier} />
+                    <img className="protocol-art" src={squatPoster} alt="" loading="lazy" decoding="async" />
+                  </picture>
                   <Film className="protocol-icon" size={24} aria-hidden="true" />
                   <h3>Review the evidence</h3>
                   <p>Replay a camera capture or explore sample squat landmarks.</p>
