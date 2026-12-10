@@ -43,7 +43,7 @@ type Screen = 0 | 1 | 2 | 3 | 4 | 5;
 export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) {
   const [preferredMovement] = useState(() => {
     const requested = new URLSearchParams(window.location.search).get('movement');
-    return MOVEMENTS_META.find(item => item.id === requested && item.supported);
+    return MOVEMENTS_META.find(item => item.id === requested);
   });
   const [screen, setScreen] = useState<Screen>(preferredMovement ? 1 : 0);
   const [unlocked, setUnlocked] = useState<Screen>(preferredMovement ? 1 : 0);

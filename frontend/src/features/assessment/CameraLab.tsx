@@ -210,13 +210,18 @@ export function CameraLab({
   }
 
   function handleProcessedFrame(pts: NormalizedPoint[], elapsedMs: number, aspect: number, live = false, dim = false) {
-    const insp = inspectCapture(pts, view, sideRef.current);
+    const dynamicCapture = movement === 'running' || movement === 'jump';
+    const insp = inspectCapture(pts, view, dynamicCapture ? null : sideRef.current);
     setInspection(insp);
     const position = live ? inspectPosition(pts, view, aspect) : null;
     const issue = dim ? 'Too dark for reliable tracking. Light yourself from the camera side.' : position?.guidance;
     setGuidance(issue ?? (!insp.usable ? 'Keep every listed joint fully visible and inside the frame.' : ''));
     setOrientation(position?.orientation ?? 'unknown');
-    const nextCal = nextCalibration(calRef.current, elapsedMs, issue ? 0 : insp.quality);
+    // Once capture starts, a brief gap in tracking should exclude those frames without requiring another standing calibration.
+    const nextCal = dynamicCapture && captureStartRef.current !== null && calRef.current.ready
+      ? calRef.current
+      : nextCalibration(calRef.current, elapsedMs, issue ? 0 : insp.quality);
+    const accepted = nextCal.ready && !issue && insp.usable;
     if (nextCal.ready && insp.side && sideRef.current === null) sideRef.current = insp.side;
     if (!live && nextCal.ready && captureStartRef.current === null) {
       captureStartRef.current = elapsedMs;
@@ -236,11 +241,11 @@ export function CameraLab({
     const captureElapsed = elapsedMs - (captureStartRef.current ?? elapsedMs);
     setElapsedSec(Math.floor(captureElapsed / 1000));
 
-    if (nextCal.ready) qualityRef.current.accepted += 1;
+    if (accepted) qualityRef.current.accepted += 1;
     setCaptureQuality(captureQualityPercent(qualityRef.current.observed, qualityRef.current.accepted));
     setReviewable(captureIsReviewable(framesRef.current, qualityRef.current));
 
-    if (!nextCal.ready) {
+    if (!accepted) {
       setKneeAngle(null);
       setPhase('UNKNOWN');
       cycleRef.current = null;
@@ -561,7 +566,9 @@ export function CameraLab({
           <p>
             {diagnostic
               ? 'Stand still. This local check displays landmarks and framing only. It creates no assessment record.'
-              : 'Keep your entire body in frame. Tracking locks after 1.2 seconds of usable frames.'}
+              : movement === 'running' || movement === 'jump'
+                ? 'Fit your full movement area in frame. Stand still to calibrate, then start capture before moving.'
+                : 'Keep your entire body in frame. Tracking locks after 1.2 seconds of usable frames.'}
           </p>
         </div>
         {onChangeMovement && <button type="button" className="p3-btn" onClick={onChangeMovement}>← Change exercise</button>}
@@ -745,13 +752,13 @@ export function CameraLab({
             <h2>Framing and tracking</h2>
             <div className="p3-calibration-label">
               <strong>
-                {calibration.ready
+                {guidance || (calibration.ready
                   ? 'Calibrated · Tracking Locked'
                   : mode === 'live' && running && !cameraReady
                     ? 'Starting camera…'
-                    : guidance || (inspection.usable
+                    : (inspection.usable
                     ? 'Hold steady to calibrate…'
-                    : running ? 'Reposition camera — joints clipped' : 'Waiting for capture')}
+                    : running ? 'Reposition camera — joints clipped' : 'Waiting for capture'))}
               </strong>
               <span className="p3-mono">{calibration.progress}%</span>
             </div>
@@ -763,6 +770,7 @@ export function CameraLab({
             </div>
 
             <p className="p3-position">{view === 'side' ? 'Side view. Place the camera at hip height and face across the frame.' : 'Front view. Face the lens with both legs fully visible.'}</p>
+            {(movement === 'running' || movement === 'jump') && <p>{meta?.preparation}</p>}
             {mode === 'live' && <p>Orientation estimate: {orientation}.</p>}
             {!diagnostic && <div className="p3-metrics-grid">
               <div className="p3-metric-box">
