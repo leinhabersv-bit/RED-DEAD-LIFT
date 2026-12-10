@@ -77,6 +77,14 @@ function App() {
             <div className="hero-copy">
               <p className="eyebrow"><span className="signal" /> Movement assessment</p>
               <h1>Red Dead<br /><em>Lift.</em></h1>
+            </div>
+            <figure className="hero-visual">
+              <img src="/frontier-deadlift.webp" alt="Illustration of a frontier lifter gripping a barbell at sundown" width="1500" height="1000" fetchPriority="high" />
+              <span className="frame-corner top-right" />
+              <span className="frame-corner bottom-right" />
+              <figcaption><ScanLine size={17} /> Deadlift <span>Side view</span></figcaption>
+            </figure>
+            <div className="hero-copy hero-details">
               <p className="intro">Explore the movement library and learn how to frame each exercise for a form assessment.</p>
               <div className="hero-actions">
                 <button className="button button-accent" onClick={() => openSetup(movement)}>
@@ -85,12 +93,6 @@ function App() {
                 <a className="explore" href="#movements">Explore movements <ArrowDown size={15} /></a>
               </div>
             </div>
-            <figure className="hero-visual">
-              <img src="/frontier-deadlift.webp" alt="Illustration of a frontier lifter gripping a barbell at sundown" fetchPriority="high" />
-              <span className="frame-corner top-right" />
-              <span className="frame-corner bottom-right" />
-              <figcaption><ScanLine size={17} /> Deadlift <span>Side view</span></figcaption>
-            </figure>
           </div>
         </section>
 
