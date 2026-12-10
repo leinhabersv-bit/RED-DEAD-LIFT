@@ -75,7 +75,7 @@ export function SafetyAndMovements({
             {safety.reasons.length > 0 && <p>{safety.reasons.join(' ')}</p>}
             {safety.referral && <p><strong>Next step:</strong> {safety.referral.message}</p>}
             {safety.alert && safety.alert.action !== safety.referral?.message && <p>{safety.alert.action}</p>}
-            {sourceMode === 'local' && !blocked && <p>Your browser tracks landmarks for local replay. Video and assessment data stay on this device unless you export the record.</p>}
+            {sourceMode === 'local' && !blocked && <p>Your browser tracks landmarks for local replay. You can export the record or request a server review of projected measurements afterward.</p>}
             {sourceMode === 'synthetic_fallback' && !blocked && <p>The demo uses a generated squat sequence and does not require a camera.</p>}
             {sourceMode === 'api' && !blocked && <p><strong>Permitted movements:</strong> {safety.permitted_movements.map(id => MOVEMENTS_META.find(m => m.id === id)?.title ?? id).join(', ') || 'None'}.</p>}
             {safety.restrictions.length > 0 && (

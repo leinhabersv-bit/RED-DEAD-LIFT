@@ -36,6 +36,23 @@ paths:
           description: Success.
           content:
             application/json: {schema: {$ref: ./schemas/models.yaml#/$defs/InfoResponse}}
+  /api/replay/review:
+    post:
+      operationId: reviewReplay
+      x-status: implemented
+      security: []
+      description: Summarize projected measurements and relative timestamps from 2 to 240 retained samples, in strictly increasing timestamp order.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: ./schemas/models.yaml#/$defs/ReplayReviewRequest}
+      responses:
+        '200':
+          description: Projected measurement ranges and spacing between retained samples.
+          content:
+            application/json:
+              schema: {$ref: ./schemas/models.yaml#/$defs/ReplayReview}
   /api/profile:
     get:
       operationId: getProfile
