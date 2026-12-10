@@ -62,7 +62,6 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
   const sessionId = selectedSession?.id ?? `${localId}-${movement}`;
   const allowLive = bundle?.sourceMode === 'api' && !!selectedSession && draft.consent && !!getToken?.();
 
-  const navRef = useRef<HTMLDivElement>(null);
   const mainRef = useRef<HTMLElement>(null);
   const chapter = cameraCheck ? 'camera' : screen;
   const previousChapter = useRef(chapter);
@@ -70,17 +69,6 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
   useEffect(() => {
     if (previousChapter.current === chapter) return;
     previousChapter.current = chapter;
-
-    const nav = navRef.current;
-    const active = nav?.querySelector('[aria-current="step"]');
-    if (nav && active) {
-      const rail = nav.getBoundingClientRect();
-      const tab = active.getBoundingClientRect();
-      if (tab.left < rail.left || tab.right > rail.right) {
-        const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        nav.scrollBy({ left: tab.left - rail.left - (rail.width - tab.width) / 2, behavior: reduceMotion ? 'instant' : 'smooth' });
-      }
-    }
 
     window.scrollTo({ top: 0, behavior: 'instant' });
     mainRef.current?.focus({ preventScroll: true });
@@ -168,14 +156,14 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
       </div>
 
       {chapter !== 0 && <nav className="p3-nav" aria-label="Assessment steps">
-        <div className="p3-wrap p3-nav-rail" ref={navRef}>
+        <div className="p3-wrap p3-nav-rail">
           {[
             { id: 0 as const, num: '00', label: 'Overview' },
             { id: 1 as const, num: '01', label: 'Onboarding' },
             { id: 2 as const, num: '02', label: 'Safety' },
             { id: 3 as const, num: '03', label: 'Movements' },
-            { id: 4 as const, num: '04–05', label: 'Calibration & Lab' },
-            { id: 5 as const, num: '06', label: 'Evidence & Replay' },
+            { id: 4 as const, num: '04', label: 'Camera lab' },
+            { id: 5 as const, num: '05', label: 'Replay' },
           ].map((tab) => (
             <button
               key={tab.id}
