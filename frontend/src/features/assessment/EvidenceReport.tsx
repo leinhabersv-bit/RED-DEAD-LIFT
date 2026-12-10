@@ -28,6 +28,7 @@ interface EvidenceReportProps {
   sessionId: string;
   result: CompletedAssessment;
   onReassess: () => void;
+  onChangeMovement: () => void;
 }
 
 export function EvidenceReport({
@@ -35,6 +36,7 @@ export function EvidenceReport({
   sessionId,
   result,
   onReassess,
+  onChangeMovement,
 }: EvidenceReportProps) {
   const [index, setIndex] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -334,8 +336,9 @@ export function EvidenceReport({
                 <Download size={16} aria-hidden="true" /> Export Record (JSON)
               </button>
               <button type="button" className="p3-btn" onClick={onReassess}>
-                Reassess
+                Repeat this exercise
               </button>
+              <button type="button" className="p3-btn" onClick={onChangeMovement}>Choose another exercise</button>
             </div>
           </div>
         </aside>

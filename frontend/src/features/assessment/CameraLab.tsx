@@ -28,6 +28,7 @@ interface CameraLabProps {
   allowLive: boolean;
   requiresSession?: boolean;
   onChangeMovement?: () => void;
+  onContinueToScreening?: () => void;
   diagnostic?: boolean;
   getToken?: TokenProvider;
   movement: Movement;
@@ -40,6 +41,7 @@ export function CameraLab({
   allowLive,
   requiresSession = false,
   onChangeMovement,
+  onContinueToScreening,
   diagnostic = false,
   getToken,
   movement,
@@ -405,6 +407,13 @@ export function CameraLab({
 
   const mm = String(Math.floor(elapsedSec / 60)).padStart(2, '0');
   const ss = String(elapsedSec % 60).padStart(2, '0');
+  const captureHint = reviewable
+    ? 'Ready for server analysis. Select Finish & View Evidence when you are done.'
+    : capturing || framesCount > 0
+      ? `${framesCount} of at least 12 usable frames${captureQuality === null ? '' : ` · ${captureQuality}% tracking accepted`}. Keep your whole body visible for at least one second. Analysis requires at least 65% accepted tracking.`
+      : running
+        ? 'Stand in the recommended view until calibration locks. Then select Start Capture.'
+        : 'Enable the camera to begin calibration.';
 
   return (
     <section className="p3-screen p3-workbench" aria-label="Calibration and live assessment laboratory">
@@ -414,7 +423,7 @@ export function CameraLab({
           <h1>{diagnostic ? 'Check your camera' : meta?.title ?? 'Assessment'}</h1>
           <p>
             {diagnostic
-              ? 'Stand still. This local check displays landmarks and framing only. It creates no assessment record.'
+              ? 'Check that the preview follows you. When you’re ready, continue to safety screening to start an assessment.'
               : movement === 'running' || movement === 'jump'
                 ? 'Fit your full movement area in frame. Stand still to calibrate, then start capture before moving.'
                 : 'Keep your entire body in frame. Tracking locks after 1.2 seconds of usable frames.'}
@@ -481,7 +490,7 @@ export function CameraLab({
                 disabled={running || finishing || (diagnostic && !consent)}
                 onClick={startLiveCamera}
               >
-                {isError ? 'Retry Camera' : 'Enable Live Camera'}
+                {framesCount > 0 && !reviewable ? 'Retry capture' : isError ? 'Retry Camera' : 'Enable Live Camera'}
               </button>}
               {allowLive && running && !capturing && (
                 <button type="button" className="p3-btn primary" disabled={!calibration.ready || paused} onClick={() => {
@@ -511,7 +520,7 @@ export function CameraLab({
               </button>
               <button type="button" className="p3-btn" disabled={!running} onClick={() => {
                 stopAll();
-                setStatusMsg('Capture stopped. Review eligible evidence or retry.');
+                setStatusMsg(diagnostic ? 'Camera preview stopped.' : reviewable ? 'Capture stopped. Your evidence is ready.' : 'Capture stopped before enough usable frames were retained. Retry capture when you are ready.');
               }}>
                 {!cameraReady ? 'Cancel camera startup' : 'Stop'}
               </button>
@@ -533,8 +542,16 @@ export function CameraLab({
             <div role="status">
               <h2>Capture status</h2>
               <p>{statusMsg}</p>
-              {framesCount > 0 && !reviewable && <p>Evidence requires at least one second of retained frames and 65% accepted tracking.</p>}
+              {!diagnostic && !finishing && !isError && <p>{captureHint}</p>}
             </div>
+            {diagnostic && onContinueToScreening && (
+              <button type="button" className="p3-btn primary" onClick={() => {
+                stopAll();
+                onContinueToScreening();
+              }}>
+                Continue to safety screening <ArrowRight size={16} aria-hidden="true" />
+              </button>
+            )}
             {!diagnostic && (
               <button type="button" className="p3-btn primary" disabled={finishing || !reviewable} onClick={handleFinish}>
                 {finishing ? 'Analyzing captured landmarks…' : isError ? 'Retry analysis' : 'Finish & View Evidence'} <ArrowRight size={16} aria-hidden="true" />
