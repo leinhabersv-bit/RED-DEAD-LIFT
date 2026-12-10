@@ -24,6 +24,145 @@ function getClient(getToken?: TokenProvider) {
   }
 }
 
+export function toBackendProfilePayload(draft: OnboardingDraft) {
+  const experience =
+    draft.experienceMonths <= 0
+      ? 'none'
+      : draft.experienceMonths < 6
+        ? 'beginner'
+        : draft.experienceMonths < 24
+          ? 'intermediate'
+          : 'advanced';
+  const activity =
+    draft.sessionsPerWeek <= 1
+      ? 'light'
+      : draft.sessionsPerWeek <= 3
+        ? 'moderate'
+        : 'high';
+  return {
+    age: 25,
+    classification: draft.classification,
+    activity_level: activity,
+    training_experience: experience,
+    training_days_per_week: Math.max(0, Math.min(7, draft.sessionsPerWeek)),
+    primary_sport: draft.sport.trim() || null,
+    fitness_goals: [],
+  };
+}
+
+export function toBackendSafetyIntake(draft: OnboardingDraft) {
+  return {
+    injury_history_confirmed: true,
+    has_current_symptoms:
+      draft.painLevel > 0 || draft.painRegions.length > 0 || draft.worsening,
+    professional_clearance: {
+      status: draft.restrictions.trim() ? 'cleared_with_restrictions' : 'not_required',
+    },
+    red_flags: {
+      chest_pain: false,
+      difficulty_breathing: false,
+      fainting_or_loss_of_consciousness: draft.urgentSymptoms,
+      new_numbness_or_weakness: false,
+      unable_to_bear_weight: draft.urgentSymptoms,
+    },
+  };
+}
+
+async function tryPersonalizationSafety(
+  draft: OnboardingDraft,
+  token: string,
+  signal?: AbortSignal,
+): Promise<AssessmentBundle | null> {
+  const headers = {
+    Authorization: `Bearer ${token}`,
+    'Content-Type': 'application/json',
+  };
+  const timeout = signal ? AbortSignal.any([signal, AbortSignal.timeout(5000)]) : AbortSignal.timeout(5000);
+  const profileBody = JSON.stringify(toBackendProfilePayload(draft));
+  let profileResp = await fetch('/api/profile', { method: 'POST', headers, body: profileBody, signal: timeout });
+  if (profileResp.status === 409) {
+    profileResp = await fetch('/api/profile', { method: 'PATCH', headers, body: profileBody, signal: timeout });
+  }
+  if (!profileResp.ok && profileResp.status !== 200 && profileResp.status !== 201) {
+    return null;
+  }
+
+  const safetyResp = await fetch('/api/safety/check', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(toBackendSafetyIntake(draft)),
+    signal: timeout,
+  });
+  if (!safetyResp.ok) return null;
+
+  const raw = (await safetyResp.json()) as {
+    status: SafetyDecision['status'];
+    explanation?: string;
+    escalation_message?: string | null;
+    allowed_movements?: Movement[];
+  };
+  const allMovements: Movement[] = ['squat', 'lunge', 'running', 'jump', 'deadlift'];
+  const permitted = Array.isArray(raw.allowed_movements) ? raw.allowed_movements : [];
+  const restricted = allMovements.filter((m) => !permitted.includes(m));
+  const now = new Date().toISOString();
+
+  const decision: SafetyDecision =
+    raw.status === 'urgent'
+      ? {
+          id: 'api-urgent',
+          status: 'urgent',
+          assessed_at: now,
+          session_id: null,
+          permitted_movements: [],
+          restricted_movements: allMovements,
+          restrictions: [],
+          reasons: [raw.explanation || 'Urgent safety flag reported.'],
+          referral: { urgency: 'immediate', message: raw.escalation_message || 'Seek urgent medical evaluation.' },
+          alert: {
+            id: 'api-urgent-alert',
+            created_at: now,
+            severity: 'urgent',
+            message: raw.explanation || 'Urgent safety flag reported.',
+            action: raw.escalation_message || 'Stop physical testing.',
+            session_id: null,
+            data_mode: 'real',
+          },
+          critical_information_complete: true,
+          data_mode: 'real',
+        }
+      : raw.status === 'consult'
+        ? {
+            id: 'api-consult',
+            status: 'consult',
+            assessed_at: now,
+            session_id: null,
+            permitted_movements: [],
+            restricted_movements: allMovements,
+            restrictions: [],
+            reasons: [raw.explanation || 'Consult a qualified clinician before continuing.'],
+            referral: { urgency: 'routine', message: raw.escalation_message || 'Seek professional review.' },
+            alert: null,
+            critical_information_complete: true,
+            data_mode: 'real',
+          }
+        : {
+            id: 'api-eligible',
+            status: raw.status === 'caution' ? 'caution' : 'eligible',
+            assessed_at: now,
+            session_id: null,
+            permitted_movements: permitted,
+            restricted_movements: restricted,
+            restrictions: [],
+            reasons: [raw.explanation || 'Server safety screening passed.'],
+            referral: raw.escalation_message ? { urgency: 'routine', message: raw.escalation_message } : null,
+            alert: null,
+            critical_information_complete: true,
+            data_mode: 'real',
+          };
+
+  return { safety: decision, screening: null, sourceMode: 'api' };
+}
+
 export async function submitOnboardingAndSafety(
   draft: OnboardingDraft,
   getToken?: TokenProvider,
@@ -34,11 +173,20 @@ export async function submitOnboardingAndSafety(
   if (local.status === 'urgent') return localBundle;
   const invalid = validateOnboarding(draft);
   if (invalid) throw new Error(invalid);
-  if (!getToken?.() || (local.status !== 'eligible' && local.status !== 'caution')) return localBundle;
+  const token = getToken?.();
+  if (!token || (local.status !== 'eligible' && local.status !== 'caution')) return localBundle;
+
+  try {
+    const personalizationBundle = await tryPersonalizationSafety(draft, token, signal);
+    if (personalizationBundle) return personalizationBundle;
+  } catch {
+    // Fall through to contract client or error
+  }
+
   const client = getClient(getToken);
   const dataMode = 'real' as const;
 
-  if (client?.mode === 'real' && getToken?.()) {
+  if (client?.mode === 'real' && token) {
     const now = new Date().toISOString();
     const profileReq: ProfileRequest = {
       training: {

@@ -18,7 +18,11 @@ import {
 } from '../src/features/assessment/p3Logic.ts';
 import type { OnboardingDraft } from '../src/features/assessment/p3Types.ts';
 
-import { submitOnboardingAndSafety } from '../src/features/assessment/p3Api.ts';
+import {
+  submitOnboardingAndSafety,
+  toBackendProfilePayload,
+  toBackendSafetyIntake,
+} from '../src/features/assessment/p3Api.ts';
 
 function sampleSquatPose(tSec: number): NormalizedPoint[] {
   const cycle = (1 - Math.cos(((tSec % 3) * 2 * Math.PI) / 3)) / 2;
@@ -236,4 +240,28 @@ test('overlay smoothing preserves current visibility and resets on a tracking ga
   assert.equal(smoothVisibleLandmarks(previous, current, 500), current);
   const hidden = [{ ...current[0], visibility: 0.2 }];
   assert.deepEqual(smoothVisibleLandmarks(previous, hidden, 25), hidden);
+});
+
+test('toBackendProfilePayload and toBackendSafetyIntake map P3 draft to P2 backend schemas', () => {
+  const profile = toBackendProfilePayload({
+    ...baseDraft,
+    classification: 'athlete',
+    sport: 'Basketball',
+    experienceMonths: 18,
+    sessionsPerWeek: 5,
+  });
+  assert.equal(profile.classification, 'athlete');
+  assert.equal(profile.training_experience, 'intermediate');
+  assert.equal(profile.activity_level, 'high');
+  assert.equal(profile.primary_sport, 'Basketball');
+
+  const intake = toBackendSafetyIntake({
+    ...baseDraft,
+    painLevel: 2,
+    painRegions: ['Knees'],
+    restrictions: 'Avoid deep flexion',
+  });
+  assert.equal(intake.has_current_symptoms, true);
+  assert.equal(intake.professional_clearance.status, 'cleared_with_restrictions');
+  assert.equal(intake.red_flags.fainting_or_loss_of_consciousness, false);
 });
