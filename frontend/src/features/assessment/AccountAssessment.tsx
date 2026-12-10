@@ -44,7 +44,7 @@ async function accountRequest<T>(path: string, method: string, payload?: unknown
   return response.json() as Promise<T>;
 }
 
-export function AccountAssessment({ onBack }: { onBack: () => void }) {
+export function AccountAssessment({ onBack, onContinue }: { onBack: () => void; onContinue: () => void }) {
   const [account, setAccount] = useState<AuthState | null>(null);
   const [configured, setConfigured] = useState<boolean | null>(null);
   const [note, setNote] = useState('');
@@ -52,12 +52,15 @@ export function AccountAssessment({ onBack }: { onBack: () => void }) {
 
   useEffect(() => {
     const request = new AbortController();
+    let mounted = true;
+    const timeout = window.setTimeout(() => request.abort(), 5000);
     void fetch('/api/account/status', { signal: request.signal })
       .then(response => response.ok ? response.json() : null)
-      .then((status: { configured?: boolean } | null) => setConfigured(status?.configured === true))
-      .catch(() => { if (!request.signal.aborted) setConfigured(false); });
+      .then((status: { configured?: boolean } | null) => { if (mounted) setConfigured(status?.configured === true); })
+      .catch(() => { if (mounted) setConfigured(false); })
+      .finally(() => window.clearTimeout(timeout));
     const unsubscribe = auth().onAuthStateChange(setAccount);
-    return () => { request.abort(); unsubscribe(); };
+    return () => { mounted = false; window.clearTimeout(timeout); request.abort(); unsubscribe(); };
   }, []);
 
   async function signIn(event: FormEvent<HTMLFormElement>) {
@@ -83,7 +86,7 @@ export function AccountAssessment({ onBack }: { onBack: () => void }) {
       </div></div>
       {configured === null || (configured && account === null) ? <p role="status">Checking account availability…</p>
         : !configured || account?.status === 'disabled' ? (
-          <div className="p3-panel p3-paper"><p role="status">Account services are unavailable on this deployment. You can still use the on-device assessment.</p></div>
+          <div className="p3-panel p3-paper"><p role="status">Account services are unavailable on this deployment.</p><button type="button" className="p3-btn primary" onClick={onContinue}>Begin on-device assessment</button></div>
         ) : account?.status === 'authenticated' ? (
           <>
             <button type="button" className="p3-btn" onClick={() => { setNote(''); void auth().logout(); }}>Sign out</button>

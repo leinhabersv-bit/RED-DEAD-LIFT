@@ -24,6 +24,8 @@ type Movement = (typeof movements)[number]
 
 function App() {
   const dialog = useRef<HTMLDialogElement>(null)
+  const guideTrigger = useRef<HTMLElement | null>(null)
+  const movementHeading = useRef<HTMLHeadingElement>(null)
   const [movement, setMovement] = useState<Movement>(movements[0])
   const [ready, setReady] = useState(false)
   const [catalog, setCatalog] = useState<Movement[]>([...movements])
@@ -31,12 +33,12 @@ function App() {
 
   useEffect(() => {
     const controller = new AbortController()
+    let mounted = true
+    const timeout = window.setTimeout(() => controller.abort(), 5000)
 
     async function loadCatalog() {
       try {
-        const response = await fetch('/api/info', {
-          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(5000)]),
-        })
+        const response = await fetch('/api/info', { signal: controller.signal })
         if (!response.ok) throw new Error('Movement catalog request failed')
 
         const data: { movements?: unknown } = await response.json()
@@ -46,19 +48,26 @@ function App() {
         const available = movements.filter((item) => names.has(item.name))
         if (available.length === 0) throw new Error('No supported movements returned')
 
+        if (!mounted) return
         setCatalog(available)
-        setMovement((selected) => available.includes(selected) ? selected : available[0])
         setCatalogStatus('live')
       } catch {
-        if (!controller.signal.aborted) setCatalogStatus('offline')
+        if (mounted) setCatalogStatus('offline')
+      } finally {
+        window.clearTimeout(timeout)
       }
     }
 
     void loadCatalog()
-    return () => controller.abort()
+    return () => {
+      mounted = false
+      window.clearTimeout(timeout)
+      controller.abort()
+    }
   }, [])
 
   function openSetup(selected: Movement) {
+    guideTrigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
     setMovement(selected)
     setReady(false)
     dialog.current?.showModal()
@@ -66,6 +75,7 @@ function App() {
 
   return (
     <>
+      <a className="skip-link" href="#site-content">Skip to content</a>
       <header className="site-header">
         <div className="shell header-inner">
           <a className="brand" href="#" aria-label="Red Dead Lift home">
@@ -75,13 +85,13 @@ function App() {
             <a href="#movements">Movements</a>
             <a className="assessment-nav-link" href="/assessment">Assessment <ArrowUpRight size={13} aria-hidden="true" /></a>
           </nav>
-          <button className="button button-outline" onClick={() => openSetup(movement)}>
+          <button className="button button-outline" onClick={() => openSetup(catalog.includes(movement) ? movement : catalog[0])}>
             Try the demo <ArrowUpRight size={16} />
           </button>
         </div>
       </header>
 
-      <main>
+      <main id="site-content" tabIndex={-1}>
         <section className="hero">
           <div className="shell hero-inner">
             <div className="hero-copy">
@@ -89,7 +99,7 @@ function App() {
               <h1>Red Dead<br /><em>Lift.</em></h1>
             </div>
             <figure className="hero-visual">
-              <img src="/frontier-deadlift.webp" alt="Illustration of a frontier lifter gripping a barbell at sundown" width="1500" height="1000" fetchPriority="high" />
+              <img src="/frontier-deadlift.webp" srcSet="/frontier-deadlift-480.webp 480w, /frontier-deadlift-768.webp 768w, /frontier-deadlift-1152.webp 1152w, /frontier-deadlift.webp 1500w" sizes="(max-width: 780px) 100vw, 65vw" alt="Illustration of a frontier lifter gripping a barbell at sundown" width="1500" height="1000" fetchPriority="high" />
               <span className="frame-corner top-right" />
               <span className="frame-corner bottom-right" />
               <figcaption><ScanLine size={17} /> Deadlift <span>Side view</span></figcaption>
@@ -100,7 +110,7 @@ function App() {
                 <a className="button button-accent" href="/assessment">
                   Open assessment <ArrowRight size={18} aria-hidden="true" />
                 </a>
-                <button className="button button-outline" onClick={() => openSetup(movement)}>
+                <button className="button button-outline" onClick={() => openSetup(catalog.includes(movement) ? movement : catalog[0])}>
                   Try the setup demo
                 </button>
               </div>
@@ -110,7 +120,7 @@ function App() {
 
         <section className="shell movements" id="movements">
           <p className="eyebrow section-label"><Crosshair size={16} /> Movement library</p>
-          <h2>Choose your movement.</h2>
+          <h2 ref={movementHeading} tabIndex={-1}>Choose your movement.</h2>
           <p>Pick an exercise to see its camera setup.</p>
           <p className="catalog-status" role="status">
             {catalogStatus === 'loading' && 'Loading the movement catalog…'}
@@ -140,7 +150,7 @@ function App() {
             <ol>
               <li><strong>Choose an exercise</strong><span>Open the setup guide for the movement you plan to record.</span></li>
               <li><strong>Check your framing</strong><span>Use the movement-specific cue and leave room for the full range of motion.</span></li>
-              <li><strong>Review your setup</strong><span>Try the framing checklist without recording or scoring.</span><button className="guide-action" onClick={() => openSetup(movement)}>Open setup guide <ArrowRight size={16} aria-hidden="true" /></button></li>
+              <li><strong>Review your setup</strong><span>Try the framing checklist without recording or scoring.</span><button className="guide-action" onClick={() => openSetup(catalog.includes(movement) ? movement : catalog[0])}>Open setup guide <ArrowRight size={16} aria-hidden="true" /></button></li>
             </ol>
           </div>
         </section>
@@ -153,12 +163,14 @@ function App() {
         <p>Predict. Prevent. Perform.</p>
       </footer>
 
-      <dialog ref={dialog} aria-labelledby="setup-title">
+      <dialog ref={dialog} aria-labelledby="setup-title" onClose={() => {
+        if (!guideTrigger.current?.isConnected) movementHeading.current?.focus();
+      }}>
         <form method="dialog" className="dialog-close">
           <button className="icon-button" aria-label="Close setup"><X size={21} /></button>
         </form>
         <div className="setup-heading">
-          <img src={movement.art} alt="" width="66" height="96" />
+          <img src={movement.art} alt="" width="360" height="584" />
           <div>
             <p className="eyebrow section-label"><ScanLine size={16} /> Setup guide</p>
             <h2 id="setup-title">{movement.name} setup</h2>
