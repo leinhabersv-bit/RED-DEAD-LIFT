@@ -1,120 +1,120 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
+import { useRef, useState } from 'react'
+import { Activity, ArrowDown, ArrowRight, ArrowUpRight, Check, Crosshair, Dumbbell, Footprints, ScanLine, X, Zap } from 'lucide-react'
 import './App.css'
 
+const movements = [
+  { name: 'Deadlift', icon: Dumbbell, detail: 'Hip hinge & trunk control', setup: 'Set up sideways to the camera with your entire body and the barbell in frame.' },
+  { name: 'Squat', icon: Activity, detail: 'Depth & lower-body alignment', setup: 'Leave enough room in the frame to stay visible at the top and bottom of the squat.' },
+  { name: 'Lunge', icon: Footprints, detail: 'Balance & single-leg control', setup: 'Keep both feet in frame and leave space to take a full step.' },
+  { name: 'Running', icon: Zap, detail: 'Stride & running mechanics', setup: 'Choose a clear side view with room to capture several strides.' },
+  { name: 'Jump', icon: ArrowUpRight, detail: 'Takeoff & landing mechanics', setup: 'Leave headroom above your standing position and keep the landing area in frame.' },
+] as const
+
+type Movement = (typeof movements)[number]
+
 function App() {
-  const [count, setCount] = useState(0)
+  const dialog = useRef<HTMLDialogElement>(null)
+  const [movement, setMovement] = useState<Movement>(movements[0])
+  const [ready, setReady] = useState(false)
+
+  function openSetup(selected: Movement) {
+    setMovement(selected)
+    setReady(false)
+    dialog.current?.showModal()
+  }
 
   return (
     <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
+      <header className="site-header">
+        <div className="shell header-inner">
+          <a className="brand" href="#" aria-label="Red Dead Lift home">
+            <span className="brand-mark"><Dumbbell size={21} /></span> Red Dead <span>Lift</span>
+          </a>
+          <nav aria-label="Main navigation">
+            <a href="#movements">Movements</a>
+            <a href="#how-it-works">How it works</a>
+          </nav>
+          <button className="button button-outline" onClick={() => openSetup(movement)}>
+            Try the demo <ArrowUpRight size={16} />
+          </button>
         </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+      </header>
 
-      <div className="ticks"></div>
+      <main>
+        <section className="hero">
+          <div className="shell hero-inner">
+            <div className="hero-copy">
+              <p className="eyebrow"><span className="signal" /> Movement assessment</p>
+              <h1>Red Dead<br /><em>Lift.</em></h1>
+              <p className="intro">Five training movements. Learn how to frame each one for a form assessment.</p>
+              <div className="hero-actions">
+                <button className="button button-accent" onClick={() => openSetup(movement)}>
+                  Try the setup demo <ArrowRight size={18} />
+                </button>
+                <a className="explore" href="#movements">Explore movements <ArrowDown size={15} /></a>
+              </div>
+            </div>
+            <figure className="hero-visual">
+              <img src="/frontier-deadlift.webp" alt="Illustration of a frontier lifter gripping a barbell at sundown" fetchPriority="high" />
+              <span className="frame-corner top-right" />
+              <span className="frame-corner bottom-right" />
+              <figcaption><ScanLine size={17} /> Deadlift <span>Side view</span></figcaption>
+            </figure>
+          </div>
+        </section>
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
+        <section className="shell movements" id="movements">
+          <p className="eyebrow section-label"><Crosshair size={16} /> Movement library</p>
+          <h2>Choose your movement.</h2>
+          <p>Pick an exercise to see its camera setup.</p>
+          <div className="movement-grid">
+            {movements.map((item) => (
+              <button key={item.name} className="movement-card" onClick={() => openSetup(item)}>
+                <span className="card-icons"><span className="tile"><item.icon size={24} /></span><ArrowUpRight size={18} /></span>
+                <strong>{item.name}</strong>
+                <span className="movement-detail">{item.detail}</span>
+              </button>
+            ))}
+          </div>
+        </section>
 
-      <div className="ticks"></div>
-      <section id="spacer"></section>
+        <section className="workflow" id="how-it-works">
+          <div className="shell workflow-inner">
+            <div>
+              <p className="eyebrow section-label"><ScanLine size={16} /> How it works</p>
+              <h2>Set up your shot.</h2>
+            </div>
+            <ol>
+              <li><strong>Choose an exercise</strong><span>Open the setup guide for the movement you plan to record.</span></li>
+              <li><strong>Check your framing</strong><span>Use the movement-specific cue and leave room for the full range of motion.</span></li>
+              <li><strong>Review your setup</strong><span>Confirm the framing checklist in the demo. The demo runs without recording or scoring.</span></li>
+            </ol>
+          </div>
+        </section>
+      </main>
+
+      <footer className="shell site-footer">
+        <a className="brand" href="#" aria-label="Red Dead Lift home">
+          <span className="brand-mark"><Dumbbell size={20} /></span> Red Dead <span>Lift</span>
+        </a>
+        <p>Predict. Prevent. Perform.</p>
+      </footer>
+
+      <dialog ref={dialog} aria-labelledby="setup-title">
+        <form method="dialog" className="dialog-close">
+          <button className="icon-button" aria-label="Close setup"><X size={21} /></button>
+        </form>
+        <p className="eyebrow section-label"><ScanLine size={16} /> Setup demo</p>
+        <h2 id="setup-title">{movement.name} setup</h2>
+        <p>{movement.setup}</p>
+        <label className="check-row">
+          <input type="checkbox" checked={ready} onChange={(event) => setReady(event.target.checked)} />
+          I’ve reviewed the camera framing.
+        </label>
+        <p className="setup-status" role="status">
+          {ready ? <><Check size={18} /> Framing checklist complete.</> : 'No camera access is required for this demo.'}
+        </p>
+      </dialog>
     </>
   )
 }
