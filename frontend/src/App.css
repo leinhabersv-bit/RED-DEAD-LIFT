@@ -72,13 +72,22 @@ h2 { font-size: clamp(1.8rem, 3.5vw, 3rem); line-height: 1.12; margin-block: 10p
 .setup-heading { display: flex; align-items: center; gap: 16px; padding-right: 28px; margin-bottom: 16px; }
 .setup-heading img { flex: none; object-fit: cover; border: 1px solid #906543; }
 .setup-heading h2 { margin-bottom: 0; font-size: clamp(1.45rem, 5vw, 2.1rem); }
-.workflow { background: linear-gradient(90deg, #281510f2, #281510d9), url('/frontier-canyon.webp') center 59% / cover #281510; color: var(--cream); padding-block: 53px; border-block: 4px double #b6855f; }
-.workflow-inner { display: grid; grid-template-columns: 1fr 1.2fr; gap: 30px; }
-.workflow .section-label { color: var(--rust); }
-.workflow ol { margin: 0; padding-left: 25px; }
-.workflow li { padding: 9px 0 9px 7px; }
-.workflow li::marker { font: 700 1rem var(--label); color: #f3aa7f; }
-.workflow li span { display: block; color: #f2d9bb; }
+.workflow { background: #321c14; padding-block: clamp(28px, 5vw, 64px); border-block: 4px double #a37856; }
+.workflow-inner { display: grid; grid-template-columns: 1.1fr 1fr; border: 1px solid #ad8c69; }
+.workflow-cover {
+  display: flex; flex-direction: column; justify-content: end;
+  padding: clamp(20px, 4vw, 52px); min-height: 240px; color: var(--cream);
+  background: linear-gradient(0deg, #26110cf5, #26110c60 53%, transparent), url('/frontier-canyon.webp') center / cover;
+}
+.workflow-cover h2 { font-size: clamp(2.4rem, 4.8vw, 4.4rem); margin-bottom: 0; }
+.workflow-cover .section-label { color: #ffc59b; }
+.workflow ol { margin: 0; padding: 15px clamp(20px, 3vw, 42px) 15px clamp(44px, 5vw, 74px); color: var(--ink); background: var(--paper-grain), var(--paper); }
+.workflow li { padding: 16px 0 16px 5px; }
+.workflow li + li { border-top: 1px solid #bea07c; }
+.workflow li::marker { color: var(--red); font: bold 1rem var(--display); }
+.workflow li strong { font: 400 1.05rem var(--display); }
+.workflow li span { display: block; margin-top: 5px; color: var(--muted); }
+.guide-action { display: inline-flex; gap: 9px; align-items: center; min-height: 44px; padding: 0; border: 0; background: transparent; color: #812c1c; font: bold .92rem var(--label); text-decoration: underline; text-underline-offset: 4px; }
 .site-footer p { color: var(--muted); font-size: .87rem; }
 dialog { width: min(495px, calc(100% - 32px)); border: 4px double #a66e50; padding: 31px; color: var(--ink); background: var(--paper-grain), #f9eed7; box-shadow: 5px 6px 0 #1c110e; }
 dialog .setup-status { margin-bottom: 16px; }
@@ -139,7 +148,8 @@ dialog::backdrop { background: #170b08cc; }
   .movement-art { height: 100%; min-height: 105px; aspect-ratio: 3 / 4; }
   .movement-caption { align-content: center; height: 100%; padding: 10px 12px; border-top: 0; border-left: 3px solid #a4472b; }
   .movement-arrow { position: static; margin-right: 10px; }
-  .workflow-inner { grid-template-columns: 1fr; gap: 10px; }
+  .workflow-inner { grid-template-columns: 1fr; }
+  .workflow-cover { min-height: 200px; }
   .site-footer { min-height: 67px; gap: 12px; }
   .site-footer p { text-align: right; }
   dialog { padding: 24px 18px; }
