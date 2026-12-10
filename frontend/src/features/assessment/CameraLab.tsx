@@ -52,6 +52,7 @@ const SKELETON_LINKS: Array<[number, number]> = [
 interface CameraLabProps {
   sessionId: string;
   allowLive: boolean;
+  requiresSession?: boolean;
   diagnostic?: boolean;
   getToken?: TokenProvider;
   movement: Movement;
@@ -63,6 +64,7 @@ interface CameraLabProps {
 export function CameraLab({
   sessionId,
   allowLive,
+  requiresSession = false,
   diagnostic = false,
   getToken,
   movement,
@@ -342,7 +344,7 @@ export function CameraLab({
   }
 
   async function startLiveCamera() {
-    if (finishing || (diagnostic ? !consent : !allowLive || !getToken?.())) return;
+    if (finishing || (diagnostic ? !consent : !allowLive || (requiresSession && !getToken?.()))) return;
     stopAll();
     resetCapture();
     setMode('live');
@@ -424,7 +426,7 @@ export function CameraLab({
         if (tok !== tokenRef.current) return;
         const delta = now - lastTick;
         lastTick = now;
-        if (!diagnostic && !getToken?.()) {
+        if (requiresSession && !getToken?.()) {
           stopAll();
           resetCapture();
           setIsError(true);
@@ -510,7 +512,7 @@ export function CameraLab({
 
   async function handleFinish() {
     if (diagnostic || finishing || !captureIsReviewable(framesRef.current, qualityRef.current)) return;
-    if (mode === 'live' && (!allowLive || !getToken?.())) {
+    if (mode === 'live' && (!allowLive || (requiresSession && !getToken?.()))) {
       stopAll();
       resetCapture();
       setStatusMsg('Your authenticated session ended. Return to screening before retrying.');
@@ -526,7 +528,7 @@ export function CameraLab({
     setFinishing(true);
     const token = tokenRef.current;
     const quality = { ...qualityRef.current };
-    const backend = mode === 'live' && allowLive ? await analyzeCapturedBatch(sessionId, movement, view, captured, ac.signal, getToken).catch(() => null) : null;
+    const backend = mode === 'live' && requiresSession ? await analyzeCapturedBatch(sessionId, movement, view, captured, ac.signal, getToken).catch(() => null) : null;
     if (ac.signal.aborted || token !== tokenRef.current) return;
     setFinishing(false);
 
@@ -671,7 +673,7 @@ export function CameraLab({
               </button>}
               {allowLive && running && !capturing && (
                 <button type="button" className="p3-btn primary" disabled={!calibration.ready || paused} onClick={() => {
-                  if (!calRef.current.ready || !getToken?.()) return;
+                  if (!calRef.current.ready || (requiresSession && !getToken?.())) return;
                   captureStartRef.current = liveClockRef.current;
                   setCapturing(true);
                   setStatusMsg('Capture started. Stop immediately if you experience discomfort.');

@@ -320,7 +320,7 @@ export function EvidenceReport({
             <div className="p3-field-engine">
               <h3>Movement engine</h3>
               {analysis?.outcome === 'abstained' && <p>{analysis.reason} {analysis.retry_hint}</p>}
-              {!analysis && <p>{result.mode === 'synthetic' ? 'Generated landmarks and local measurements only.' : 'P1 analysis unavailable. The local record contains the retained evidence.'}</p>}
+              {!analysis && <p>{result.mode === 'synthetic' ? 'Generated landmarks and local measurements only.' : 'On-device landmark tracking and local measurements.'}</p>}
               {measured && (
                 <>
                   <p>Analysis · {confidence(measured.confidence)}</p>

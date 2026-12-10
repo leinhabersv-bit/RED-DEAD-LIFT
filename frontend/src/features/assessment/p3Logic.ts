@@ -117,7 +117,7 @@ export function validateOnboarding(draft: OnboardingDraft): string | null {
     (draft.consent ? null : 'Confirm consent to local camera-based movement screening.');
 }
 
-export function evaluateLocalSafety(draft: OnboardingDraft): SafetyDecision {
+export function evaluateLocalSafety(draft: OnboardingDraft, dataMode: SafetyDecision['data_mode'] = 'synthetic'): SafetyDecision {
   const now = new Date().toISOString();
   if (draft.urgentSymptoms) {
     return {
@@ -144,10 +144,10 @@ export function evaluateLocalSafety(draft: OnboardingDraft): SafetyDecision {
         message: 'Urgent symptoms reported during pre-screening.',
         action: 'Do not perform movement tests.',
         session_id: null,
-        data_mode: 'synthetic',
+        data_mode: dataMode,
       },
       critical_information_complete: true,
-      data_mode: 'synthetic',
+      data_mode: dataMode,
     };
   }
 
@@ -198,10 +198,10 @@ export function evaluateLocalSafety(draft: OnboardingDraft): SafetyDecision {
         message: 'Assessment paused due to reported symptoms or restrictions.',
         action: 'Review with a professional before testing.',
         session_id: null,
-        data_mode: 'synthetic',
+        data_mode: dataMode,
       },
       critical_information_complete: true,
-      data_mode: 'synthetic',
+      data_mode: dataMode,
     };
   }
 
@@ -225,12 +225,14 @@ export function evaluateLocalSafety(draft: OnboardingDraft): SafetyDecision {
       },
     ],
     reasons: [
-      'Synthetic demo pre-screen passed (no discomfort or restrictions reported). Not clinical clearance.',
+      dataMode === 'real'
+        ? 'No discomfort or restrictions reported. This screening cannot provide clinical clearance.'
+        : 'Synthetic demo pre-screen passed (no discomfort or restrictions reported). Not clinical clearance.',
     ],
     referral: null,
     alert: null,
     critical_information_complete: true,
-    data_mode: 'synthetic',
+    data_mode: dataMode,
   };
 }
 

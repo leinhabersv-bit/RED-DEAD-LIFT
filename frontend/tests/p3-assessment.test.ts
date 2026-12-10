@@ -22,6 +22,8 @@ import {
 } from '../src/features/assessment/p3Logic.ts';
 import type { OnboardingDraft } from '../src/features/assessment/p3Types.ts';
 
+import { submitOnboardingAndSafety } from '../src/features/assessment/p3Api.ts';
+
 const baseDraft: OnboardingDraft = {
   classification: 'non_athlete',
   sport: '',
@@ -35,6 +37,22 @@ const baseDraft: OnboardingDraft = {
   painLevel: 0,
   consent: true,
 };
+
+test('public assessment permits on-device capture only after consent and safety screening', async () => {
+  const ready = await submitOnboardingAndSafety(baseDraft);
+  assert.equal(ready.sourceMode, 'local');
+  assert.equal(ready.screening, null);
+  assert.equal(ready.safety.data_mode, 'real');
+  assert.equal(isMovementAllowed(ready.safety, 'squat'), true);
+  assert.equal(isMovementAllowed(ready.safety, 'running'), false);
+
+  const restricted = await submitOnboardingAndSafety({ ...baseDraft, restrictions: 'No lifting' });
+  assert.equal(isMovementAllowed(restricted.safety, 'squat'), false);
+  const urgent = await submitOnboardingAndSafety({ ...baseDraft, urgentSymptoms: true, consent: false });
+  assert.equal(urgent.safety.status, 'urgent');
+  assert.deepEqual(urgent.safety.permitted_movements, []);
+  await assert.rejects(submitOnboardingAndSafety({ ...baseDraft, consent: false }), /consent/i);
+});
 
 test('validateOnboarding enforces consent, athlete sport, and pain regions', () => {
   assert.ok(validateOnboarding({ ...baseDraft, consent: false }));

@@ -30,12 +30,13 @@ export async function submitOnboardingAndSafety(
   getToken?: TokenProvider,
   signal?: AbortSignal,
 ): Promise<AssessmentBundle> {
-  const local = evaluateLocalSafety(draft);
-  const fallback: AssessmentBundle = { safety: local, screening: null, sourceMode: 'synthetic_fallback' };
-  if (local.status === 'urgent') return fallback;
+  const local = evaluateLocalSafety(draft, 'real');
+  const localBundle: AssessmentBundle = { safety: local, screening: null, sourceMode: 'local' };
+  if (local.status === 'urgent') return localBundle;
   const invalid = validateOnboarding(draft);
   if (invalid) throw new Error(invalid);
-  if (local.status !== 'eligible' && local.status !== 'caution') return fallback;
+  if (!getToken?.() || (local.status !== 'eligible' && local.status !== 'caution')) return localBundle;
+  const fallback: AssessmentBundle = { safety: evaluateLocalSafety(draft), screening: null, sourceMode: 'synthetic_fallback' };
   const client = getClient(getToken);
   const dataMode = 'real' as const;
 
@@ -120,7 +121,7 @@ export async function submitOnboardingAndSafety(
     }
   }
 
-  // Offline or unauthenticated: synthetic playback only.
+  // A failed authenticated screening can only fall back to the synthetic flow.
   return fallback;
 }
 
