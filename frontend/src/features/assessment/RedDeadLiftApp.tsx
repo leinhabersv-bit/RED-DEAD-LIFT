@@ -53,7 +53,13 @@ function makeLocalId() {
 
 type Screen = 0 | 1 | 2 | 3 | 4 | 5;
 
-export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) {
+export function RedDeadLiftApp({
+  getToken,
+  onGoHome,
+}: {
+  getToken?: TokenProvider;
+  onGoHome?: () => void;
+} = {}) {
   const [preferredMovement] = useState(() => {
     const requested = new URLSearchParams(window.location.search).get('movement');
     return MOVEMENTS_META.find(item => item.id === requested);
@@ -196,7 +202,18 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
             <span className="p3-brand-badge"><Dumbbell size={21} aria-hidden="true" /></span>
             <span className="p3-brand-text">Red Dead <span>Lift</span></span>
           </button>
-          <a className="p3-home-link" href="/"><ArrowLeft size={16} aria-hidden="true" /> Home</a>
+          <a
+            className="p3-home-link"
+            href="/"
+            onClick={(event) => {
+              if (onGoHome && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+                event.preventDefault();
+                onGoHome();
+              }
+            }}
+          >
+            <ArrowLeft size={16} aria-hidden="true" /> Home
+          </a>
         </div>
       </header>
 
@@ -286,6 +303,39 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
                 <div className="p3-actions">
                   <button type="button" className="p3-btn primary" onClick={() => navigate(1)}>
                     Begin camera assessment <ArrowRight size={16} aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    className="p3-btn"
+                    onClick={() => {
+                      const demoDraft = { ...INITIAL_DRAFT, consent: true };
+                      setDraft(demoDraft);
+                      setLocalId(makeLocalId());
+                      setBundle({
+                        safety: {
+                          id: 'demo-eligible',
+                          status: 'eligible',
+                          assessed_at: new Date().toISOString(),
+                          session_id: null,
+                          permitted_movements: ['squat', 'lunge', 'deadlift', 'running', 'jump'],
+                          restricted_movements: [],
+                          restrictions: [],
+                          reasons: ['Synthetic demo mode selected. Complete screening before real physical testing.'],
+                          referral: null,
+                          alert: null,
+                          critical_information_complete: true,
+                          data_mode: 'synthetic',
+                        },
+                        screening: null,
+                        sourceMode: 'local',
+                      });
+                      setMovement('squat');
+                      setView('side');
+                      setUnlocked(4);
+                      setScreen(4);
+                    }}
+                  >
+                    Demo Squat Lab
                   </button>
                 </div>
                 <button type="button" className="p3-camera-link" onClick={() => setCameraCheck(true)}>
@@ -441,7 +491,17 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
       </main>
 
       <footer className="p3-wrap p3-footer">
-        <a href="/">Red Dead Lift Frontier</a>
+        <a
+          href="/"
+          onClick={(event) => {
+            if (onGoHome && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+              event.preventDefault();
+              onGoHome();
+            }
+          }}
+        >
+          Red Dead Lift Frontier
+        </a>
         <span>Movement screening prototype</span>
       </footer>
     </div>

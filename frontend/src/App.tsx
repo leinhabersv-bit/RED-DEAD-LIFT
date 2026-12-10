@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
-import { BrowserRouter, Link, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Link, Route, Routes, useNavigate } from 'react-router-dom'
 import { ArrowRight, ArrowUpRight, Check, Crosshair, Dumbbell, ScanLine, X } from 'lucide-react'
 import hingeArt from './features/assessment/art/movement-hinge.webp'
 import squatArt from './features/assessment/art/movement-squat.webp'
@@ -131,7 +131,7 @@ function App() {
           <div className="movement-grid">
             {catalog.map((item) => (
               <button key={item.name} className="movement-card" onClick={() => openSetup(item)}>
-                <img className="movement-art" src={item.art} alt="" loading="lazy" />
+                <img className="movement-art" src={item.art} alt="" width={360} height={480} loading="lazy" decoding="async" />
                 <span className="movement-caption">
                   <strong>{item.name}</strong>
                   <span className="movement-detail">{item.detail}</span>
@@ -193,18 +193,20 @@ function App() {
   )
 }
 
+function AssessmentRoute() {
+  const navigate = useNavigate()
+  return (
+    <Suspense fallback={<main className="shell"><p role="status">Loading assessment…</p></main>}>
+      <Assessment onGoHome={() => navigate('/')} />
+    </Suspense>
+  )
+}
+
 export default function Site() {
   return (
     <BrowserRouter>
       <Routes>
-        <Route
-          path="/assessment"
-          element={
-            <Suspense fallback={<main className="shell"><p role="status">Loading assessment…</p></main>}>
-              <Assessment />
-            </Suspense>
-          }
-        />
+        <Route path="/assessment" element={<AssessmentRoute />} />
         <Route path="*" element={<App />} />
       </Routes>
     </BrowserRouter>

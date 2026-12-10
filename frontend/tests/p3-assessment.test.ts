@@ -5,6 +5,7 @@ import {
   appendReplay,
   captureQualityPercent,
   captureIsReviewable,
+  estimateKneeAnglePreview,
   evaluateLocalSafety,
   inspectCapture,
   isMovementAllowed,
@@ -377,4 +378,11 @@ test('5 red flags & clearanceStatus enforce safety holds and reviewCapturedRepla
   } finally {
     globalThis.fetch = origFetch;
   }
+});
+
+test('estimateKneeAnglePreview computes side-view projected knee angle and withholds front view', () => {
+  const squatBottom = sampleSquatPose(1.5);
+  const angle = estimateKneeAnglePreview(squatBottom, 'side', 400 / 250, 'left');
+  assert.ok(angle !== null && angle > 40 && angle < 170);
+  assert.equal(estimateKneeAnglePreview(squatBottom, 'front', 400 / 250, null), null);
 });

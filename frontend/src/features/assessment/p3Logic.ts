@@ -392,3 +392,36 @@ export function inspectPosition(points: NormalizedPoint[], view: LocalView, aspe
       : null,
   };
 }
+
+export function estimateKneeAnglePreview(
+  landmarks: readonly NormalizedPoint[],
+  view: LocalView,
+  aspect: number,
+  lockedSide?: 'left' | 'right' | null,
+): number | null {
+  if (view !== 'side' || !Number.isFinite(aspect) || aspect <= 0) return null;
+  const ids =
+    lockedSide === 'right'
+      ? [24, 26, 28]
+      : lockedSide === 'left'
+        ? [23, 25, 27]
+        : pointQuality(landmarks[23]) >= pointQuality(landmarks[24])
+          ? [23, 25, 27]
+          : [24, 26, 28];
+  const [hip, knee, ankle] = ids.map((id) => landmarks[id]);
+  if (
+    pointQuality(hip) < MIN_VISIBILITY ||
+    pointQuality(knee) < MIN_VISIBILITY ||
+    pointQuality(ankle) < MIN_VISIBILITY
+  ) {
+    return null;
+  }
+  const u = [(hip.x - knee.x) * aspect, hip.y - knee.y];
+  const v = [(ankle.x - knee.x) * aspect, ankle.y - knee.y];
+  const denom = Math.hypot(u[0], u[1]) * Math.hypot(v[0], v[1]);
+  if (denom < 1e-6) return null;
+  return Math.round(
+    (Math.acos(Math.max(-1, Math.min(1, (u[0] * v[0] + u[1] * v[1]) / denom))) * 180) /
+      Math.PI,
+  );
+}
