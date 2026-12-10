@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { ArrowLeft, ArrowRight, Dumbbell, ScanLine } from 'lucide-react';
 import type { Movement } from '../../types/contracts.ts';
 import { OnboardingFlow } from '../onboarding/OnboardingFlow.tsx';
 import { CameraLab } from './CameraLab.tsx';
@@ -147,56 +148,26 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
   return (
     <div className="p3-root">
       <header className="p3-topbar">
-        <div
-          className="p3-wrap"
-          style={{
-            width: '100%',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 16,
-          }}
-        >
-          <button
-            type="button"
-            className="p3-brand"
-            aria-label="Return to landing page"
-            onClick={() => navigate(0)}
-          >
-            <span className="p3-brand-badge" aria-hidden="true">
-              <svg viewBox="0 0 36 36" width="26" height="26">
-                <circle cx="18" cy="18" r="14" fill="#FFB900" />
-                <path
-                  d="M8 25L15 12 20 19 27 9 30 23"
-                  fill="none"
-                  stroke="#0D0B0A"
-                  strokeWidth="3.2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-                <circle cx="20" cy="19" r="3" fill="#D40810" />
-              </svg>
-            </span>
-            <span className="p3-brand-text">
-              RED DEAD Lift<small>Catch the flaw before the fall</small>
-            </span>
+        <div className="p3-wrap p3-topbar-inner">
+          <button type="button" className="p3-brand" aria-label="Assessment overview" onClick={() => navigate(0)}>
+            <span className="p3-brand-badge"><Dumbbell size={21} aria-hidden="true" /></span>
+            <span className="p3-brand-text">Red Dead <span>Lift</span></span>
           </button>
-
-          <a className="p3-pill" href="/">Home</a>
+          <a className="p3-home-link" href="/"><ArrowLeft size={16} aria-hidden="true" /> Home</a>
         </div>
       </header>
 
       <div className="p3-disclaimer">
         <div className="p3-wrap">
           <span>
-            <strong className="p3-gold">PREVENTIVE SCREENING PROTOTYPE</strong> — Local browser
-            processing only. Not medical diagnosis or return-to-sport clearance.
+            <strong className="p3-gold">Movement screening prototype.</strong>{' '}
+            No diagnosis or return-to-sport clearance.
           </span>
-          <span className="p3-mono">PRIVACY-FIRST / ZERO RAW VIDEO UPLOAD</span>
+          <span>Camera video stays on your device.</span>
         </div>
       </div>
 
-      <nav className="p3-nav" aria-label="Assessment steps">
+      {chapter !== 0 && <nav className="p3-nav" aria-label="Assessment steps">
         <div className="p3-wrap p3-nav-rail" ref={navRef}>
           {[
             { id: 0 as const, num: '00', label: 'Overview' },
@@ -218,74 +189,59 @@ export function RedDeadLiftApp({ getToken }: { getToken?: TokenProvider } = {}) 
             </button>
           ))}
         </div>
-      </nav>
+      </nav>}
 
       <main className="p3-wrap p3-stage-main" data-chapter={chapter} ref={mainRef} tabIndex={-1}>
         <div key={chapter} className="p3-ink-wipe" aria-hidden="true" />
         {screen === 0 && !cameraCheck && (
           <section className="p3-screen" aria-label="Landing overview">
             <div className="p3-poster">
-              <div className="p3-poster-copy">
-                <span className="p3-poster-kicker">THE MOVEMENT FIELD GUIDE</span>
-                <h1 className="p3-poster-title">
-                  RED DEAD<span>LIFT</span>
-                </h1>
-                <div className="p3-poster-tag">Catch the flaw before the fall.</div>
-                <p className="p3-poster-desc">
-                  Use your camera to screen movement, check tracking quality and review the joint landmarks behind each observation.
-                </p>
-                <div className="p3-actions" style={{ marginTop: 0 }}>
-                  <button
-                    type="button"
-                    className="p3-btn primary"
-                    onClick={() => {
-                      navigate(1);
-                    }}
-                  >
-                    Begin Assessment ↗
+              <div className="p3-poster-heading">
+                <p className="p3-poster-kicker"><ScanLine size={17} aria-hidden="true" /> Movement field guide</p>
+                <h1 className="p3-poster-title">Movement <span>assessment.</span></h1>
+              </div>
+              <figure className="p3-poster-art">
+                <img
+                  src={rider}
+                  srcSet={`${riderSmall} 480w, ${riderMedium} 768w, ${riderLaptop} 1152w, ${rider} 1536w`}
+                  sizes="(max-width: 780px) 100vw, (max-width: 1540px) 64vw, 940px"
+                  width={1536}
+                  height={1024}
+                  alt="Illustration of a rider against a red canyon sunset"
+                  fetchPriority="high"
+                />
+              </figure>
+              <div className="p3-poster-details">
+                <p>Check your camera setup, explore a guided assessment, or review a sample squat without using your camera.</p>
+                <div className="p3-actions">
+                  <button type="button" className="p3-btn primary" onClick={() => navigate(1)}>
+                    Begin assessment <ArrowRight size={16} aria-hidden="true" />
                   </button>
-                  <button type="button" className="p3-btn" onClick={handleQuickDemo}>
-                    Try Demo
-                  </button>
+                  <button type="button" className="p3-btn" onClick={handleQuickDemo}>Try demo</button>
                 </div>
                 <button type="button" className="p3-camera-link" onClick={() => setCameraCheck(true)}>
                   Check camera setup
                 </button>
               </div>
-              <div className="p3-poster-art" aria-hidden="true">
-                <img
-                  src={rider}
-                  srcSet={`${riderSmall} 480w, ${riderMedium} 768w, ${riderLaptop} 1152w, ${rider} 1536w`}
-                  sizes="(max-width: 760px) calc(100vw - 32px), (max-width: 1000px) calc(100vw - 64px), (max-width: 1380px) 960px, (max-width: 1540px) calc(69vw - 44px), 1020px"
-                  width={1536}
-                  height={1024}
-                  alt=""
-                  fetchPriority="high"
-                />
-              </div>
             </div>
 
-            <div className="p3-protocol-strip">
-              <div>
-                <div>
-                  <strong>Safety-First Screening</strong>
-                  <p>Conservative pre-screen blocks testing immediately on pain or urgent flags.</p>
-                </div>
-              </div>
-              <div>
-                <div>
-                  <strong>Calibrated Live Tracking</strong>
-                  <p>MediaPipe pose landmarks with continuous visibility &amp; framing gates.</p>
-                </div>
-              </div>
-              <div>
-                <div>
-                  <strong>Explainable Evidence</strong>
-                  <p>Every observation links to recorded frames, joint angles &amp; timestamps.</p>
-                </div>
-              </div>
-            </div>
-
+            <section className="p3-protocol" aria-labelledby="assessment-guide-title">
+              <h2 id="assessment-guide-title">How assessment works</h2>
+              <ol className="p3-protocol-strip">
+                <li>
+                  <h3>Screen first</h3>
+                  <p>Review symptoms and restrictions before choosing a movement.</p>
+                </li>
+                <li>
+                  <h3>Check your framing</h3>
+                  <p>Check lighting, camera angle, and whether your whole body is in view.</p>
+                </li>
+                <li>
+                  <h3>Review the evidence</h3>
+                  <p>Use the synthetic demo to replay a squat and inspect its landmarks.</p>
+                </li>
+              </ol>
+            </section>
           </section>
         )}
 
