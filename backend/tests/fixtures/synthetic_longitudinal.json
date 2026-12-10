@@ -1,0 +1,13 @@
+{
+  "conditions": {"protocol": "bodyweight_v1", "camera_view": "side", "scoring_version": "pose_v1"},
+  "baseline": {"score": 62, "degree_value": 78, "asymmetry_percent": 14, "repetition_consistency_percent": 72},
+  "reassessment": {"score": 91, "degree_value": 86, "asymmetry_percent": 8, "repetition_consistency_percent": 88},
+  "symptom_series": [
+    {"region": "knee", "side": "left", "days_ago": [12, 5, 0], "intensities": [1, 3, 6], "status": "worsening"},
+    {"region": "knee", "side": "right", "days_ago": [6, 3, 0], "intensities": [6, 4, 2], "status": "improving"},
+    {"region": "ankle", "side": "left", "days_ago": [12, 5, 0], "intensities": [2, 2, 2], "status": "persistent"},
+    {"region": "hip", "side": "right", "days_ago": [4, 2, 0], "intensities": [1, 2, 1], "status": "stable"},
+    {"region": "wrist", "side": "left", "days_ago": [1], "intensities": [0], "status": "insufficient_data"}
+  ],
+  "practice_completion_percent": [100, 50]
+}

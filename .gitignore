@@ -20,4 +20,5 @@ coverage/
 # Private data
 data/private/
 recordings/
+/output/pdf/
 

@@ -15,6 +15,12 @@
 - [Database migration and local validation plan](docs/DATABASE_MIGRATION_PLAN.md)
 - [Database and private Storage security matrix](docs/DATABASE_SECURITY_MATRIX.md)
 
+- [Personalization and user intelligence API](docs/user-intelligence-api.md)
+- [Screening and movement guidance API](docs/movement-guidance-api.md)
+- [Longitudinal progress API](docs/longitudinal-progress-api.md)
+- [Coaching and voice integration](docs/external-ai-integration.md)
+- [Assessment PDF downloads](docs/reports-api.md)
+
 ## Mock development quick start
 
 Use [the platform-specific commands](docs/MOCK_DEVELOPMENT.md#start-from-the-repository-root)
