@@ -97,7 +97,7 @@ export function AccountAssessment({
           </>
         ) : (
           <form className="p3-panel p3-paper p3-account-form" onSubmit={signIn}>
-            <label className="p3-field">Email<input name="email" type="email" autoComplete="email" required /></label>
+            <label className="p3-field">Email<input name="email" type="email" autoComplete="email" spellCheck={false} required /></label>
             <label className="p3-field">Password<input name="password" type="password" autoComplete="current-password" required /></label>
             {note && <p role="status">{note}</p>}
             <div className="p3-actions">

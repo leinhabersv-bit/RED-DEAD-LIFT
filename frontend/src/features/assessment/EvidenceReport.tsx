@@ -405,7 +405,7 @@ export function EvidenceReport({
                 }}
               >
                 <FileDown size={16} aria-hidden="true" />{' '}
-                {pdfBusy ? 'Downloading PDF...' : 'Download PDF Report'}
+                {pdfBusy ? 'Downloading PDF…' : 'Download PDF Report'}
               </button>
               <button
                 type="button"

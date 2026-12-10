@@ -8,6 +8,7 @@ import {
   CAPTURE_LIMIT_MS,
   captureIsReviewable,
   captureQualityPercent,
+  estimateKneeAnglePreview,
   inspectCapture,
   inspectPosition,
   MOVEMENTS_META,
@@ -90,6 +91,8 @@ export function CameraLab({
   const [framesCount, setFramesCount] = useState(0);
   const [captureQuality, setCaptureQuality] = useState<number | null>(null);
   const [reviewable, setReviewable] = useState(false);
+  const [previewAngle, setPreviewAngle] = useState<number | null>(null);
+  const [perfTelemetry, setPerfTelemetry] = useState<{ fps: number; inferMs: number } | null>(null);
   const [statusMsg, setStatusMsg] = useState(
     diagnostic ? 'Grant consent to check your camera and landmark visibility.' : 'Enable the camera when you are ready to calibrate.',
   );
@@ -99,6 +102,8 @@ export function CameraLab({
   const framesRef = useRef<LocalFrame[]>([]);
   const calRef = useRef<CalibrationState>({ since: null, last: null, ready: false, progress: 0 });
   const lastSampleAtRef = useRef(0);
+  const lastHudSyncRef = useRef(0);
+  const perfStatsRef = useRef({ lastFrameMs: 0, emaDeltaMs: 0, emaInferMs: 0 });
 
   const meta = MOVEMENTS_META.find((m) => m.id === movement);
 
@@ -160,45 +165,92 @@ export function CameraLab({
     setFramesCount(0);
     setCaptureQuality(null);
     setReviewable(false);
+    setPreviewAngle(null);
+    setPerfTelemetry(null);
+    lastHudSyncRef.current = 0;
+    perfStatsRef.current = { lastFrameMs: 0, emaDeltaMs: 0, emaInferMs: 0 };
     setIsError(false);
   }
 
-  function handleProcessedFrame(pts: NormalizedPoint[], elapsedMs: number, aspect: number, dim: boolean) {
+  function handleProcessedFrame(
+    pts: NormalizedPoint[],
+    elapsedMs: number,
+    aspect: number,
+    dim: boolean,
+    inferMs = 0,
+  ) {
+    const nowWall = performance.now();
+    const ps = perfStatsRef.current;
+    if (ps.lastFrameMs > 0) {
+      const dt = Math.max(8, nowWall - ps.lastFrameMs);
+      ps.emaDeltaMs = ps.emaDeltaMs ? ps.emaDeltaMs * 0.8 + dt * 0.2 : dt;
+    }
+    ps.lastFrameMs = nowWall;
+    if (inferMs > 0) {
+      ps.emaInferMs = ps.emaInferMs ? ps.emaInferMs * 0.8 + inferMs * 0.2 : inferMs;
+    }
+
     const dynamicCapture = movement === 'running' || movement === 'jump';
     const insp = inspectCapture(pts, view, dynamicCapture ? null : sideRef.current);
     const position = inspectPosition(pts, view, aspect);
     const issue = dim ? 'Too dark for reliable tracking. Light yourself from the camera side.' : position.guidance;
-    setInspection(insp);
-    setGuidance(issue ?? (!insp.usable ? 'Keep every listed joint fully visible and inside the frame.' : ''));
-    setOrientation(position.orientation);
     const captureStart = captureStartRef.current;
+    const prevReady = calRef.current.ready;
     const nextCal = dynamicCapture && captureStart !== null && calRef.current.ready
       ? calRef.current
       : nextCalibration(calRef.current, elapsedMs, issue ? 0 : insp.quality);
     const accepted = nextCal.ready && !issue && insp.usable;
     if (nextCal.ready && insp.side && sideRef.current === null) sideRef.current = insp.side;
     calRef.current = nextCal;
+
+    let nextReviewable = false;
+    let captureElapsed = 0;
+    if (!diagnostic && captureStart !== null) {
+      qualityRef.current.observed += 1;
+      captureElapsed = elapsedMs - captureStart;
+      if (accepted) qualityRef.current.accepted += 1;
+      if (accepted && captureElapsed - lastSampleAtRef.current >= 80) {
+        lastSampleAtRef.current = captureElapsed;
+        framesRef.current = appendReplay(framesRef.current, {
+          timestamp_ms: Math.round(captureElapsed),
+          capturedAt: new Date().toISOString(),
+          landmarks: pts,
+          aspect,
+          angle: null,
+          phase: 'UNKNOWN',
+        });
+      }
+      nextReviewable = captureIsReviewable(framesRef.current, qualityRef.current);
+    }
+
+    // Throttle React HUD state updates to ~5 Hz unless calibration/reviewable state transitions
+    const stateTransitioned = prevReady !== nextCal.ready || nextReviewable !== reviewable;
+    if (!stateTransitioned && nowWall - lastHudSyncRef.current < 200) {
+      return;
+    }
+    lastHudSyncRef.current = nowWall;
+
+    setInspection(insp);
+    setGuidance(issue ?? (!insp.usable ? 'Keep every listed joint fully visible and inside the frame.' : ''));
+    setOrientation(position.orientation);
     setCalibration(nextCal);
+    setPreviewAngle(
+      nextCal.ready && !issue
+        ? estimateKneeAnglePreview(pts, view, aspect, sideRef.current)
+        : null,
+    );
+    if (ps.emaDeltaMs > 0) {
+      setPerfTelemetry({
+        fps: Math.min(60, Math.round(1000 / ps.emaDeltaMs)),
+        inferMs: Math.round(ps.emaInferMs),
+      });
+    }
     if (diagnostic || captureStart === null) return;
 
-    qualityRef.current.observed += 1;
-    const captureElapsed = elapsedMs - captureStart;
     setElapsedSec(Math.floor(captureElapsed / 1000));
-    if (accepted) qualityRef.current.accepted += 1;
-    if (accepted && captureElapsed - lastSampleAtRef.current >= 80) {
-      lastSampleAtRef.current = captureElapsed;
-      framesRef.current = appendReplay(framesRef.current, {
-        timestamp_ms: Math.round(captureElapsed),
-        capturedAt: new Date().toISOString(),
-        landmarks: pts,
-        aspect,
-        angle: null,
-        phase: 'UNKNOWN',
-      });
-      setFramesCount(framesRef.current.length);
-    }
+    setFramesCount(framesRef.current.length);
     setCaptureQuality(captureQualityPercent(qualityRef.current.observed, qualityRef.current.accepted));
-    setReviewable(captureIsReviewable(framesRef.current, qualityRef.current));
+    setReviewable(nextReviewable);
   }
 
   async function startLiveCamera() {
@@ -315,13 +367,15 @@ export function CameraLab({
                 }
                 dim = luminance / (pixels.length / 4) < 40;
               }
-              return detector.detectForVideo(v, now);
+              const t0 = performance.now();
+              const out = detector.detectForVideo(v, now);
+              return { out, inferMs: performance.now() - t0 };
             }
             catch { stopAll(); resetCapture(); setIsError(true); setStatusMsg('Pose tracking failed. Retry capture.'); return null; }
           })();
           if (!res) return;
           lastFresh = performance.now();
-          const rawPts = res.landmarks[0] ?? [];
+          const rawPts = res.out.landmarks[0] ?? [];
           const normalized: NormalizedPoint[] = rawPts.map((pt) => ({
             x: pt.x,
             y: pt.y,
@@ -336,6 +390,7 @@ export function CameraLab({
             activeElapsed,
             (v.videoWidth || 640) / (v.videoHeight || 480),
             dim,
+            res.inferMs,
           );
         } else if (now - lastFresh > 2000) {
           stopAll();
@@ -570,6 +625,8 @@ export function CameraLab({
               )}
               <span className="p3-hud-tl">
                 {diagnostic ? 'CHECK' : demoActive ? 'DEMO' : running ? 'LIVE' : 'STANDBY'} · {view.toUpperCase()} VIEW
+                {perfTelemetry ? ` · ${perfTelemetry.fps} FPS` : ''}
+                {perfTelemetry && perfTelemetry.inferMs > 0 ? ` (${perfTelemetry.inferMs}ms)` : ''}
               </span>
               <span className="p3-hud-br">
                 {calibration.ready ? 'CALIBRATION: LOCKED' : running ? `CALIBRATING ${calibration.progress}%` : 'AWAITING CAPTURE'}
@@ -586,12 +643,16 @@ export function CameraLab({
                 <strong>{activeSideLabel}</strong>
               </div>
               <div className="p3-telemetry-cell">
-                <span className="p3-cap">Retained Frames</span>
-                <strong className="p3-mono">{retainedFramesLabel}</strong>
+                <span className="p3-cap">{view === 'side' ? 'Live Knee Preview' : 'Retained Frames'}</span>
+                <strong className="p3-mono">
+                  {view === 'side'
+                    ? (previewAngle !== null ? `${previewAngle}°` : retainedFramesLabel)
+                    : retainedFramesLabel}
+                </strong>
               </div>
               <div className="p3-telemetry-cell">
-                <span className="p3-cap">Quality %</span>
-                <strong className="p3-mono">{qualityLabel}</strong>
+                <span className="p3-cap">Quality / Frames</span>
+                <strong className="p3-mono">{qualityLabel} · {retainedFramesLabel}</strong>
               </div>
             </div>
 
@@ -616,14 +677,14 @@ export function CameraLab({
               >
                 {framesCount > 0 && !reviewable ? 'Retry capture' : isError ? 'Retry Camera' : 'Enable Live Camera'}
               </button>}
-              {!diagnostic && (
+              {(!diagnostic || consent) && (
                 <button
                   type="button"
                   className="p3-btn"
                   disabled={running || finishing}
                   onClick={startSyntheticDemo}
                 >
-                  Run Synthetic Squat Demo
+                  {diagnostic ? 'Test Synthetic Framing' : 'Run Synthetic Squat Demo'}
                 </button>
               )}
               {allowLive && running && !capturing && (
@@ -712,7 +773,7 @@ export function CameraLab({
             <div className="p3-cal-bar" role="progressbar" aria-label="Camera calibration" aria-valuenow={calibration.progress} aria-valuemin={0} aria-valuemax={100}>
               <div
                 className={`p3-cal-fill ${calibration.ready ? 'ready' : ''}`}
-                style={{ width: `${calibration.progress}%` }}
+                style={{ transform: `scaleX(${calibration.progress / 100})` }}
               />
             </div>
 

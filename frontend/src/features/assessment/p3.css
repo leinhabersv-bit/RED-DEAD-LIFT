@@ -784,9 +784,12 @@
 }
 
 .p3-cal-fill {
+  width: 100%;
   height: 100%;
   background: var(--gold);
-  transition: width 0.15s;
+  transform-origin: left center;
+  transform: scaleX(0);
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), background-color 220ms ease;
 }
 
 .p3-cal-fill.ready {
@@ -964,7 +967,11 @@
 .p3-chart button[aria-pressed="true"] { background: var(--gold); }
 
 @media (prefers-reduced-motion: no-preference) {
-  .p3-screen { animation: none; }
+  .p3-screen { animation: p3ScreenReveal 240ms cubic-bezier(0.25, 1, 0.5, 1) both; }
+  @keyframes p3ScreenReveal {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
   .p3-screen-head { position: relative; }
   .p3-screen-head::after {
     content: '';
@@ -973,10 +980,17 @@
     height: 3px;
     background: linear-gradient(90deg, #d40810, #d85b20, transparent);
     transform-origin: left;
-    animation: p3ChapterWipe 520ms ease-out both;
+    animation: p3ChapterWipe 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
     pointer-events: none;
   }
   @keyframes p3ChapterWipe { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+  .p3-pill.live {
+    animation: p3LivePulse 2.2s ease-in-out infinite;
+  }
+  @keyframes p3LivePulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(92, 184, 116, 0.35); }
+    50% { box-shadow: 0 0 0 6px rgba(92, 184, 116, 0); }
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2136,6 +2150,46 @@
 .p3-workbench-aside > .p3-panel.p3-paper .p3-metric-box strong {
   color: #2e1912;
   font-size: 1.15rem;
+}
+
+.p3-root :is(button, a, input, select) {
+  touch-action: manipulation;
+}
+
+.p3-root :is(h1, h2, h3) {
+  text-wrap: balance;
+}
+
+.p3-root .p3-mono,
+.p3-root .p3-metric-box strong,
+.p3-root .p3-pain-num,
+.p3-root .p3-timer-pill {
+  font-variant-numeric: tabular-nums;
+}
+
+.p3-btn {
+  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease, color 160ms ease;
+}
+
+.p3-btn:enabled:hover {
+  transform: translateY(-1px);
+}
+
+.p3-btn:enabled:active {
+  transform: scale(0.985);
+}
+
+.p3-movement-card {
+  transition: transform 180ms cubic-bezier(0.25, 1, 0.5, 1), border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.p3-movement-card:enabled:hover {
+  transform: translateY(-2px);
+}
+
+.p3-paper select {
+  background-color: #fffdf8;
+  color: #211512;
 }
 
 @media (max-width: 640px) {

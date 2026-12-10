@@ -161,9 +161,11 @@ export function OnboardingFlow({
                 <label htmlFor="p3-sport">Primary Sport or Activity</label>
                 <input
                   id="p3-sport"
+                  name="sport"
+                  autoComplete="off"
                   value={draft.sport}
                   maxLength={80}
-                  placeholder="e.g. Basketball, Running, Lifting"
+                  placeholder="e.g. Basketball, Running, Lifting…"
                   onChange={(e) => patch('sport', e.target.value)}
                 />
               </div>
@@ -171,7 +173,9 @@ export function OnboardingFlow({
                 <label htmlFor="p3-exp">Training Experience (months)</label>
                 <input
                   id="p3-exp"
+                  name="experienceMonths"
                   type="number"
+                  inputMode="numeric"
                   min={0}
                   max={600}
                   value={draft.experienceMonths}
@@ -185,7 +189,9 @@ export function OnboardingFlow({
                 <label htmlFor="p3-age">Age (years)</label>
                 <input
                   id="p3-age"
+                  name="age"
                   type="number"
+                  inputMode="numeric"
                   min={1}
                   max={120}
                   value={draft.age ?? 25}

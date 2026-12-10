@@ -23,7 +23,9 @@
 .site-header nav { display: flex; gap: 30px; color: #e3c7a1; font: 700 .78rem var(--label); text-transform: uppercase; letter-spacing: .06em; }
 .site-header nav a:hover { color: #fff2d8; text-decoration: underline; text-underline-offset: 4px; }
 .assessment-nav-link { display: inline-flex; align-items: center; gap: 5px; color: var(--rust); }
-.button { display: inline-flex; align-items: center; justify-content: center; gap: 10px; border: 1px solid transparent; font: 700 .77rem var(--label); letter-spacing: .045em; text-transform: uppercase; transition: background-color .15s, border-color .15s; }
+.button { display: inline-flex; align-items: center; justify-content: center; gap: 10px; border: 1px solid transparent; font: 700 .77rem var(--label); letter-spacing: .045em; text-transform: uppercase; transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), background-color 160ms ease, border-color 160ms ease; }
+.button:hover { transform: translateY(-1px); }
+.button:active { transform: scale(0.985); }
 .button-outline { padding: 10px 13px; color: var(--cream); background: transparent; border-color: #a9845f; }
 .button-outline:hover { background: #42271c; }
 .button-accent { background: var(--red); color: #fff4de; padding: 14px 17px; border-color: #dd8f67; box-shadow: 3px 3px 0 #0e0908; }
@@ -61,7 +63,10 @@ h2 { font-size: clamp(1.8rem, 3.5vw, 3rem); line-height: 1.12; margin-block: 10p
   position: relative; display: grid; grid-template-rows: auto 1fr;
   min-width: 0; padding: 0; text-align: left; color: var(--cream);
   background: #291811; border: 1px solid #67422b; box-shadow: 2px 3px 0 #ac8b65;
+  transition: transform 180ms cubic-bezier(0.25, 1, 0.5, 1), border-color 160ms ease, box-shadow 160ms ease;
 }
+.movement-card:hover { transform: translateY(-2px); border-color: #cb9e70; }
+.movement-card:active { transform: scale(0.99); }
 .movement-art { display: block; width: 100%; aspect-ratio: 3 / 4; object-fit: cover; object-position: center 59%; }
 .movement-caption { display: grid; align-content: start; gap: 4px; padding: 13px 12px 16px; border-top: 3px solid #a4472b; }
 .movement-caption strong { font: 400 clamp(1rem, 1.65vw, 1.4rem) var(--display); }
@@ -161,6 +166,10 @@ dialog::backdrop { background: #170b08cc; }
   .site-header nav { gap: 9px; }
   .hero-actions { align-items: flex-start; flex-direction: column; gap: 12px; }
   .site-footer p { font-size: .75rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .button, .movement-card { transition: none; }
 }
 
 @media (max-width: 600px) {
