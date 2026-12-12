@@ -21,7 +21,7 @@ The movement library reads `GET /api/info`. `GET /health` checks the API.
 For local development, start the API from the repository root in a second terminal:
 
 ```sh
-.venv/bin/python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8011
+.venv/bin/python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8010
 ```
 
-Vite proxies `/api/*` and `/health` to port 8011. The built-in setup guides remain available when the API is offline.
+Vite proxies `/api/*` and `/health` to port 8010. The built-in setup guides remain available when the API is offline.
