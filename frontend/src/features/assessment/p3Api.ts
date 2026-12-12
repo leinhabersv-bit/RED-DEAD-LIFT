@@ -129,7 +129,10 @@ async function tryPersonalizationSafety(
   const profileBody = JSON.stringify(toBackendProfilePayload(draft));
   let profileResp = await fetch('/api/profile', { method: 'POST', headers, body: profileBody, signal: timeout });
   if (profileResp.status === 409) {
-    profileResp = await fetch('/api/profile', { method: 'PATCH', headers, body: profileBody, signal: timeout });
+    const patch = toBackendProfilePayload(draft);
+    const { fitness_goals: _goals, ...training } = patch;
+    void _goals;
+    profileResp = await fetch('/api/profile', { method: 'PATCH', headers, body: JSON.stringify(draft.fitnessGoals === undefined ? training : patch), signal: timeout });
   }
   if (!profileResp.ok) {
     return null;
@@ -202,7 +205,7 @@ async function tryPersonalizationSafety(
   };
   if (!["eligible", "caution", "consult", "urgent"].includes(raw.status)) return null;
   const allMovements: Movement[] = ['squat', 'lunge', 'running', 'jump', 'deadlift'];
-  const permitted = Array.isArray(raw.allowed_movements) ? raw.allowed_movements : [];
+  const permitted = Array.isArray(raw.allowed_movements) ? allMovements.filter(movement => raw.allowed_movements?.includes(movement)) : [];
   const restricted = allMovements.filter((m) => !permitted.includes(m));
   const now = new Date().toISOString();
 
@@ -261,7 +264,7 @@ async function tryPersonalizationSafety(
           };
 
   let screening: ScreeningResponse | null = null;
-  if (allowScreening && (decision.status === 'eligible' || decision.status === 'caution')) {
+  if (allowScreening && decision.permitted_movements.length > 0 && (decision.status === 'eligible' || decision.status === 'caution')) {
     const screenResp = await fetch('/api/screening/generate', {
       method: 'POST',
       headers,
@@ -500,8 +503,10 @@ export async function fetchSignedInProfile(
       headers: { Authorization: `Bearer ${token}` },
       signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(5000)]) : AbortSignal.timeout(5000),
     });
-    if (!response.ok) return null;
-    return (await response.json()) as SignedInProfileSummary;
+    if (!response.ok || getToken?.() !== token || signal?.aborted) return null;
+    const profile = await response.json() as SignedInProfileSummary;
+    if (!profile || !Number.isInteger(profile.age) || profile.age < 1 || profile.age > 120 || !['athlete','non_athlete'].includes(profile.classification) || !Number.isInteger(profile.training_days_per_week) || profile.training_days_per_week < 0 || profile.training_days_per_week > 7 || !Array.isArray(profile.fitness_goals) || !profile.fitness_goals.every(goal => typeof goal === 'string')) return null;
+    return getToken?.() === token && !signal?.aborted ? profile : null;
   } catch {
     return null;
   }
@@ -559,7 +564,12 @@ export async function downloadAssessmentPdf(
       return { ok: false, message: detail };
     }
 
+    if (getToken?.() !== token) return { ok: false, message: 'Account changed before the report could be downloaded.' };
+    if (response.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/pdf') return { ok: false, message: 'The report service did not return a PDF.' };
     const blob = await response.blob();
+    const signature = new Uint8Array(await blob.slice(0, 4).arrayBuffer());
+    if (signature.length !== 4 || signature[0] !== 37 || signature[1] !== 80 || signature[2] !== 68 || signature[3] !== 70) return { ok: false, message: 'The report file is not a valid PDF response.' };
+    if (getToken?.() !== token) return { ok: false, message: 'Account changed before the report could be downloaded.' };
     const filename = `safemove-report-${reportId}.pdf`;
     if (typeof document !== 'undefined' && typeof URL.createObjectURL === 'function') {
       const url = URL.createObjectURL(blob);
