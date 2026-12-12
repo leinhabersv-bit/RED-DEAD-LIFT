@@ -199,7 +199,7 @@ export function CoachingPanel({
   }, [token, fetchCoaching]);
 
   async function handleSpeak() {
-    if (!voiceOptIn || voiceBusy) return;
+    if (!voiceOptIn || voiceBusy || loading || chatBusy) return;
     stopVoice();
     const controller = new AbortController();
     voiceRequest.current = controller;
@@ -275,7 +275,8 @@ export function CoachingPanel({
   async function handleAskCoach(question: string) {
     const q = question.trim().slice(0,200);
     const currentToken = getToken?.();
-    if (!q || !currentToken || chatBusy) return;
+    if (!q || !currentToken || chatBusy || loading) return;
+    stopVoice();
     chatRequest.current?.abort();
     const controller = new AbortController();
     chatRequest.current = controller;
@@ -363,7 +364,7 @@ export function CoachingPanel({
               </details>)}
             </div>}
           </section>}
-          <button type="button" className="p3-btn p4-refresh" disabled={loading} onClick={() => { void fetchCoaching(); }}>Refresh coaching</button>
+          <button type="button" className="p3-btn p4-refresh" disabled={loading || chatBusy || voiceBusy} onClick={() => { void fetchCoaching(); }}>Refresh coaching</button>
         </>}
         <section className="p4-section p4-voice" aria-label="Audio controls">
           <div className="p4-section-head"><h3><Volume2 size={18} aria-hidden="true" /> Spoken guidance</h3>
@@ -371,14 +372,14 @@ export function CoachingPanel({
           </div>
           <label className="p3-check"><input type="checkbox" checked={voiceOptIn} onChange={event => { setVoiceOptIn(event.target.checked); if (!event.target.checked) stopVoice(); }} /> Enable spoken coaching</label>
           <div className="p4-actions">
-            <button type="button" className="p3-btn primary" disabled={!voiceOptIn || voiceBusy} onClick={() => { void handleSpeak(); }}><Volume2 size={16} aria-hidden="true" /> {voiceBusy ? 'Preparing audio…' : 'Listen to summary'}</button>
+            <button type="button" className="p3-btn primary" disabled={!voiceOptIn || voiceBusy || loading || chatBusy} onClick={() => { void handleSpeak(); }}><Volume2 size={16} aria-hidden="true" /> {voiceBusy ? 'Preparing audio…' : 'Listen to summary'}</button>
             <button type="button" className="p3-btn" onClick={stopVoice}><Square size={14} aria-hidden="true" /> Stop audio</button>
           </div>
           {voiceText && <p className="p4-note" role="status">{voiceText}</p>}
         </section>
         {token && <div className="sm-dash sm-dash--embedded p4-live-surface">
           <AssistantChatPanel transcript={transcript} conversationId={chatSessionId}
-            sending={chatBusy} disabledForHold={hold} onSendPrompt={question => void handleAskCoach(question)} />
+            sending={chatBusy || loading} disabledForHold={hold} onSendPrompt={question => void handleAskCoach(question)} />
         </div>}
       </div>
     </section>
