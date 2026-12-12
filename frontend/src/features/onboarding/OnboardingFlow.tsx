@@ -21,6 +21,7 @@ const RED_FLAG_LABELS: Array<[keyof RedFlagChecks, string]> = [
 ];
 
 interface OnboardingFlowProps {
+  signedIn: boolean;
   draft: OnboardingDraft;
   busy: boolean;
   error: string;
@@ -32,6 +33,7 @@ interface OnboardingFlowProps {
 }
 
 export function OnboardingFlow({
+  signedIn,
   draft,
   busy,
   error,
@@ -56,6 +58,7 @@ export function OnboardingFlow({
     stepHeading.current?.focus();
   }, [substep]);
 
+  const [today] = useState(() => new Date().toISOString().slice(0, 10));
   const [localError, setLocalError] = useState('');
   const [goalsText, setGoalsText] = useState((draft.fitnessGoals ?? []).join(', '));
   const goalsEditing = useRef(false);
@@ -78,6 +81,10 @@ export function OnboardingFlow({
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (substep === 1 && signedIn && draft.age === undefined) {
+      setLocalError("Enter your age to continue with an account profile.");
+      return;
+    }
     const issue = substep === 1 ? validateActivity(draft) : substep === 2 ? validateDiscomfort(draft) : validateOnboarding(draft);
     setLocalError(issue ?? '');
     if (issue || busy) return;
@@ -187,9 +194,10 @@ export function OnboardingFlow({
 
             <div className="p3-row2">
               <div className="p3-field">
-                <label htmlFor="p3-age">Age (years)</label>
+                <label htmlFor="p3-age">Age (years){signedIn ? " · required" : " · optional"}</label>
                 <input
                   id="p3-age"
+                  required={signedIn}
                   name="age"
                   type="number"
                   inputMode="numeric"
@@ -260,7 +268,7 @@ export function OnboardingFlow({
                 <label>Recovery status<select value={draft.injuryRecovery ?? 'unknown'} onChange={e => patch('injuryRecovery', e.target.value as OnboardingDraft['injuryRecovery'])}>{['unknown','recovering','recovered','ongoing'].map(status => <option key={status} value={status}>{status}</option>)}</select></label>
               </div><div className="p3-field">
                 <label htmlFor="p3-injury-date">Injury date (required to save to your account)</label>
-                <input id="p3-injury-date" type="date" max={new Date().toISOString().slice(0, 10)}
+                <input id="p3-injury-date" type="date" max={today}
                   value={draft.injuryDate ?? ''} onChange={(e) => patch('injuryDate', e.target.value || undefined)} />
               </div></>}
               <div className="p3-field">
@@ -389,7 +397,7 @@ export function OnboardingFlow({
             <div className="p3-callout">
               <strong>Camera privacy</strong>
               <p>Your browser processes video locally. When you finish capture, RED DEAD Lift receives the hip, knee, and ankle coordinates, visibility, and relative timing needed to calculate your measurements. Raw video stays on this device.</p>
-              <p>When signed in, submitting sends your profile and safety answers to the server. Saving new detailed injury or pain records is a separate choice.</p>
+              <p>{signedIn ? "Submitting saves your profile and sends your safety answers to the server. Detailed history is optional." : "Your safety answers stay in this browser. Sign in before screening to use account history."}</p>
             </div>
             <label className="p3-check">
               <input
@@ -402,7 +410,7 @@ export function OnboardingFlow({
                 provides movement observations, not medical diagnosis or clinical clearance.
               </span>
             </label>
-            {(draft.injuryHistory.trim() || draft.painRegions.length > 0) && <label className="p3-check"><input type="checkbox" checked={Boolean(draft.saveDetailedHistory)} onChange={e => patch('saveDetailedHistory', e.target.checked)} /> Save new detailed symptom or injury records to my signed-in account. Only select for information not already recorded.</label>}
+            {signedIn && (draft.injuryHistory.trim() || draft.painRegions.length > 0) && <label className="p3-check"><input type="checkbox" checked={Boolean(draft.saveDetailedHistory)} onChange={e => patch('saveDetailedHistory', e.target.checked)} /> Save new detailed symptom or injury records to my signed-in account. Only select for information not already recorded.</label>}
             {(localError || error) && (
               <div className="p3-callout danger" role="alert">
                 {localError || error}

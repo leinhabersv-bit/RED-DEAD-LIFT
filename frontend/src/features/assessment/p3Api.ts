@@ -86,7 +86,7 @@ export function toBackendSafetyIntake(draft: OnboardingDraft) {
     draft.clearanceStatus ??
     (draft.restrictions.trim() ? 'unknown' : 'not_required');
   return {
-    injury_history_confirmed: draft.consent && !(draft.injuryHistory.trim() && draft.saveDetailedHistory === false),
+    injury_history_confirmed: draft.consent && !(draft.injuryHistory.trim() && draft.saveDetailedHistory !== true),
     has_current_symptoms:
       draft.painLevel > 0 || draft.painRegions.length > 0 || draft.worsening,
     current_symptoms:
@@ -128,7 +128,8 @@ export function adaptServerSafety(value: unknown): SafetyDecision | null {
   const explanation = typeof raw.explanation === 'string' && raw.explanation.trim() ? raw.explanation : blocked ? 'Physical screening is stopped pending professional review.' : 'Review the server screening decision.';
   const escalation = typeof raw.escalation_message === 'string' && raw.escalation_message.trim() ? raw.escalation_message : status === 'urgent' ? 'Stop physical testing and seek immediate medical evaluation.' : status === 'consult' ? 'Consult a qualified clinician before continuing.' : null;
   const now = new Date().toISOString();
-  if (!blocked && !Array.isArray(raw.allowed_movements)) return null;
+  if (!blocked && (!Array.isArray(raw.allowed_movements) ||
+      (raw.restricted_movements !== undefined && !Array.isArray(raw.restricted_movements)))) return null;
   const common = {
     id: 'api-' + status, assessed_at: now, session_id: null,
     permitted_movements: permitted, restricted_movements: restricted,
@@ -164,7 +165,7 @@ async function tryPersonalizationSafety(
     'Content-Type': 'application/json',
   };
   const timeout = signal ? AbortSignal.any([signal, AbortSignal.timeout(15000)]) : AbortSignal.timeout(15000);
-  if (draft.saveDetailedHistory !== false && draft.injuryHistory.trim() && (!draft.injuryDate || !/^\d{4}-\d{2}-\d{2}$/.test(draft.injuryDate) || draft.injuryDate > new Date().toISOString().slice(0, 10))) {
+  if (draft.saveDetailedHistory === true && draft.injuryHistory.trim() && (!draft.injuryDate || !/^\d{4}-\d{2}-\d{2}$/.test(draft.injuryDate) || draft.injuryDate > new Date().toISOString().slice(0, 10))) {
     throw new Error('Enter the actual injury date before saving your account assessment.');
   }
   const profileBody = JSON.stringify(toBackendProfilePayload(draft));
@@ -180,7 +181,7 @@ async function tryPersonalizationSafety(
   }
 
   const recordRequests: Array<Promise<Response>> = [];
-  if (draft.saveDetailedHistory !== false && draft.injuryHistory.trim()) {
+  if (draft.saveDetailedHistory === true && draft.injuryHistory.trim()) {
     const injury = {
           region: mapBodyRegion(draft.injuryRegion || 'other'),
           injury_type: draft.injuryHistory.trim().slice(0, 120),
@@ -204,7 +205,7 @@ async function tryPersonalizationSafety(
       return fetch('/api/injury-history', { method: 'POST', headers, body: JSON.stringify(injury), signal: timeout });
     })());
   }
-  if (draft.saveDetailedHistory !== false && typeof draft.painDurationMinutes === 'number' && Number.isSafeInteger(draft.painDurationMinutes) && draft.painDurationMinutes >= 0 && draft.painRegions.length > 0) {
+  if (draft.saveDetailedHistory === true && typeof draft.painDurationMinutes === 'number' && Number.isSafeInteger(draft.painDurationMinutes) && draft.painDurationMinutes >= 0 && draft.painRegions.length > 0) {
     for (const region of new Set(draft.painRegions)) recordRequests.push(
       fetch('/api/pain', {
         method: 'POST',
@@ -232,7 +233,7 @@ async function tryPersonalizationSafety(
   // A failed history write must not prevent the safety check for a held user.
   const recordResults = await Promise.allSettled(recordRequests);
   const recordsComplete = recordResults.every(result => result.status === 'fulfilled' && result.value.ok);
-  if (!recordsComplete && allowScreening) return null;
+  if (!recordsComplete && allowScreening) throw new Error("History update unconfirmed. Review saved injury and symptom records before resubmitting.");
 
   const safetyResp = await fetch('/api/safety/check', {
     method: 'POST',
@@ -247,6 +248,7 @@ async function tryPersonalizationSafety(
   if (!decision) return null;
   const now = decision.assessed_at;
   let screening: ScreeningResponse | null = null;
+  const movementNotes: Partial<Record<Movement, string>> = {};
   if (allowScreening && decision.permitted_movements.length > 0 && (decision.status === 'eligible' || decision.status === 'caution')) {
     const screenResp = await fetch('/api/screening/generate', {
       method: 'POST',
@@ -272,6 +274,12 @@ async function tryPersonalizationSafety(
       }
       if (Array.isArray(screenRaw.movements)) {
         const allowed = decision.permitted_movements;
+        for (const item of screenRaw.movements) {
+          if (item && item.selected === false && ALL_MOVEMENTS.includes(item.movement) &&
+              typeof item.explanation === 'string' && item.explanation.trim()) {
+            movementNotes[item.movement] = item.explanation;
+          }
+        }
         const selected = screenRaw.movements.filter((m, index, entries) => m && m.selected === true && allowed.includes(m.movement) && entries.findIndex(entry => entry?.selected === true && entry.movement === m.movement) === index);
         if (!selected.length) {
           return { safety: { ...decision, permitted_movements: [], restricted_movements: ALL_MOVEMENTS, reasons: [...decision.reasons, 'No exercises matched the current screening. Review your answers and primary activity.'] }, screening: null, sourceMode: 'api' };
@@ -292,7 +300,7 @@ async function tryPersonalizationSafety(
           })),
           steps: selected.map((m) => ({
             movement: m.movement,
-            rationale: m.explanation,
+            rationale: typeof m.explanation === 'string' ? m.explanation : 'Selected by your screening.',
             instructions: [
               m.variant === 'unloaded'
                 ? 'Perform unloaded within a comfortable range.'
@@ -307,7 +315,7 @@ async function tryPersonalizationSafety(
     if (!screening) return null;
   }
 
-  return { safety: decision, screening, sourceMode: 'api', ...(recordsComplete ? {} : { reportingNote: 'One or more detailed history records were not confirmed.' }) };
+  return { safety: decision, screening, movementNotes, sourceMode: 'api', ...(recordsComplete ? {} : { reportingNote: 'One or more detailed history records were not confirmed.' }) };
 }
 
 export async function submitOnboardingAndSafety(
@@ -332,7 +340,7 @@ export async function submitOnboardingAndSafety(
       if (getToken?.() !== token || signal?.aborted) return localBundle;
       const note = reported ? 'Account safety check received. The local safety stop remains in force.' + (reported.reportingNote ? ' ' + reported.reportingNote : '') : 'Account reporting was incomplete. The local safety stop remains in force.';
       const safety = reported?.safety.status === 'urgent' ? reported.safety : localBundle.safety;
-      return { ...localBundle, safety, reportingNote: note + (draft.saveDetailedHistory === false ? ' No new detailed history record was requested.' : draft.painRegions.length && draft.painDurationMinutes === undefined ? ' Detailed pain history was not saved because duration is unknown.' : '') };
+      return { ...localBundle, safety, reportingNote: note + (draft.saveDetailedHistory !== true ? ' No new detailed history record was requested.' : draft.painRegions.length && draft.painDurationMinutes === undefined ? ' Detailed pain history was not saved because duration is unknown.' : '') };
     } catch {
       return { ...localBundle, reportingNote: 'Account reporting could not be confirmed. The local safety stop remains in force.' };
     }

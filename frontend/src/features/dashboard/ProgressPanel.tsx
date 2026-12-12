@@ -102,13 +102,15 @@ export function ProgressPanel({
   }, [getToken]);
 
   useEffect(() => {
-    setDataToken(null);
-    setCurrentAlerts(null);
-    setPendingPractice(null);
-    setPracticePercent('');
-    setStatusNote('');
     let active = true;
-    queueMicrotask(() => { if (active) void fetchDashboard(); });
+    queueMicrotask(() => {
+      if (!active) return;
+      setDataToken(null);
+      setCurrentAlerts(null);
+      setPendingPractice(null);
+      setPracticePercent('');
+      void fetchDashboard();
+    });
     return () => { active = false; requestRef.current?.abort(); };
   }, [token, activeIds.sessionId, fetchDashboard]);
 
@@ -211,11 +213,11 @@ export function ProgressPanel({
                 <button type="button" className="p3-btn" disabled={actionBusy || !fresh} onClick={() => { void handleAcknowledgeAlert(alert.id); }}>Acknowledge</button>}
             </li>)}</ul>
           </section>}
-          {visible && <Suspense fallback={<p className="p4-note">Loading chart…</p>}><LiveProgressChart trends={trends} /></Suspense>}
+          {visible && <Suspense fallback={<p className="p4-note">Loading chart…</p>}><LiveProgressChart trends={trends} getToken={fresh ? getToken : undefined} /></Suspense>}
           {visible && sessions.length > 0 ? <section className="p4-section">
-            <h3>Recent sessions</h3>
-            <ul className="p4-record-list">{sessions.slice(0,5).map(entry => <li key={entry.sessionId}>
-              <div><strong>{entry.movementLabel}</strong><p className="p4-note">{entry.safetyStatus} · {entry.detailLabel}</p><time>{entry.dateLabel}</time>{entry.limitations?.length ? <p className="p4-note">{entry.limitations.join('; ')}</p> : null}</div>
+            <h3>Saved sessions</h3>
+            <ul className="p4-record-list">{sessions.map(entry => <li key={entry.sessionId}>
+              <div><strong>{entry.movementLabel}</strong><p className="p4-note">{entry.safetyStatus} · {entry.detailLabel}</p><time dateTime={entry.dateLabel}>{Number.isFinite(Date.parse(entry.dateLabel)) ? new Date(entry.dateLabel).toLocaleString() : "Date unavailable"}</time>{entry.limitations?.length ? <p className="p4-note">{entry.limitations.join('; ')}</p> : null}</div>
               {entry.reportId && <button type="button" className="p3-btn" onClick={async () => {
                 const outcome = await downloadAssessmentPdf(entry.reportId!, getToken);
                 if (getToken?.() === token) setStatusNote(outcome.message);

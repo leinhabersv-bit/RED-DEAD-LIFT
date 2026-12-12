@@ -479,7 +479,7 @@ test('consented account symptom reports retain the local hold and distinct body 
       calls.push({ url: String(input), body: JSON.parse(String(init?.body)) });
       return Response.json(String(input) === '/api/safety/check' ? { status: 'eligible', allowed_movements: ['squat'] } : {});
     };
-    const result = await submitOnboardingAndSafety({ ...baseDraft, painRegions: ['Left knee', 'Right knee'], painLevel: 3, painDurationMinutes: 15 }, () => 'test-token');
+    const result = await submitOnboardingAndSafety({ ...baseDraft, painRegions: ['Left knee', 'Right knee'], painLevel: 3, saveDetailedHistory: true, painDurationMinutes: 15 }, () => 'test-token');
     assert.equal(result.safety.status, 'consult');
     assert.equal(result.screening, null);
     assert.equal(calls.some(call => call.url === '/api/screening/generate'), false);
@@ -576,4 +576,20 @@ test('unreviewed symptoms remain unknown rather than false', () => {
   assert.equal(intake.red_flags.chest_pain,null);
   assert.equal(evaluateLocalSafety({...baseDraft,redFlagsReviewed:false}).status,'consult');
   assert.ok(validateDiscomfort({...baseDraft,redFlagsReviewed:false}));
+});
+
+test('omitted history choice cannot save detailed injury or symptom records', async () => {
+  const original = globalThis.fetch;
+  const calls: string[] = [];
+  try {
+    globalThis.fetch = async input => {
+      calls.push(String(input));
+      return Response.json(String(input) === '/api/safety/check' ? {status:'consult', allowed_movements:[]} : {});
+    };
+    const draft = { ...baseDraft, injuryHistory: 'Old strain', injuryDate: '2024-04-01', painRegions: ['Left knee'],
+      painLevel: 3, painDurationMinutes: 10, saveDetailedHistory: undefined };
+    assert.equal(toBackendSafetyIntake(draft).injury_history_confirmed, false);
+    await submitOnboardingAndSafety(draft, () => 'test-token');
+    assert.deepEqual(calls, ['/api/profile', '/api/safety/check']);
+  } finally { globalThis.fetch = original; }
 });

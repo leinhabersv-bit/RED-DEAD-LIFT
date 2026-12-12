@@ -1,3 +1,5 @@
+import { InjuryHistory } from './InjuryHistory.tsx';
+import type { SignedInProfileSummary } from './p3Api.ts';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { getConfiguredAuthService, type AuthState } from '../../services/auth.ts';
 import { ProgressPanel } from '../dashboard/ProgressPanel.tsx';
@@ -34,14 +36,9 @@ async function accountRequest<T>(owner: string, signal: AbortSignal, path: strin
     body: payload === undefined ? undefined : JSON.stringify(payload),
     signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]),
   };
-  let response = await fetch(path, options);
+  const response = await fetch(path, options);
   await assertOwner();
-  if (path === '/api/profile' && method === 'POST' && response.status === 409) {
-    // Updating training fields must not clear saved goals from another screen.
-    const patch = { ...(payload as Record<string, unknown>) };
-    delete patch.fitness_goals;
-    response = await fetch(path, { ...options, method: 'PATCH', body: JSON.stringify(patch) });
-  }
+  if (method === 'GET' && path === '/api/profile' && response.status === 404) return null as T;
   if (!response.ok) {
     const message = {
       401: 'Your sign-in expired. Sign in again to continue.',
@@ -58,11 +55,13 @@ async function accountRequest<T>(owner: string, signal: AbortSignal, path: strin
 }
 
 export function AccountAssessment({
+  onProfileSaved,
   onBack,
   onContinue,
   onSafetyDecision,
   getToken,
 }: {
+  onProfileSaved: (profile: SignedInProfileSummary) => void;
   onBack: () => void;
   onContinue: () => void;
   onSafetyDecision?: (decision: SafetyDecision) => void;
@@ -85,7 +84,7 @@ export function AccountAssessment({
       .finally(() => window.clearTimeout(timeout));
     let unsubscribe = () => {};
     try { unsubscribe = auth().onAuthStateChange(state => { if (mounted) setAccount(state); }); }
-    catch { request.abort(); setConfigured(false); }
+    catch { request.abort(); }
     return () => { mounted = false; window.clearTimeout(timeout); request.abort(); unsubscribe(); };
   }, []);
 
@@ -115,14 +114,14 @@ export function AccountAssessment({
       </div></div>
       {configured === null || (configured && account === null) ? <p role="status">Checking account availability…</p>
         : !configured || account?.status === 'disabled' ? (
-          <div className="p3-panel p3-paper"><p role="status">Account services are unavailable on this deployment.</p><button type="button" className="p3-btn primary" onClick={onContinue}>Begin on-device assessment</button></div>
+          <div className="p3-panel p3-paper"><p role="status">Account services are unavailable on this deployment.</p><button type="button" className="p3-btn primary" onClick={onContinue}>Begin camera assessment</button></div>
         ) : account?.status === 'authenticated' ? (
           <>
             <div className="p4-account-toolbar"><div className="p3-choice-row p4-account-tabs" aria-label="Account sections">
               <button type="button" className="p3-choice-btn" aria-pressed={tab === 'safety'} onClick={() => setTab('safety')}>Profile &amp; safety</button>
               <button type="button" className="p3-choice-btn" aria-pressed={tab === 'progress'} onClick={() => setTab('progress')}>Progress &amp; recovery</button>
             </div><button type="button" className="p3-btn p4-signout" onClick={() => { setNote(''); void auth().logout(); }}>Sign out</button></div>
-            {tab === 'safety' ? <SignedInSafety key={account.userId} owner={account.userId} onSafetyDecision={onSafetyDecision} /> : <ProgressPanel key={account.userId} getToken={getToken} />}
+            {tab === 'safety' ? <SignedInSafety key={account.userId} owner={account.userId} onProfileSaved={onProfileSaved} onSafetyDecision={onSafetyDecision} /> : <ProgressPanel key={account.userId} getToken={getToken} />}
           </>
         ) : (
           <form className="p3-panel p3-paper p3-account-form" onSubmit={signIn}>
@@ -139,7 +138,7 @@ export function AccountAssessment({
   );
 }
 
-function SignedInSafety({ owner, onSafetyDecision }: { owner: string; onSafetyDecision?: (decision: SafetyDecision) => void }) {
+function SignedInSafety({ owner, onSafetyDecision, onProfileSaved }: { owner: string; onProfileSaved: (profile: SignedInProfileSummary) => void; onSafetyDecision?: (decision: SafetyDecision) => void }) {
   const [decision, setDecision] = useState<AccountSafetyDecision | null>(null);
   const [coaching, setCoaching] = useState<CoachingResponse | null>(null);
   const [note, setNote] = useState('');
@@ -147,8 +146,20 @@ function SignedInSafety({ owner, onSafetyDecision }: { owner: string; onSafetyDe
   const [urgent, setUrgent] = useState(false);
   const active = useRef<AbortController | null>(null);
   useEffect(() => () => { active.current?.abort(); active.current = null; }, []);
-  function begin() { if (active.current) return null; const controller = new AbortController(); active.current = controller; setBusy(true); return controller; }
+  function begin() { if (active.current || savingHistory) return null; const controller = new AbortController(); active.current = controller; setBusy(true); return controller; }
   function finish(controller: AbortController) { if (active.current === controller) { active.current = null; setBusy(false); } }
+
+  const [profile, setProfile] = useState<SignedInProfileSummary | null>();
+  const [profileError, setProfileError] = useState(false);
+  const [reload, setReload] = useState(0);
+  const [savingHistory, setSavingHistory] = useState(false);
+  useEffect(() => {
+    const request = new AbortController();
+    void accountRequest<SignedInProfileSummary | null>(owner, request.signal, '/api/profile', 'GET')
+      .then(data => { if (!request.signal.aborted) setProfile(data); })
+      .catch(() => { if (!request.signal.aborted) setProfileError(true); });
+    return () => request.abort();
+  }, [owner, reload]);
 
   async function saveProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -158,15 +169,18 @@ function SignedInSafety({ owner, onSafetyDecision }: { owner: string; onSafetyDe
     setDecision(null);
     setCoaching(null);
     try {
-      await accountRequest(owner, controller.signal, '/api/profile', 'POST', {
+      const saved = await accountRequest<SignedInProfileSummary>(owner, controller.signal, '/api/profile', profile ? 'PATCH' : 'POST', {
         age: Number(form.get('age')),
         classification: form.get('classification'),
         activity_level: form.get('activity'),
         training_experience: form.get('experience'),
         training_days_per_week: Number(form.get('trainingDays')),
         primary_sport: String(form.get('sport')).trim() || null,
-        fitness_goals: [],
+        ...(!profile && { fitness_goals: [] }),
       });
+      if (controller.signal.aborted) return;
+      setProfile(saved);
+      onProfileSaved(saved);
       setNote('Profile saved.');
     } catch (error) {
       if (!controller.signal.aborted) setNote((error as Error).message);
@@ -214,18 +228,22 @@ function SignedInSafety({ owner, onSafetyDecision }: { owner: string; onSafetyDe
     <div className="p3-account-form">
       <details className="p3-panel p3-paper">
         <summary>Create or update a training profile</summary>
+        {profile === undefined ? (profileError ? <button type="button" className="p3-btn" onClick={() => { setProfileError(false); setReload(value => value + 1); }}>Retry loading profile</button> : <p role="status">Loading profile…</p>) :
         <form onSubmit={saveProfile} className="p3-account-form">
           <div className="p3-row2">
-            <label className="p3-field">Age<input name="age" type="number" min="1" max="120" required /></label>
-            <label className="p3-field">Training days per week<input name="trainingDays" type="number" min="0" max="7" required /></label>
+            <label className="p3-field">Age<input name="age" defaultValue={profile?.age} type="number" min="1" max="120" required /></label>
+            <label className="p3-field">Training days per week<input name="trainingDays" defaultValue={profile?.training_days_per_week} type="number" min="0" max="7" required /></label>
           </div>
-          <label className="p3-field">Training type<select name="classification"><option value="non_athlete">Recreational</option><option value="athlete">Athlete</option></select></label>
-          <label className="p3-field">Usual activity<select name="activity"><option value="sedentary">Sedentary</option><option value="light">Light</option><option value="moderate">Moderate</option><option value="high">High</option><option value="very_high">Very high</option></select></label>
-          <label className="p3-field">Training experience<select name="experience"><option value="none">None</option><option value="beginner">Beginner</option><option value="intermediate">Intermediate</option><option value="advanced">Advanced</option></select></label>
-          <label className="p3-field">Primary sport<input name="sport" maxLength={120} /></label>
-          <button type="submit" className="p3-btn" disabled={busy}>Save profile</button>
-        </form>
+          <label className="p3-field">Training type<select name="classification" defaultValue={profile?.classification}><option value="non_athlete">Recreational</option><option value="athlete">Athlete</option></select></label>
+          <label className="p3-field">Usual activity<select name="activity" defaultValue={profile?.activity_level}><option value="sedentary">Sedentary</option><option value="light">Light</option><option value="moderate">Moderate</option><option value="high">High</option><option value="very_high">Very high</option></select></label>
+          <label className="p3-field">Training experience<select name="experience" defaultValue={profile?.training_experience}><option value="none">None</option><option value="beginner">Beginner</option><option value="intermediate">Intermediate</option><option value="advanced">Advanced</option></select></label>
+          <label className="p3-field">Primary sport<input name="sport" defaultValue={profile?.primary_sport ?? ''} maxLength={120} /></label>
+          <button type="submit" className="p3-btn" disabled={busy || savingHistory}>Save profile</button>
+        </form>}
       </details>
+      <InjuryHistory disabled={busy || savingHistory} onSaving={setSavingHistory}
+        request={(signal, path, method, payload) => accountRequest(owner, signal, path, method, payload)}
+        invalidate={() => { setDecision(null); setCoaching(null); setNote(''); }} />
       <form className="p3-panel p3-paper p3-account-form" onSubmit={submitSafety} onChange={event => { active.current?.abort(); active.current = null; setBusy(false); setDecision(null); setCoaching(null); const data = new FormData(event.currentTarget); setUrgent(Object.keys(warningSigns).some(key => data.has(key))); }}>
         <h2>Server safety screening</h2>
         <label className="p3-field">Is your saved injury history complete?<select name="history" defaultValue="" required><option value="" disabled>Choose an answer</option><option value="yes">Yes, including if I have no injuries to report</option><option value="no">No or unsure</option></select></label>
@@ -238,8 +256,8 @@ function SignedInSafety({ owner, onSafetyDecision }: { owner: string; onSafetyDe
         </fieldset>
         {urgent && <p role="alert" className="p3-callout danger">Stop physical testing and seek immediate medical evaluation. Do not wait for a server response.</p>}
         <div className="p3-actions">
-          <button type="submit" className="p3-btn primary" disabled={busy}>Run server safety check</button>
-          <button type="submit" className="p3-btn" value="coaching" disabled={busy}>Check coaching availability</button>
+          <button type="submit" className="p3-btn primary" disabled={busy || savingHistory}>Run server safety check</button>
+          <button type="submit" className="p3-btn" value="coaching" disabled={busy || savingHistory}>Check coaching availability</button>
         </div>
         {busy && <p role="status">Contacting RED DEAD Lift…</p>}
         {note && <p role="status">{note}</p>}

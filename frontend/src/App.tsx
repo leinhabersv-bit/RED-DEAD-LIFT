@@ -31,7 +31,7 @@ function App() {
   const dialog = useRef<HTMLDialogElement>(null)
   const guideTrigger = useRef<HTMLElement | null>(null)
   const movementHeading = useRef<HTMLHeadingElement>(null)
-  const [movement, setMovement] = useState<Movement | null>(null)
+  const [selection, setMovement] = useState<Movement | null>(null)
   const [ready, setReady] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const menuToggle = useRef<HTMLButtonElement>(null)
@@ -81,9 +81,7 @@ function App() {
     }
   }, [])
 
-  useEffect(() => {
-    if (movement && !catalog.includes(movement)) { setMovement(null); setReady(false) }
-  }, [catalog, movement])
+  const movement = selection && catalog.includes(selection) ? selection : null
 
   function openSetup(selected: Movement | null = null) {
     guideTrigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null

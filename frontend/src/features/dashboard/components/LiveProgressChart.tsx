@@ -1,13 +1,15 @@
+import { SessionComparison } from './SessionComparison.tsx';
+import type { TokenProvider } from '../../assessment/p3Api.ts';
 import { useState } from 'react';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import type { LiveProgressTrend } from '../liveProgress.ts';
 
-export function LiveProgressChart({ trends }: { trends: LiveProgressTrend[] }) {
+export function LiveProgressChart({ trends, getToken }: { trends: LiveProgressTrend[]; getToken?: TokenProvider }) {
   const [selection, setSelection] = useState('');
   const active = trends.find(trend => trend.movement === selection) ?? trends[0];
   if (!active) return <section className="p4-section"><h3>Movement progress</h3><p className="p4-empty">No comparable recorded scores yet. Missing observations are not estimated.</p></section>;
   const points = active.points.slice(-8).map((point, index) => ({
-    ...point, label: `${index + 1}`,
+    ...point, label: `${Math.max(0, active.points.length - 8) + index + 1}`,
   }));
   return <section className="p4-section p4-live-chart" aria-label="Recorded movement progress">
     <div className="p4-section-head"><h3>Movement progress</h3>
@@ -30,5 +32,6 @@ export function LiveProgressChart({ trends }: { trends: LiveProgressTrend[] }) {
     <ul className="p4-chart-values">{points.map(point => <li key={point.sessionId}><span>{point.date.slice(0,10)} · {point.status.replace(/_/g, ' ')}</span><strong>{point.score === null ? 'Unavailable' : point.score.toFixed(1)}</strong></li>)}</ul>
     {active.limitations.length > 0 && <p className="p4-note">Comparison limitations: {active.limitations.join('; ')}.</p>}
     <p className="p3-field-note">Server-recorded comparable scores only. Movement performance does not establish medical recovery or exercise clearance.</p>
+    {getToken && <SessionComparison key={active.movement} trend={active} getToken={getToken} />}
   </section>;
 }

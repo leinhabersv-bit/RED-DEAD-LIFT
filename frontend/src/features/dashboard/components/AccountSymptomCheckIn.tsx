@@ -34,9 +34,13 @@ export function AccountSymptomCheckIn({ getToken, onStart, onRefresh }: {
   const token = getToken?.() || null;
   const urgent = Object.values(answers).some(answer => answer === 'yes');
 
-  useEffect(() => {
+  const [previousToken, setPreviousToken] = useState(token);
+  if (previousToken !== token) {
+    setPreviousToken(token);
     setHistory(null); setNote(''); setUncertain(false); setBusy(false); setHistoryBusy(false);
     setRegion(''); setSide(''); setMapRegion(''); setAnswers({});
+  }
+  useEffect(() => {
     return () => { request.current?.abort(); historyRequest.current?.abort(); active.current = false; };
   }, [token]);
 
@@ -151,7 +155,7 @@ export function AccountSymptomCheckIn({ getToken, onStart, onRefresh }: {
     {note && <p role="status" className="p4-note">{note}</p>}
     <button type="button" className="p3-btn" disabled={busy || historyBusy} onClick={() => { void loadHistory(); }}>{historyBusy ? 'Loading…' : 'Check saved symptom history'}</button>
     {history !== null && <div>
-      {history.length === 0 ? <p className="p4-note">No saved symptom reports.</p> : <ul className="p4-record-list">{history.slice(0, uncertain ? history.length : 5).map(item => <li key={item.id}><div><strong>{label(item.region)} · {label(item.side)}</strong><p className="p4-note">{item.intensity}/10 · {new Date(item.recorded_at).toLocaleString()}</p></div></li>)}</ul>}
+      {history.length === 0 ? <p className="p4-note">No saved symptom reports.</p> : <ul className="p4-record-list">{history.map(item => <li key={item.id}><div><strong>{label(item.region)} · {label(item.side)}</strong><p className="p4-note">{item.intensity}/10 · {new Date(item.recorded_at).toLocaleString()}</p></div></li>)}</ul>}
       {uncertain && <button type="button" className="p3-btn" onClick={() => { setUncertain(false); setNote('Retry only if the report is not in saved history.'); }}>I checked; the report is absent</button>}
     </div>}
   </section>;

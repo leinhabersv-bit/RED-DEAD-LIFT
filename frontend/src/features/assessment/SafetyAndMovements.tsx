@@ -14,6 +14,7 @@ interface SafetyAndMovementsProps {
   safety: SafetyDecision;
   sourceMode: AssessmentBundle['sourceMode'];
   reportingNote?: string;
+  movementNotes?: AssessmentBundle['movementNotes'];
   selectedMovement: Movement | null;
   selectedView: LocalView;
   screeningStep?: ScreeningStep;
@@ -36,6 +37,7 @@ export function SafetyAndMovements({
   safety,
   sourceMode,
   reportingNote,
+  movementNotes,
   selectedMovement,
   selectedView,
   screeningStep,
@@ -130,7 +132,7 @@ export function SafetyAndMovements({
                   <span className="p3-cap p3-gold">{m.badge}</span>
                   <h3>{m.title}</h3>
                   <p>{m.desc}</p>
-                  <p>{m.preparation}</p>
+                  <p>{allowed ? m.preparation : movementNotes?.[m.id] ?? 'Unavailable under the current screening decision.'}</p>
                   {m.id === 'deadlift' && <p className="p3-art-note">Barbell shown for illustration only; screen without weights.</p>}
                   <div className="p3-movement-meta">
                     <span>VIEW: {m.defaultView.toUpperCase()}</span>

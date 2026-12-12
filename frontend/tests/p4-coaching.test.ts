@@ -5,6 +5,7 @@ import {
 } from '../src/features/assessment/p3Api.ts';
 import {
   buildGuidanceRequest,
+  practiceCards,
   buildLocalSessionSummary,
   formatProgressDelta,
   normalizeAlertsPayload,
@@ -281,4 +282,27 @@ test('PDF downloads reject non-PDF responses and an account switch', async () =>
     };
     assert.equal((await downloadAssessmentPdf(id, () => token)).ok, false);
   } finally { globalThis.fetch = original; }
+});
+
+test('practice cards use server recommendation fields and require permission for the same movement', () => {
+  const data = {
+    decision: { status: 'available', movement: 'squat' }, source: 'deterministic_fallback',
+    safety: { status: 'eligible', allowed_movements: ['squat'], restricted_movements: [] as string[] },
+    recommendations: [{ practice_name: 'Control', observation: 'Variation', focus: 'Tempo', reason: 'Consistency' }],
+  };
+  assert.deepEqual(practiceCards(data, 'squat'), [{ name: 'Control', observation: 'Variation', focus: 'Tempo', reason: 'Consistency' }]);
+  assert.deepEqual(practiceCards(data, 'jump'), []);
+  assert.deepEqual(practiceCards({ ...data, source: 'mock' }, 'squat'), []);
+  assert.deepEqual(practiceCards({ ...data, safety: { ...data.safety, status: 'urgent' } }, 'squat'), []);
+  data.safety.restricted_movements.push('squat');
+  assert.deepEqual(practiceCards(data, 'squat'), []);
+});
+
+test('same-day reports sort by instant and suppress incompatible deltas', () => {
+  const sessions = normalizeProgressPayload({ assessments: ['06', '15'].map(hour => ({
+    assessment: { session_id: hour, completed_at: '2026-12-10T' + hour + ':00:00Z', movements: [{movement: 'jump'}] },
+    comparisons: [{ movement: 'jump', status: 'incompatible', score_difference: 50 }],
+  })) }).sessions;
+  assert.deepEqual(sessions.map(row => row.sessionId), ['15', '06']);
+  assert.equal(sessions[0].detailLabel, 'incompatible');
 });

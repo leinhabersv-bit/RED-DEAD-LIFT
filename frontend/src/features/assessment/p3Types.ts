@@ -91,6 +91,7 @@ export interface AssessmentBundle {
   screening: ScreeningResponse | null;
   sourceMode: 'api' | 'local';
   reportingNote?: string;
+  movementNotes?: Partial<Record<Movement, string>>;
 }
 
 export interface CompletedAssessment {

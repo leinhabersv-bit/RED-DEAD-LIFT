@@ -47,3 +47,40 @@ export function currentAlertSnapshot(raw: unknown): { ids: string[]; severity: '
   if (expected !== severity) return null;
   return { ids, severity };
 }
+
+export function comparisonSummary(raw: unknown, movement: Movement, baseline: string, reassessment: string) {
+  const data = record(raw);
+  const comparison = record(data?.requested_comparison);
+  const snapshot = currentAlertSnapshot(data);
+  const dual = record(data?.dual_verification);
+  if (!comparison || comparison.movement !== movement || comparison.baseline_session_id !== baseline ||
+      comparison.reassessment_session_id !== reassessment || baseline === reassessment ||
+      !snapshot || typeof dual?.movement_improved_with_symptom_alert !== 'boolean' ||
+      !Array.isArray(comparison.limitations) || !comparison.limitations.every(value => typeof value === 'string')) return null;
+  const status = comparison.status;
+  if (status !== 'partial' && status !== 'comparable' && status !== 'insufficient_data' && status !== 'incompatible') return null;
+  const metrics: string[] = [];
+  if (status === 'comparable' || status === 'partial') {
+    const add = (name: string, value: unknown, unit: string) => {
+      if (typeof value === 'number' && Number.isFinite(value)) metrics.push(
+        name + ' ' + (value > 0 ? '+' : '') + value.toFixed(1) + ' ' + unit
+      );
+    };
+    add('Score', comparison.score_difference, 'points');
+    add('Asymmetry', comparison.asymmetry_change, 'percentage points');
+    add('Repetition consistency', comparison.repetition_consistency_change, 'percentage points');
+    if (Array.isArray(comparison.joint_metric_differences)) {
+      for (const value of comparison.joint_metric_differences) {
+        const item = record(value);
+        if (typeof item?.name === 'string' && typeof item.side === 'string' && typeof item.unit === 'string') {
+          add((item.name + ' · ' + item.side).replaceAll('_', ' '), item.difference, item.unit);
+        }
+      }
+    }
+  }
+  return {
+    status: status.replaceAll('_', ' '), metrics,
+    limitations: comparison.limitations.map(value => value.replaceAll('_', ' ')),
+    warning: dual.movement_improved_with_symptom_alert || snapshot.ids.length > 0,
+  };
+}

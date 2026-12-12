@@ -6,25 +6,15 @@ import type { LocalFinding } from '../assessment/p3Types.ts';
 import { AssistantChatPanel } from '../voice/components/AssistantChatPanel.tsx';
 import type { VoiceTranscriptEntry } from '../voice/types.ts';
 import '../dashboard/dashboard.css';
-import { buildGuidanceRequest, buildLocalSessionSummary } from './p4Logic.ts';
-
-interface BackendCoachRecommendation {
-  practice_id?: string;
-  details?: {
-    name?: string;
-    objective?: string;
-    instructions?: string[];
-    rest_guidance?: string;
-  };
-}
+import { permitsGuidance, practiceCards, buildGuidanceRequest, buildLocalSessionSummary } from './p4Logic.ts';
 
 interface BackendCoachResponse {
   summary?: string;
   visual_safety_message?: string;
   source?: string;
   explanations?: Array<{ finding_code: string; practice_id: string; text: string }>;
-  recommendations?: BackendCoachRecommendation[];
-  decision?: { message?: string; status?: string; reason_code?: string };
+  recommendations?: unknown;
+  decision?: { movement?: string | null; message?: string; status?: string; reason_code?: string };
   safety?: { status?: string; allowed_movements?: string[]; restricted_movements?: string[]; escalation_message?: string | null };
   provider?: { state?: string; reason?: string };
 }
@@ -57,7 +47,7 @@ export function CoachingPanel({
     body: string;
     safetyNote: string;
     explanations: string[];
-    recommendations: Array<{ name: string; objective: string; steps: string[] }>;
+    recommendations: ReturnType<typeof practiceCards>;
   } | null>(null);
   const [statusNote, setStatusNote] = useState('');
   const [serverSafety, setServerSafety] = useState<'unknown' | 'hold' | 'available'>('unknown');
@@ -81,10 +71,7 @@ export function CoachingPanel({
   const visibleCoaching = responseToken === token ? coaching : null;
   const hold = responseToken !== token || serverSafety !== 'available';
   function applySafety(data: BackendCoachResponse) {
-    const safe = data.safety?.status === 'eligible' || data.safety?.status === 'caution';
-    const permitted = Array.isArray(data.safety?.allowed_movements) && data.safety.allowed_movements.includes(movement) && !data.safety.restricted_movements?.includes(movement);
-    const blocked = data.decision?.status !== 'available';
-    const status = safe && permitted && !blocked ? 'available' : data.safety?.status ? 'hold' : 'unknown';
+    const status = permitsGuidance(data, movement) ? 'available' : data.safety?.status ? 'hold' : 'unknown';
     setServerSafety(status);
     setGuidanceStatus(data.decision?.status ?? 'unknown');
     setResponseToken(getToken?.() || null);
@@ -98,12 +85,21 @@ export function CoachingPanel({
     if ('speechSynthesis' in window) window.speechSynthesis.cancel();
     setVoiceBusy(false);
   }, []);
-  useEffect(() => {
+  const [context, setContext] = useState({ token, language, sessionId });
+  if (context.token !== token || context.language !== language || context.sessionId !== sessionId) {
+    setContext({ token, language, sessionId });
+    setCoaching(null); setLoading(false); setStatusNote(''); setVoiceBusy(false);
     setTranscript([]); setChatSessionId(null); setChatBusy(false); setVoiceOptIn(false);
     setVoiceText(''); setServerSafety('unknown'); setResponseToken(null); setGuidanceStatus('');
-    stopVoice();
-    return () => { chatRequest.current?.abort(); voiceRequest.current?.abort(); audioRef.current?.pause(); if ('speechSynthesis' in window) window.speechSynthesis.cancel(); };
-  }, [token, language, sessionId, stopVoice]);
+  }
+  useEffect(() => () => {
+    chatRequest.current?.abort();
+    voiceRequest.current?.abort();
+    audioRef.current?.pause();
+    audioRef.current = null;
+    speechRef.current = null;
+    window.speechSynthesis?.cancel();
+  }, [token, language, sessionId]);
 
   useEffect(() => {
     const urgent = (event: Event) => {
@@ -158,27 +154,21 @@ export function CoachingPanel({
       if (res.ok) {
         const data = (await res.json()) as BackendCoachResponse;
         if (!current()) return;
-        const safe = data.safety?.status === 'eligible' || data.safety?.status === 'caution';
-        const permitted = Array.isArray(data.safety?.allowed_movements) && data.safety.allowed_movements.includes(activeIds.movement) && !data.safety.restricted_movements?.includes(activeIds.movement);
-        const available = safe && permitted && data.decision?.status === 'available';
+        const available = permitsGuidance(data, activeIds.movement);
         setServerSafety(available ? 'available' : data.safety?.status ? 'hold' : 'unknown');
         setGuidanceStatus(data.decision?.status ?? 'unknown');
         setResponseToken(currentToken);
-        const trustedGuidance = available && data.source !== 'mock';
+        const trustedGuidance = available && ['safe_gate', 'deterministic_fallback', 'adaption_ai'].includes(data.source ?? '');
         setCoaching({
           title:
             data.source === 'adaption_ai' && trustedGuidance ? 'Adaption AI coaching' : data.source === 'deterministic_fallback' ? 'Rule-based guidance' : data.source === 'mock' ? 'Synthetic provider response' : 'Safety and evidence guidance',
           body:
-            data.summary ||
+            (trustedGuidance || data.source === 'safe_gate' ? data.summary : undefined) ||
             data.decision?.message ||
             'No assessment-specific guidance is available.',
           safetyNote: data.visual_safety_message || data.safety?.escalation_message || '',
-          explanations: trustedGuidance && data.source !== 'mock' ? (data.explanations ?? []).map((e) => e.text) : [],
-          recommendations: (trustedGuidance && data.source !== 'mock' ? data.recommendations ?? [] : []).map((r) => ({
-            name: r.details?.name || r.practice_id || 'Practice exercise',
-            objective: r.details?.objective || '',
-            steps: r.details?.instructions ?? [],
-          })),
+          explanations: trustedGuidance ? (data.explanations ?? []).map((e) => e.text) : [],
+          recommendations: practiceCards(data, activeIds.movement),
         });
       } else {
         setStatusNote(
@@ -197,7 +187,7 @@ export function CoachingPanel({
   }, [activeIds.movement, findings, getToken, language, qualityPct, reps, safetyIntake]);
 
   useEffect(() => {
-    if (!token) { setCoaching(null); setLoading(false); setChatSessionId(null); setVoiceText(''); return; }
+    if (!token) return;
     let active = true;
     queueMicrotask(() => { if (active) void fetchCoaching(); });
     return () => { active = false; coachingRequest.current?.abort(); };
@@ -259,7 +249,14 @@ export function CoachingPanel({
         } & BackendCoachResponse;
         if (controller.signal.aborted || getToken?.() !== currentToken) return;
         const safety = applySafety(data);
-        if (safety !== 'available') { setCoaching(null); window.speechSynthesis?.cancel(); }
+        if (safety !== 'available') {
+          setCoaching(null);
+          window.speechSynthesis?.cancel();
+          if (!hold || !data.safety?.status || !data.decision?.status) {
+            setVoiceText(data.visual_safety_message || 'Guidance paused. Refresh your safety check.');
+            return;
+          }
+        }
         const spoken = data.text || data.visual_safety_message || 'No approved spoken guidance was returned.';
         setVoiceText(spoken);
         if (data.status === 'audio' && data.audio_base64 && data.media_type === 'audio/mpeg') {
@@ -375,8 +372,9 @@ export function CoachingPanel({
             {visibleCoaching.recommendations.length > 0 && <div className="p4-recommendations">
               <h3>Practice recommendations</h3>
               {visibleCoaching.recommendations.map((rec,idx) => <details key={idx} className="p4-practice-card">
-                <summary>{rec.name}</summary><p>{rec.objective}</p>
-                {rec.steps.length > 0 && <ol>{rec.steps.map((step,n) => <li key={n}>{step}</li>)}</ol>}
+                <summary>{rec.name}</summary>
+                <p>{rec.observation}</p><p><strong>Focus</strong> · {rec.focus}</p>
+                <p className="p4-note">{rec.reason}</p>
               </details>)}
             </div>}
           </section>}

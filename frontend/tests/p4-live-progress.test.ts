@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { currentAlertSnapshot, parseLiveProgress } from '../src/features/dashboard/liveProgress.ts';
+import { comparisonSummary, currentAlertSnapshot, parseLiveProgress } from '../src/features/dashboard/liveProgress.ts';
 import { mapBodyRegion } from '../src/features/assessment/p3Api.ts';
 
 test('progress charts preserve non-comparable gaps and order sessions chronologically', () => {
@@ -41,4 +41,26 @@ test('current alerts include injury and screening holds, not just symptom alerts
   assert.equal(currentAlertSnapshot({alerts:{...payload.alerts,current_alert_ids:['missing']}}), null);
   assert.deepEqual(currentAlertSnapshot({alerts:{alerts:payload.alerts.alerts,current_alert_ids:[],highest_current_severity:null}}), {ids:[],severity:null});
   assert.equal(currentAlertSnapshot({alerts:{alerts:[]}}), null);
+});
+
+test('comparison requires matching server sessions and respects missing or incompatible metrics', () => {
+  const comparison = {
+    baseline_session_id: 'first', reassessment_session_id: 'last', movement: 'squat',
+    status: 'partial', score_difference: 0, limitations: ['asymmetry_missing'],
+    joint_metric_differences: [{ name: 'knee_angle', side: 'left', difference: 3.4, unit: 'degrees' }],
+  };
+  const data = {
+    requested_comparison: comparison,
+    alerts: { alerts: [], current_alert_ids: [], highest_current_severity: null },
+    dual_verification: { movement_improved_with_symptom_alert: true },
+  };
+  const read = () => comparisonSummary(data, 'squat', 'first', 'last');
+  assert.equal(read()?.warning, true);
+  assert.deepEqual(read()?.metrics, ['Score 0.0 points', 'knee angle · left +3.4 degrees']);
+  assert.equal(comparisonSummary(data, 'jump', 'first', 'last'), null);
+  assert.equal(comparisonSummary(data, 'squat', 'last', 'first'), null);
+  comparison.status = 'incompatible';
+  assert.deepEqual(read()?.metrics, []);
+  comparison.status = 'unrecognized';
+  assert.equal(read(), null);
 });

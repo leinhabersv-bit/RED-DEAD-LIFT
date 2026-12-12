@@ -80,6 +80,21 @@ export function RedDeadLiftApp({
   const readAuthToken = useCallback(() => authTokenRef.current, []);
   const effectiveGetToken: TokenProvider = getToken ?? readAuthToken;
 
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [cameraCheck, setCameraCheck] = useState(false);
+  const [diagnosticMovement, setDiagnosticMovement] = useState<Movement | null>(null);
+  const [movementChosen, setMovementChosen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [submitError, setSubmitError] = useState('');
+
+  const [bundle, setBundle] = useState<AssessmentBundle | null>(null);
+  const [movement, setMovement] = useState<Movement>('squat');
+  const [view, setView] = useState<LocalView>('side');
+  const [completed, setCompleted] = useState<(CompletedAssessment & { assessmentId: string; sessionId: string }) | null>(null);
+  const requestVersion = useRef(0);
+  const [localId, setLocalId] = useState(makeLocalId);
+  const screeningRequest = useRef<AbortController | null>(null);
+
   useEffect(() => {
     const unlistenVoice = registerVoiceListener();
     let mounted = true;
@@ -139,7 +154,7 @@ export function RedDeadLiftApp({
                     ...prev,
                     age: profile.age,
                     classification: profile.classification,
-                    sport: profile.primary_sport ?? prev.sport,
+                    sport: profile.primary_sport ?? '',
                     sessionsPerWeek: profile.training_days_per_week,
                     trainingExperience: profile.training_experience,
                     activityLevel: profile.activity_level,
@@ -159,7 +174,12 @@ export function RedDeadLiftApp({
       });
     } catch {
       // An unexpected account initialization failure is not an anonymous session.
-      if (!getToken) { authReadyRef.current = false; setAuthReady(false); setAuthIssue('Account initialization failed. Reopen Account & coaching to reconnect.'); }
+      if (!getToken) {
+        authReadyRef.current = false;
+        queueMicrotask(() => {
+          if (mounted) { setAuthReady(false); setAuthIssue('Account initialization failed. Reopen Account & coaching to reconnect.'); }
+        });
+      }
     }
     return () => {
       mounted = false;
@@ -168,22 +188,7 @@ export function RedDeadLiftApp({
       unsubAuth();
       unlistenVoice();
     };
-  }, []);
-  const [accountOpen, setAccountOpen] = useState(false);
-  const [cameraCheck, setCameraCheck] = useState(false);
-  const [diagnosticMovement, setDiagnosticMovement] = useState<Movement | null>(null);
-  const [movementChosen, setMovementChosen] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [submitError, setSubmitError] = useState('');
-
-  const [bundle, setBundle] = useState<AssessmentBundle | null>(null);
-  const [movement, setMovement] = useState<Movement>('squat');
-  const [view, setView] = useState<LocalView>('side');
-  const [completed, setCompleted] = useState<(CompletedAssessment & { assessmentId: string; sessionId: string }) | null>(null);
-  const requestVersion = useRef(0);
-  const [localId, setLocalId] = useState(makeLocalId);
-  const screeningRequest = useRef<AbortController | null>(null);
-
+  }, [getToken]);
   const assessmentId = bundle?.screening?.status === 'ready' ? bundle.screening.id : localId;
   const selectedSession = bundle?.screening?.status === 'ready' ? bundle.screening.sessions.find(s => s.movement === movement && s.data_mode === 'real') : undefined;
   const selectedStep = bundle?.screening?.status === 'ready' ? bundle.screening.steps.find(step => step.movement === movement) : undefined;
@@ -275,7 +280,10 @@ export function RedDeadLiftApp({
       setUnlocked(2);
       setScreen(2);
     } catch (err) {
-      if (version === requestVersion.current) setSubmitError(err instanceof Error ? err.message : 'Safety screening failed.');
+      if (version === requestVersion.current) {
+        setDraft(previous => ({ ...previous, saveDetailedHistory: false }));
+        setSubmitError(err instanceof Error ? err.message : "Safety screening failed.");
+      }
     } finally {
       if (version === requestVersion.current) {
         screeningRequest.current = null;
@@ -346,6 +354,15 @@ export function RedDeadLiftApp({
         {accountOpen && (
           <AccountAssessment
             getToken={effectiveGetToken}
+            onProfileSaved={profile => {
+              invalidateAssessment({
+                ...draft, consent: false, saveDetailedHistory: false, age: profile.age,
+                classification: profile.classification, sport: profile.primary_sport ?? '',
+                sessionsPerWeek: profile.training_days_per_week, activityLevel: profile.activity_level,
+                trainingExperience: profile.training_experience, fitnessGoals: profile.fitness_goals,
+              });
+              setOnboardingStep(1);
+            }}
             onBack={() => navigate(0)}
             onContinue={() => navigate(1)}
             onSafetyDecision={() => {
@@ -456,6 +473,7 @@ export function RedDeadLiftApp({
         {screen === 1 && preferredMovement && <p className="p3-intake-target">Selected exercise · <strong>{preferredMovement.title}</strong></p>}
         {screen === 1 && !accountOpen && !cameraCheck && (
           <OnboardingFlow
+            signedIn={hasToken}
             draft={draft}
             busy={busy}
             error={submitError || authIssue}
@@ -473,6 +491,7 @@ export function RedDeadLiftApp({
             safety={bundle.safety}
             sourceMode={bundle.sourceMode}
             reportingNote={bundle.reportingNote}
+            movementNotes={bundle.movementNotes}
             selectedMovement={movementChosen ? movement : null}
             selectedView={view}
             screeningStep={movementChosen ? selectedStep : undefined}

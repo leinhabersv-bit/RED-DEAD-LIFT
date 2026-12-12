@@ -37,7 +37,18 @@ interface CameraLabProps {
   onComplete: (result: CompletedAssessment) => void;
 }
 
-export function CameraLab({
+export function CameraLab(props: CameraLabProps) {
+  // Unmount the capture and release its evidence as soon as permission is lost.
+  if (!props.diagnostic && !props.allowLive) {
+    return <section className="p3-panel p3-paper">
+      <p role="alert">Camera access ended. Return to screening or restore your signed-in session.</p>
+      <button type="button" className="p3-btn" onClick={props.onChangeMovement}>Return to exercises</button>
+    </section>;
+  }
+  return <CameraCapture {...props} />;
+}
+
+function CameraCapture({
   allowLive,
   requiresSession = false,
   onChangeMovement,
@@ -152,19 +163,11 @@ export function CameraLab({
     document.addEventListener('visibilitychange', onHide);
     return () => {
       document.removeEventListener('visibilitychange', onHide);
-      stopAll();
-    };
-  }, [stopAll]);
-
-  useEffect(() => {
-    if (!diagnostic && !allowLive) {
-      // Never retain private evidence after the capture authorization disappears.
       framesRef.current = [];
       qualityRef.current = { observed: 0, accepted: 0 };
       stopAll();
-      setElapsedSec(0);
-    }
-  }, [allowLive, diagnostic, stopAll]);
+    };
+  }, [stopAll]);
 
   function resetCapture() {
     framesRef.current = [];
