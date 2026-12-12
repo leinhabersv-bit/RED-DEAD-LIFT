@@ -228,123 +228,52 @@ export function ProgressPanel({
   }) : null;
 
   return (
-    <div className="p3-panel p3-paper" aria-label="Progress and Alerts">
-      <div className="p3-viewport-head">
-        <h2><Activity size={17} aria-hidden="true" /> Progress &amp; Alerts</h2>
-        <span className="p3-pill">{!token ? 'LOCAL SUMMARY' : loading ? 'LOADING' : syncedToken === token ? 'ACCOUNT DATA LOADED' : 'NOT SYNCED'}</span>
-      </div>
-
-      {localSummary && <div className="p3-metrics-grid">
-        <div className="p3-metric-box">
-          <span>Active Session</span>
-          <strong>{localSummary.movement}</strong>
-        </div>
-        <div className="p3-metric-box">
-          <span>Output</span>
-          <strong>{localSummary.repsLabel}</strong>
-        </div>
-        <div className="p3-metric-box">
-          <span>Capture Quality</span>
-          <strong>{localSummary.qualityLabel}</strong>
-        </div>
-      </div>}
-
-      {!token ? (
-        <p>Sign in to view recorded progress, pain trends and safety alerts.</p>
-      ) : (
-        <div>
-          {loading && <p role="status">Loading progress, pain trends, and safety alerts…</p>}
+    <section className="p3-panel p3-paper p4-dossier p4-progress" aria-label="Progress and Alerts">
+      <header className="p4-masthead">
+        <div><span className="p4-kicker">Your training record</span><h2>Progress &amp; recovery</h2>
+          <p>Track recorded sessions and review changes over time.</p></div>
+        <Activity size={24} aria-hidden="true" />
+        <span className="p4-status" role="status">{!token ? 'On device' : loading ? 'Loading' : syncedToken === token ? 'Account data loaded' : 'Not synced'}</span>
+      </header>
+      <div className="p4-dossier-body">
+        {localSummary && <dl className="p4-metrics">
+          <div><dt>Movement</dt><dd>{localSummary.movement}</dd></div>
+          <div><dt>Session</dt><dd>{localSummary.repsLabel}</dd></div>
+          <div><dt>Capture quality</dt><dd>{localSummary.qualityLabel}</dd></div>
+        </dl>}
+        {!token ? <p className="p4-empty">Sign in to view recorded progress, pain trends and safety alerts.</p> : <>
+          {loading && <p className="p4-empty" role="status">Loading your training record…</p>}
           {statusNote && <p className="p3-callout" role="status">{statusNote}</p>}
-
+          {alerts.length > 0 && <section className="p4-section p4-alerts">
+            <h3><Bell size={17} aria-hidden="true" /> Safety alerts</h3>
+            <ul className="p4-record-list">{alerts.map(alert => <li key={alert.id} className="p4-alert" data-severity={alert.severity}>
+              <div><span className="p4-alert-label">{alert.severity}</span><p>{alert.message}</p><p className="p4-note">{alert.action}</p></div>
+              {alert.acknowledged ? <span className="p4-note"><Check size={14} aria-hidden="true" /> Acknowledged</span> :
+                <button type="button" className="p3-btn" disabled={actionBusy} onClick={() => { void handleAcknowledgeAlert(alert.id); }}>Acknowledge</button>}
+            </li>)}</ul>
+          </section>}
           {!loading && syncedToken === token && <LiveProgressChart trends={trends} />}
-          {sessions.length > 0 ? (
-            <div style={{ marginTop: 10 }}>
-              <span className="p3-cap">Recent sessions</span>
-              <ul className="p3-findings-list">
-                {sessions.slice(0, 5).map((entry) => (
-                  <li key={entry.sessionId}>
-                    <span>
-                      <strong>{entry.movementLabel}</strong> · {entry.safetyStatus} · {entry.detailLabel}
-                    </span>
-                    <span className="p3-mono">{entry.dateLabel}</span>
-                    {entry.reportId && <button type="button" className="p3-btn" onClick={async () => {
-                      const outcome = await downloadAssessmentPdf(entry.reportId!, getToken);
-                      setStatusNote(outcome.message);
-                    }}>Download PDF</button>}
-                  </li>
-                ))}
-              </ul>
-              {practiceSummary && <p className="p3-field-note">{practiceSummary}</p>}
-              {interpretation && <p className="p3-field-note">{interpretation}</p>}
-            </div>
-          ) : !loading && syncedToken === token && (
-            <p>No prior server sessions recorded yet.</p>
-          )}
-
-          {painTrends.length > 0 && (
-            <div style={{ marginTop: 10 }}>
-              <span className="p3-cap">Pain trends</span>
-              <ul className="p3-findings-list">
-                {painTrends.map((trend, idx) => (
-                  <li key={`${trend.region}-${idx}`}>
-                    <span>
-                      <strong>{trend.region}</strong> · {trend.status}
-                    </span>
-                    <span className="p3-mono">{trend.spanDays}d</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          {alerts.length > 0 && (
-            <div style={{ marginTop: 10 }}>
-              <span className="p3-cap"><Bell size={13} aria-hidden="true" /> Safety alerts</span>
-              <ul className="p3-findings-list">
-                {alerts.map((alert) => (
-                  <li key={alert.id}>
-                    <span>
-                      <strong>{alert.severity.toUpperCase()}:</strong> {alert.message} — {alert.action}
-                    </span>
-                    {alert.acknowledged ? (
-                      <span className="p3-mono"><Check size={13} aria-hidden="true" /> Ack</span>
-                    ) : (
-                      <button
-                        type="button"
-                        className="p3-btn"
-                        style={{ minHeight: 36, padding: '4px 10px', fontSize: 11 }}
-                        disabled={actionBusy}
-                        onClick={() => { void handleAcknowledgeAlert(alert.id); }}
-                      >
-                        Acknowledge
-                      </button>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          <div className="p3-actions">
-            <button
-              type="button"
-              className="p3-btn"
-              disabled={loading || actionBusy}
-              onClick={() => { void fetchDashboard(); }}
-            >
-              Refresh progress
-            </button>
-            {localSummary && <button
-              type="button"
-              className="p3-btn primary"
-              disabled={loading || actionBusy || alerts.some(alert => alert.severity === 'urgent' || alert.severity === 'consult')}
-              onClick={() => { void handleLogPractice(); }}
-            >
-              <PlusCircle size={15} aria-hidden="true" /> Log Practice
-            </button>}
+          {sessions.length > 0 ? <section className="p4-section">
+            <h3>Recent sessions</h3>
+            <ul className="p4-record-list">{sessions.slice(0,5).map(entry => <li key={entry.sessionId}>
+              <div><strong>{entry.movementLabel}</strong><p className="p4-note">{entry.safetyStatus} · {entry.detailLabel}</p><time>{entry.dateLabel}</time></div>
+              {entry.reportId && <button type="button" className="p3-btn" onClick={async () => {
+                const outcome = await downloadAssessmentPdf(entry.reportId!, getToken);
+                setStatusNote(outcome.message);
+              }}>Download PDF</button>}
+            </li>)}</ul>
+            {practiceSummary && <p className="p4-note">{practiceSummary}</p>}
+            {interpretation && <p className="p4-note">{interpretation}</p>}
+          </section> : !loading && syncedToken === token && <p className="p4-empty">No prior server sessions recorded yet.</p>}
+          {painTrends.length > 0 && <section className="p4-section"><h3>Reported discomfort</h3>
+            <ul className="p4-record-list">{painTrends.map((trend, idx) => <li key={`${trend.region}-${idx}`}><div><strong>{trend.region}</strong><p className="p4-note">{trend.status}</p></div><span className="p4-note">{trend.spanDays} days</span></li>)}</ul>
+          </section>}
+          <div className="p4-actions">
+            <button type="button" className="p3-btn" disabled={loading || actionBusy} onClick={() => { void fetchDashboard(); }}>Refresh progress</button>
+            {localSummary && <button type="button" className="p3-btn primary" disabled={loading || actionBusy || alerts.some(alert => alert.severity === 'urgent' || alert.severity === 'consult')} onClick={() => { void handleLogPractice(); }}><PlusCircle size={16} aria-hidden="true" /> Log practice</button>}
           </div>
-        </div>
-      )}
-    </div>
+        </>}
+      </div>
+    </section>
   );
 }
