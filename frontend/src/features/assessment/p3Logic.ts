@@ -104,6 +104,7 @@ export function hasAnyRedFlag(draft: OnboardingDraft): boolean {
 }
 
 export function validateDiscomfort(draft: OnboardingDraft): string | null {
+  if (draft.redFlagsReviewed === false && !hasAnyRedFlag(draft)) return 'Review and confirm the urgent symptom questions before continuing.';
   if (!Number.isInteger(draft.painLevel) || draft.painLevel < 0 || draft.painLevel > 10) {
     return 'Choose a valid discomfort rating between 0 and 10.';
   }
@@ -155,6 +156,7 @@ export function evaluateLocalSafety(draft: OnboardingDraft): SafetyDecision {
 
   if (
     !draft.consent ||
+    draft.redFlagsReviewed === false ||
     draft.worsening ||
     draft.restrictions.trim().length > 0 ||
     draft.injuryHistory.trim().length > 0 ||
@@ -166,6 +168,7 @@ export function evaluateLocalSafety(draft: OnboardingDraft): SafetyDecision {
   ) {
     const reasons: string[] = [];
     if (!draft.consent) reasons.push('Consent has not been granted.');
+    if (draft.redFlagsReviewed === false) reasons.push('Urgent symptom answers have not been confirmed.');
     if (draft.painLevel > 0 || draft.painRegions.length > 0) {
       reasons.push(
         `Current discomfort reported (${draft.painRegions.join(', ') || 'unspecified'}, ${draft.painLevel}/10).`,
