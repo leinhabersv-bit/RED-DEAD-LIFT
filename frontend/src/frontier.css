@@ -1,0 +1,113 @@
+/* Landing-page theme. Scoped to the home screen so assessment paper panels
+   and camera overlays are not affected by global hero / figure selectors. */
+.frontier-home {
+  --dark: var(--frontier-black);
+  --hero-background: #160e0d;
+  --red: var(--frontier-red);
+  --cream: var(--frontier-cream);
+  --rust: #ecac77;
+  --muted: var(--frontier-muted);
+  --display: 'Frontier Display', Georgia, serif;
+  background: var(--frontier-black);
+  color: var(--frontier-cream);
+  min-height: 100dvh;
+}
+.frontier-home .shell { width: min(100% - 80px, 1280px); }
+.frontier-home .site-header { border-bottom: 2px solid var(--frontier-red); }
+.frontier-home .header-inner { min-height: 76px; }
+.frontier-home .brand { font-family: 'Frontier Display', Georgia, serif; font-size: clamp(.9rem, 1.6vw, 1.3rem); }
+.frontier-home .brand-mark { border: 1px solid #c99e6b; background: var(--frontier-red); }
+.frontier-home .site-header nav { align-items: center; gap: clamp(14px, 3vw, 34px); }
+.frontier-home .site-header nav a { min-height: 44px; display: inline-flex; align-items: center; }
+.frontier-home .button { min-height: 46px; padding: 12px 20px; font-family: 'Frontier Text', sans-serif; font-size: .86rem; letter-spacing: .09em; font-weight: 800; }
+.frontier-home .button-accent { background: var(--frontier-red); border: 1px solid #e15b48; box-shadow: 3px 3px #090807; }
+.frontier-home .button-accent:hover { background: var(--frontier-red-hover); }
+.frontier-home .button-outline { border-color: #8b7256; }
+.frontier-home .hero { border-bottom: 1px solid #735138; }
+.frontier-home .hero-inner { min-height: clamp(530px, 48vw, 680px); padding-block: 62px; }
+.frontier-home .hero-copy { max-width: 54%; }
+.frontier-home .hero h1 { font-size: clamp(3.5rem, 7.9vw, 8rem); letter-spacing: -.035em; line-height: .98; text-shadow: 3px 4px #0b0807; }
+.frontier-home .hero h1 em { color: #f04b3e; }
+.frontier-home .hero .eyebrow { color: #e6ad78; }
+.frontier-home .hero-visual { inset: 0 0 0 28%; }
+.frontier-home .hero-visual img { object-position: 58% 54%; filter: saturate(1.08) contrast(1.04); }
+.frontier-home .hero-visual::after { background: linear-gradient(90deg, #160e0d 0%, #160e0df0 10%, #160e0d55 42%, transparent 65%), linear-gradient(0deg,#120c0bd9,transparent 24%); }
+.frontier-home .intro { font: 1.15rem/1.5 'Frontier Text', sans-serif; color: #e9d5bd; max-width: 37ch; }
+.frontier-home .hero-tagline { color: #ead2a8; font-size: .78rem; text-transform: uppercase; font-weight: 800; letter-spacing: .17em; margin-top: 23px; }
+.frontier-home main { background: var(--frontier-grain), #171310; }
+.frontier-home .movements { padding-block: 60px 66px; }
+.frontier-home .section-label { color: #e7a36a; }
+.frontier-home h2 { font-size: clamp(1.75rem, 3.5vw, 3.05rem); letter-spacing: -.025em; line-height: 1.13; }
+.frontier-home .catalog-status { color: #c7b49a; }
+.frontier-home .movement-grid { gap: clamp(12px, 1.6vw, 20px); }
+.frontier-home .movement-card { color: var(--frontier-cream); background: #231b16; border: 1px solid #73543a; box-shadow: 0 4px 0 #090807; isolation: isolate; overflow: hidden; }
+.frontier-home .movement-card:hover { border-color: #e0aa70; }
+.frontier-home .movement-art { aspect-ratio: 3 / 4; object-position: center; filter: saturate(1.05) contrast(1.05); }
+.frontier-home .movement-caption { position: relative; border-top: 3px solid var(--frontier-red); padding: 16px 12px 18px; background: linear-gradient(120deg,#2b1b16,#1a1512); }
+.frontier-home .movement-caption strong { font-family: 'Frontier Display', Georgia, serif; font-size: clamp(.92rem, 1.45vw, 1.3rem); }
+.frontier-home .movement-detail { font-size: .92rem; color: #decab0; }
+.frontier-home .movement-index { position: absolute; top: 9px; left: 9px; z-index: 1; background: #130f0de8; color: #f1d8af; padding: 3px 8px; font: 700 .72rem var(--label); border: 1px solid #b48b5b; }
+.frontier-home .movement-arrow { border-color: #b48b5b; background: #130f0de8; }
+.frontier-home .workflow { border-block: 1px solid #67452f; background: #0f0d0c; padding-block: 48px; }
+.frontier-home .workflow-inner { border-color: #8e6b48; }
+.frontier-home .workflow-cover { min-height: 330px; background-position: center; }
+.frontier-home .workflow ol { background: var(--frontier-grain), var(--frontier-paper); color: #2a1a12; }
+.frontier-home .workflow li strong { font-family: 'Frontier Display', Georgia, serif; font-size: 1rem; }
+.frontier-home .workflow li span { color: #59402e; }
+.frontier-home .workflow li::marker { font-family: 'Frontier Text', sans-serif; color: #90201e; }
+.frontier-home .guide-action { color: #8c201c; }
+.frontier-home .site-footer { min-height: 86px; }
+.frontier-home .site-footer .brand > span:last-child { color: #f04b3e; }
+.frontier-home dialog { background: var(--frontier-grain), var(--frontier-paper); border: 1px solid #93714c; border-top: 5px solid var(--frontier-red); color: #2a1a12; padding: 26px; width: min(530px,calc(100% - 28px)); }
+.frontier-home dialog .setup-heading img { width: 100px; height: 134px; object-fit: contain; background: #211512; }
+.frontier-home dialog .section-label, .frontier-home dialog .setup-status { color: #8d211d; }
+.frontier-home dialog > p:not(.eyebrow) { color: #4d3425; }
+.frontier-home .check-row { border-color: #9b7753; }
+.frontier-home .dialog-close { z-index: 2; }
+.frontier-home dialog .button { width: 100%; }
+.frontier-home .setup-heading { padding-right: 32px; }
+.frontier-home .setup-heading h2 { font-size: clamp(1.25rem, 4.5vw, 2rem); }
+.frontier-home .button[aria-disabled='true'] { background: #785a48; color: #fff3df; opacity: .8; }
+.frontier-home .route-fallback, .route-fallback { display: grid; place-content: center; gap: 16px; min-height: 65dvh; padding: 32px; color: var(--frontier-cream); background: var(--frontier-black); text-align: center; }
+.route-fallback .button { justify-self: center; }
+@media (max-width: 780px) {
+  .frontier-home .shell { width: calc(100% - 32px); }
+  .frontier-home .header-inner { flex-wrap: wrap; gap: 4px 12px; min-height: 0; padding-block: 12px 6px; }
+  .frontier-home .site-header nav { flex: 1 1 100%; justify-content: space-between; border-top: 1px solid #49392d; gap: 10px; }
+  .frontier-home .site-header nav a { font-size: .72rem; }
+  .frontier-home .hero-inner { min-height: 0; padding-block: 28px 32px; }
+  .frontier-home .hero-copy { max-width: 100%; }
+  .frontier-home .hero h1 { font-size: clamp(2.8rem, 11vw, 5rem); }
+  .frontier-home .hero-visual { position: relative; inset: auto; margin-inline: -16px; }
+  .frontier-home .hero-visual img { object-position: center; }
+  .frontier-home .hero-visual::after { background: linear-gradient(0deg,#160e0d,transparent 18%,transparent 83%,#160e0d); }
+  .frontier-home .intro { font-size: 1.05rem; }
+  .frontier-home .hero-actions { display: grid; grid-template-columns: 1fr; }
+  .frontier-home .movements { padding-block: 36px 44px; }
+  .frontier-home .movement-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .frontier-home .movement-caption { padding: 12px 9px; }
+  .frontier-home .workflow { padding-block: 24px; }
+  .frontier-home .workflow-cover { min-height: 210px; }
+  .frontier-home .site-footer { flex-wrap: wrap; padding-block: 18px; gap: 12px; }
+}
+@media (max-width: 360px) {
+  .frontier-home .setup-heading { align-items: start; gap: 9px; }
+  .frontier-home dialog { padding: 17px; }
+  .frontier-home dialog .setup-heading img { width: 66px; height: 100px; }
+}
+.frontier-home .setup-heading { align-items: center; padding: 12px 36px 12px 12px; color: #f4e8d0; background: #241710; }
+.frontier-home .setup-heading::after { display: none; }
+.frontier-home dialog .setup-heading img { position: static; z-index: auto; flex: none; }
+.frontier-home dialog .setup-heading .section-label { color: #efba84; }
+.frontier-home .movement-arrow { position: absolute; right: 8px; top: 8px; margin: 0; }
+.frontier-home .movement-card:is(:hover,:focus-visible) { box-shadow: 0 4px 0 #090807; }
+.frontier-home .hero-visual img { animation: none; }
+@media (max-width: 780px) {
+  .frontier-home .movement-card { grid-template: auto 1fr / minmax(0,1fr); align-items: stretch; }
+  .frontier-home .movement-art { height: auto; min-height: 0; }
+  .frontier-home .movement-caption { height: auto; border-left: 0; border-top: 3px solid var(--frontier-red); align-content: start; }
+  .frontier-home .site-header nav { margin-left: 0; }
+}
+.frontier-home .movement-art { height: auto; aspect-ratio: 360 / 584; object-fit: contain; background: #21120e; }
+.frontier-home .button:disabled { background: #785a48; color: #fff3df; border-color: #785a48; opacity: .82; transform: none; }
+.frontier-home main { background: repeating-linear-gradient(0deg,#ffffff03 0 1px,transparent 1px 5px),#1b1714; }
