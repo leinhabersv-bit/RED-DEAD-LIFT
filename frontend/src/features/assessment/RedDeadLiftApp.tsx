@@ -44,6 +44,7 @@ const INITIAL_DRAFT: OnboardingDraft = {
   painRegions: [],
   painLevel: 0,
   consent: false,
+  saveDetailedHistory: false,
 };
 
 function makeLocalId() {
@@ -91,7 +92,7 @@ export function RedDeadLiftApp({
         clearTimeout(pendingAuth);
         const nextOwner = state.status === 'authenticated' ? state.userId : null;
         if (!getToken) {
-          const ready = state.status === 'anonymous' || state.status === 'disabled';
+          const ready = state.status === 'anonymous' || state.status === 'disabled' || (state.status === 'authenticated' && accountOwner.current === nextOwner && Boolean(authTokenRef.current));
           authReadyRef.current = ready;
           setAuthReady(ready);
           setAuthIssue(ready || state.status === 'authenticated' ? '' : 'Account status could not be verified. Reopen Account & coaching to reconnect.');
@@ -139,6 +140,8 @@ export function RedDeadLiftApp({
                     classification: profile.classification,
                     sport: profile.primary_sport ?? prev.sport,
                     sessionsPerWeek: profile.training_days_per_week,
+                    trainingExperience: profile.training_experience,
+                    activityLevel: profile.activity_level,
                     fitnessGoals: profile.fitness_goals,
                   }));
                 });
@@ -261,6 +264,8 @@ export function RedDeadLiftApp({
       const res = await submitOnboardingAndSafety(nextDraft, effectiveGetToken, request.signal);
       if (version !== requestVersion.current) return;
       setBundle(res);
+      // Consuming the opt-in prevents a reassessment silently creating another history record.
+      setDraft(previous => ({ ...previous, saveDetailedHistory: false }));
       const preferred = preferredMovement && isMovementAllowed(res.safety, preferredMovement.id)
         ? preferredMovement : undefined;
       setMovementChosen(Boolean(preferred));
@@ -345,7 +350,7 @@ export function RedDeadLiftApp({
             onSafetyDecision={() => {
               // Account screening is not camera consent. Re-run the full intake
               // before allowing capture, using the existing signed-in API path.
-              invalidateAssessment({ ...draft, consent: false });
+              invalidateAssessment({ ...draft, consent: false, saveDetailedHistory: false });
               setOnboardingStep(1);
               navigate(1);
             }}
@@ -562,7 +567,7 @@ export function RedDeadLiftApp({
             safetyIntake={reviewSafetyIntake}
             getToken={effectiveGetToken}
             onChangeMovement={() => navigate(3)}
-            onReassess={() => { setPreferredMovement(MOVEMENTS_META.find(item => item.id === movement)); invalidateAssessment({ ...draft, consent: false }); setOnboardingStep(1); setScreen(1); }}
+            onReassess={() => { setPreferredMovement(MOVEMENTS_META.find(item => item.id === movement)); invalidateAssessment({ ...draft, consent: false, saveDetailedHistory: false }); setOnboardingStep(1); setScreen(1); }}
           />
         )}
       </main>
