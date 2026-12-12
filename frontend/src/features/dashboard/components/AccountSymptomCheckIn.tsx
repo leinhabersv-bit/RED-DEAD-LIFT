@@ -47,7 +47,8 @@ export function AccountSymptomCheckIn({ getToken, onStart, onRefresh }: {
     const form = event.currentTarget;
     const data = new FormData(form);
     const intensity = Number(data.get('intensity')), duration = Number(data.get('duration'));
-    if (!region || !side || data.get('intensity') === '' || data.get('duration') === '' ||
+    const progression = String(data.get('progression') ?? '');
+    if (!region || !side || !data.get('intensity') || !data.get('duration') || !['improving','unchanged','worsening','fluctuating','unknown'].includes(progression) ||
         !Number.isInteger(intensity) || intensity < 0 || intensity > 10 || !Number.isSafeInteger(duration) || duration < 0 ||
         flags.some(([key]) => !['yes','no','unknown'].includes(answers[key] ?? ''))) {
       setNote('Complete the region, side, intensity, duration and every symptom question.'); return;
@@ -61,7 +62,7 @@ export function AccountSymptomCheckIn({ getToken, onStart, onRefresh }: {
         method: 'POST', headers: { Authorization: `Bearer ${currentToken}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({
           region, side, intensity, duration_minutes: duration, pain_type: 'unknown',
-          onset: 'unknown', progression: String(data.get('progression')),
+          onset: 'unknown', progression,
           activity_related_symptoms: { timing: 'unknown' }, red_flags: redFlags,
         }),
         signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]),
@@ -102,7 +103,7 @@ export function AccountSymptomCheckIn({ getToken, onStart, onRefresh }: {
       if (!Array.isArray(data.records)) throw new Error('Unexpected history');
       setHistory(data.records.filter(item => typeof item.id === 'string' && typeof item.recorded_at === 'string' &&
         typeof item.region === 'string' && typeof item.side === 'string' && typeof item.intensity === 'number')
-        .sort((a,b) => b.recorded_at.localeCompare(a.recorded_at)).slice(0,5));
+        .sort((a,b) => b.recorded_at.localeCompare(a.recorded_at)));
     } catch {
       if (!controller.signal.aborted && getToken?.() === currentToken) setNote('Saved symptom history could not be loaded.');
     } finally {
@@ -116,6 +117,7 @@ export function AccountSymptomCheckIn({ getToken, onStart, onRefresh }: {
     <details className="p4-practice-card">
       <summary>Report discomfort</summary>
       <form onSubmit={submit} className="p4-section">
+        <fieldset disabled={busy || uncertain} className="p4-section" style={{ border: 0, padding: 0, minWidth: 0, margin: 0 }}>
         <div className="sm-dash sm-dash--embedded p4-live-surface">
           <BodyPainMap selectedRegion={mapRegion} onSelectRegion={(value, selectedSide) => {
             setMapRegion(value); setRegion(mapBodyRegion(value)); setSide(selectedSide);
@@ -143,12 +145,13 @@ export function AccountSymptomCheckIn({ getToken, onStart, onRefresh }: {
         {urgent && <p className="p3-callout danger" role="alert">Stop physical activity and seek urgent medical assessment. Do not wait for this report to save.</p>}
         <label className="p3-check"><input type="checkbox" required /> I confirm these answers and consent to saving this symptom report to my account.</label>
         <button type="submit" className="p3-btn primary" disabled={busy || uncertain || !token}>{busy ? 'Saving…' : 'Save symptom report'}</button>
+        </fieldset>
       </form>
     </details>
     {note && <p role="status" className="p4-note">{note}</p>}
     <button type="button" className="p3-btn" disabled={busy || historyBusy} onClick={() => { void loadHistory(); }}>{historyBusy ? 'Loading…' : 'Check saved symptom history'}</button>
     {history !== null && <div>
-      {history.length === 0 ? <p className="p4-note">No saved symptom reports.</p> : <ul className="p4-record-list">{history.map(item => <li key={item.id}><div><strong>{label(item.region)} · {label(item.side)}</strong><p className="p4-note">{item.intensity}/10 · {new Date(item.recorded_at).toLocaleString()}</p></div></li>)}</ul>}
+      {history.length === 0 ? <p className="p4-note">No saved symptom reports.</p> : <ul className="p4-record-list">{history.slice(0, uncertain ? history.length : 5).map(item => <li key={item.id}><div><strong>{label(item.region)} · {label(item.side)}</strong><p className="p4-note">{item.intensity}/10 · {new Date(item.recorded_at).toLocaleString()}</p></div></li>)}</ul>}
       {uncertain && <button type="button" className="p3-btn" onClick={() => { setUncertain(false); setNote('Retry only if the report is not in saved history.'); }}>I checked; the report is absent</button>}
     </div>}
   </section>;
