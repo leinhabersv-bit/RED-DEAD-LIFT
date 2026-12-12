@@ -60,7 +60,9 @@ const REGION_MAP: Record<string, string> = {
 };
 
 export function mapBodyRegion(label: string): string {
-  return REGION_MAP[label.trim().toLowerCase().replace(/^(left|right) /, '')] ?? 'other';
+  const region = label.trim().toLowerCase().replace(/^(left|right) /, '');
+  const canonical = region.replace(/ /g, '_');
+  return REGION_MAP[region] ?? (['head','neck','shoulder','upper_arm','elbow','forearm','wrist','hand','chest','abdomen','upper_back','lower_back','hip','groin','thigh','knee','lower_leg','ankle','foot','other'].includes(canonical) ? canonical : 'other');
 }
 
 export function mapBodySide(label: string): 'left' | 'right' | 'midline' | 'unknown' {
@@ -99,17 +101,51 @@ export function toBackendSafetyIntake(draft: OnboardingDraft) {
       status: clearance,
     },
     red_flags: {
-      chest_pain: Boolean(flags.chest_pain),
-      difficulty_breathing: Boolean(flags.difficulty_breathing),
-      fainting_or_loss_of_consciousness: Boolean(
-        flags.fainting_or_loss_of_consciousness,
-      ),
-      new_numbness_or_weakness: Boolean(flags.new_numbness_or_weakness),
-      unable_to_bear_weight: Boolean(
-        flags.unable_to_bear_weight,
-      ),
+      chest_pain: flags.chest_pain ? true : draft.redFlagsReviewed === false ? null : false,
+      difficulty_breathing: flags.difficulty_breathing ? true : draft.redFlagsReviewed === false ? null : false,
+      fainting_or_loss_of_consciousness: flags.fainting_or_loss_of_consciousness ? true : draft.redFlagsReviewed === false ? null : false,
+      new_numbness_or_weakness: flags.new_numbness_or_weakness ? true : draft.redFlagsReviewed === false ? null : false,
+      unable_to_bear_weight: flags.unable_to_bear_weight ? true : draft.redFlagsReviewed === false ? null : false,
     },
   };
+}
+
+const ALL_MOVEMENTS: Movement[] = ['squat','lunge','running','jump','deadlift'];
+const safetyRank = { eligible: 0, caution: 1, consult: 2, urgent: 3 } as const;
+
+// Display-only adapter; these keys are not trusted authorization identifiers.
+export function adaptServerSafety(value: unknown): SafetyDecision | null {
+  if (!value || typeof value !== 'object') return null;
+  const raw = value as Record<string, unknown>;
+  if (typeof raw.status !== 'string' || !Object.hasOwn(safetyRank, raw.status)) return null;
+  const status = raw.status as SafetyDecision['status'];
+  const blocked = status === 'consult' || status === 'urgent';
+  const explicitRestricted = Array.isArray(raw.restricted_movements) ? raw.restricted_movements : [];
+  const allowed = Array.isArray(raw.allowed_movements) ? raw.allowed_movements : [];
+  const permitted = blocked ? [] : ALL_MOVEMENTS.filter(m => allowed.includes(m) && !explicitRestricted.includes(m));
+  const restricted = ALL_MOVEMENTS.filter(m => !permitted.includes(m));
+  const reasonMap = raw.movement_restriction_reasons && typeof raw.movement_restriction_reasons === 'object' ? raw.movement_restriction_reasons as Record<string, unknown> : {};
+  const explanation = typeof raw.explanation === 'string' && raw.explanation.trim() ? raw.explanation : blocked ? 'Physical screening is stopped pending professional review.' : 'Review the server screening decision.';
+  const escalation = typeof raw.escalation_message === 'string' && raw.escalation_message.trim() ? raw.escalation_message : status === 'urgent' ? 'Stop physical testing and seek immediate medical evaluation.' : status === 'consult' ? 'Consult a qualified clinician before continuing.' : null;
+  const now = new Date().toISOString();
+  return {
+    id: 'api-' + status, status, assessed_at: now, session_id: null,
+    permitted_movements: permitted, restricted_movements: restricted,
+    restrictions: restricted.flatMap(m => Array.isArray(reasonMap[m]) ? (reasonMap[m] as unknown[]).filter((reason): reason is string => typeof reason === 'string').map(reason => ({ movement: m, kind: 'avoid' as const, reason: reason.replace(/_/g,' ') })) : []),
+    reasons: [explanation],
+    referral: escalation ? { urgency: status === 'urgent' ? 'immediate' : 'routine', message: escalation } : null,
+    alert: status === 'urgent' ? { id: 'api-urgent-alert', created_at: now, severity: 'urgent', message: explanation, action: escalation ?? 'Stop physical testing.', session_id: null, data_mode: 'real' } : null,
+    critical_information_complete: blocked || Array.isArray(raw.allowed_movements), data_mode: 'real',
+  };
+}
+
+export function reconcileServerSafety(first: SafetyDecision, latest: SafetyDecision): SafetyDecision {
+  const stronger = safetyRank[latest.status] >= safetyRank[first.status] ? latest : first;
+  const permitted = first.permitted_movements.filter(m => latest.permitted_movements.includes(m));
+  return { ...stronger, permitted_movements: permitted, restricted_movements: ALL_MOVEMENTS.filter(m => !permitted.includes(m)),
+    critical_information_complete: first.critical_information_complete && latest.critical_information_complete,
+    reasons: [...new Set([...first.reasons, ...latest.reasons])],
+    restrictions: [...first.restrictions, ...latest.restrictions] };
 }
 
 async function tryPersonalizationSafety(
@@ -201,72 +237,10 @@ async function tryPersonalizationSafety(
   });
   if (!safetyResp.ok) return null;
 
-  const raw = (await safetyResp.json()) as {
-    status: SafetyDecision['status'];
-    explanation?: string;
-    escalation_message?: string | null;
-    allowed_movements?: Movement[];
-  };
-  if (!["eligible", "caution", "consult", "urgent"].includes(raw.status)) return null;
-  const allMovements: Movement[] = ['squat', 'lunge', 'running', 'jump', 'deadlift'];
-  const permitted = Array.isArray(raw.allowed_movements) ? allMovements.filter(movement => raw.allowed_movements?.includes(movement)) : [];
-  const restricted = allMovements.filter((m) => !permitted.includes(m));
-  const now = new Date().toISOString();
-
-  const decision: SafetyDecision =
-    raw.status === 'urgent'
-      ? {
-          id: 'api-urgent',
-          status: 'urgent',
-          assessed_at: now,
-          session_id: null,
-          permitted_movements: [],
-          restricted_movements: allMovements,
-          restrictions: [],
-          reasons: [raw.explanation || 'Urgent safety flag reported.'],
-          referral: { urgency: 'immediate', message: raw.escalation_message || 'Seek urgent medical evaluation.' },
-          alert: {
-            id: 'api-urgent-alert',
-            created_at: now,
-            severity: 'urgent',
-            message: raw.explanation || 'Urgent safety flag reported.',
-            action: raw.escalation_message || 'Stop physical testing.',
-            session_id: null,
-            data_mode: 'real',
-          },
-          critical_information_complete: true,
-          data_mode: 'real',
-        }
-      : raw.status === 'consult'
-        ? {
-            id: 'api-consult',
-            status: 'consult',
-            assessed_at: now,
-            session_id: null,
-            permitted_movements: [],
-            restricted_movements: allMovements,
-            restrictions: [],
-            reasons: [raw.explanation || 'Consult a qualified clinician before continuing.'],
-            referral: { urgency: 'routine', message: raw.escalation_message || 'Seek professional review.' },
-            alert: null,
-            critical_information_complete: true,
-            data_mode: 'real',
-          }
-        : {
-            id: 'api-eligible',
-            status: raw.status === 'caution' ? 'caution' : 'eligible',
-            assessed_at: now,
-            session_id: null,
-            permitted_movements: permitted,
-            restricted_movements: restricted,
-            restrictions: [],
-            reasons: [raw.explanation || 'Server safety screening passed.'],
-            referral: raw.escalation_message ? { urgency: 'routine', message: raw.escalation_message } : null,
-            alert: null,
-            critical_information_complete: true,
-            data_mode: 'real',
-          };
-
+  const raw: unknown = await safetyResp.json();
+  let decision = adaptServerSafety(raw);
+  if (!decision) return null;
+  const now = decision.assessed_at;
   let screening: ScreeningResponse | null = null;
   if (allowScreening && decision.permitted_movements.length > 0 && (decision.status === 'eligible' || decision.status === 'caution')) {
     const screenResp = await fetch('/api/screening/generate', {
@@ -277,7 +251,7 @@ async function tryPersonalizationSafety(
     });
     if (screenResp.ok) {
       const screenRaw = (await screenResp.json()) as {
-        safety: typeof raw;
+        safety: unknown;
         movements?: Array<{
           movement: Movement;
           variant?: string | null;
@@ -285,18 +259,20 @@ async function tryPersonalizationSafety(
           explanation: string;
         }>;
       };
+      const latest = adaptServerSafety(screenRaw?.safety);
+      if (!latest) return null;
+      decision = reconcileServerSafety(decision, latest);
+      if (decision.status === 'urgent' || decision.status === 'consult' || !decision.critical_information_complete || decision.permitted_movements.length === 0) {
+        return { safety: decision, screening: null, sourceMode: 'api' };
+      }
       if (Array.isArray(screenRaw.movements)) {
-        const latest = screenRaw.safety;
-        if (!latest || !["eligible", "caution"].includes(latest.status) || !Array.isArray(latest.allowed_movements)) {
-          throw new Error("Screening stopped. Review your safety answers before continuing.");
-        }
-        const selected = screenRaw.movements.filter(m => m.selected === true && permitted.includes(m.movement) && latest.allowed_movements?.includes(m.movement));
+        const allowed = decision.permitted_movements;
+        const selected = screenRaw.movements.filter((m, index, entries) => m && m.selected === true && allowed.includes(m.movement) && entries.findIndex(entry => entry?.selected === true && entry.movement === m.movement) === index);
         if (!selected.length) {
-          throw new Error('No exercises matched this screening. Review your answers and primary activity. Supported activities include general fitness, football, basketball, badminton, running, cricket and weightlifting.');
+          return { safety: { ...decision, permitted_movements: [], restricted_movements: ALL_MOVEMENTS, reasons: [...decision.reasons, 'No exercises matched the current screening. Review your answers and primary activity.'] }, screening: null, sourceMode: 'api' };
         }
-        if (latest.status === "caution") decision.status = "caution";
         decision.permitted_movements = selected.map(m => m.movement);
-        decision.restricted_movements = allMovements.filter(m => !decision.permitted_movements.includes(m));
+        decision.restricted_movements = ALL_MOVEMENTS.filter(m => !allowed.includes(m) || !selected.some(entry => entry.movement === m));
         const screeningId = `scr-${Date.now()}`;
         screening = {
           status: 'ready',
