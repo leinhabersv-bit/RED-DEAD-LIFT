@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Activity, Bell, Check, PlusCircle } from 'lucide-react';
 
-import { parseLiveProgress, type LiveProgressTrend } from './liveProgress.ts';
+import { currentAlertSnapshot, parseLiveProgress, type LiveProgressTrend } from './liveProgress.ts';
 import type { Movement } from '../../types/contracts.ts';
 import { downloadAssessmentPdf, toAssessmentUuid, type TokenProvider } from '../assessment/p3Api.ts';
 import {
@@ -50,7 +50,8 @@ export function ProgressPanel({
 
   const token = getToken?.() || null;
   const [dataToken, setDataToken] = useState<string | null>(null);
-  const [currentAlertIds, setCurrentAlertIds] = useState<string[] | null>(null);
+  const [currentAlerts, setCurrentAlerts] = useState<ReturnType<typeof currentAlertSnapshot>>(null);
+  const currentAlertIds = currentAlerts?.ids ?? null;
   const [dualWarning, setDualWarning] = useState(false);
   const [practicePercent, setPracticePercent] = useState('');
   const [pendingPractice, setPendingPractice] = useState<PracticeReceipt | null>(null);
@@ -79,7 +80,7 @@ export function ProgressPanel({
       if (!raw || !Array.isArray(raw.assessments) || !Array.isArray(raw.movement_trends)) throw new Error('Unexpected progress response');
       const parsed = normalizeProgressPayload(raw);
       const dual = raw.dual_verification as { current_symptom_alert_ids?: unknown; movement_improved_with_symptom_alert?: boolean } | undefined;
-      const ids = Array.isArray(dual?.current_symptom_alert_ids) && dual.current_symptom_alert_ids.every(id => typeof id === 'string') ? dual.current_symptom_alert_ids as string[] : null;
+      const snapshot = currentAlertSnapshot(raw);
       const alertData = raw.alerts as { alerts?: unknown } | undefined;
       const painData = raw.pain_trends as { trends?: unknown } | undefined;
       setTrends(parseLiveProgress(raw));
@@ -88,10 +89,10 @@ export function ProgressPanel({
       setInterpretation(parsed.interpretation);
       setAlerts(normalizeAlertsPayload(alertData));
       setPainTrends(normalizePainTrendsPayload(painData));
-      setCurrentAlertIds(ids);
+      setCurrentAlerts(snapshot);
       setDualWarning(dual?.movement_improved_with_symptom_alert === true);
       setDataToken(currentToken);
-      if (ids !== null && Array.isArray(alertData?.alerts) && Array.isArray(painData?.trends)) setSyncedToken(currentToken);
+      if (snapshot !== null && Array.isArray(painData?.trends)) setSyncedToken(currentToken);
       else setStatusNote('Some safety or symptom data is unavailable. Practice logging is paused.');
     } catch {
       if (current()) setStatusNote('Account data could not be refreshed. Previous results, if shown, are out of date.');
@@ -102,7 +103,7 @@ export function ProgressPanel({
 
   useEffect(() => {
     setDataToken(null);
-    setCurrentAlertIds(null);
+    setCurrentAlerts(null);
     setPendingPractice(null);
     setPracticePercent('');
     setStatusNote('');
@@ -113,7 +114,7 @@ export function ProgressPanel({
 
   const fresh = Boolean(token && syncedToken === token);
   const visible = Boolean(token && dataToken === token);
-  const safetyHold = !fresh || currentAlertIds === null || currentAlertIds.some(id => !alerts.some(alert => alert.id === id)) || alerts.some(alert => (alert.severity === 'urgent' || alert.severity === 'consult') && (currentAlertIds.includes(alert.id) || !alert.acknowledged));
+  const safetyHold = !fresh || !currentAlerts || currentAlerts.severity === 'urgent' || currentAlerts.severity === 'consult';
 
   async function handleAcknowledgeAlert(alertId: string) {
     const currentToken = getToken?.();
@@ -129,9 +130,8 @@ export function ProgressPanel({
       });
       if (getToken?.() !== currentToken) return;
       if (res.ok) {
-        setAlerts((prev) =>
-          prev.map((item) => (item.id === alertId ? { ...item, acknowledged: true } : item)),
-        );
+        // Acknowledgement is not resolution. Refresh authoritative current alerts.
+        await fetchDashboard();
       } else {
         setStatusNote('Alert could not be acknowledged. Please retry.');
       }
@@ -206,7 +206,7 @@ export function ProgressPanel({
           {visible && alerts.length > 0 && <section className="p4-section p4-alerts">
             <h3><Bell size={17} aria-hidden="true" /> Safety alerts</h3>
             <ul className="p4-record-list">{alerts.map(alert => <li key={alert.id} className="p4-alert" data-severity={alert.severity}>
-              <div><span className="p4-alert-label">{alert.severity} · {currentAlertIds?.includes(alert.id) ? 'Current symptom alert' : 'Alert history'}</span><p>{alert.message}</p><p className="p4-note">{alert.action}</p></div>
+              <div><span className="p4-alert-label">{alert.severity} · {currentAlertIds?.includes(alert.id) ? 'Current safety alert' : currentAlertIds ? 'Alert history' : 'Current status unknown'}</span><p>{alert.message}</p><p className="p4-note">{alert.action}</p></div>
               {alert.acknowledged ? <span className="p4-note"><Check size={14} aria-hidden="true" /> Acknowledged</span> :
                 <button type="button" className="p3-btn" disabled={actionBusy || !fresh} onClick={() => { void handleAcknowledgeAlert(alert.id); }}>Acknowledge</button>}
             </li>)}</ul>
