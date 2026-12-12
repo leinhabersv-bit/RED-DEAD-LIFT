@@ -343,7 +343,8 @@ export async function submitOnboardingAndSafety(
       const reported = await tryPersonalizationSafety(draft, token, signal, false);
       if (getToken?.() !== token || signal?.aborted) return localBundle;
       const note = reported ? 'Account safety check received. The local safety stop remains in force.' + (reported.reportingNote ? ' ' + reported.reportingNote : '') : 'Account reporting was incomplete. The local safety stop remains in force.';
-      return { ...localBundle, reportingNote: note + (draft.painRegions.length && draft.painDurationMinutes === undefined ? ' Detailed pain history was not saved because duration is unknown.' : '') };
+      const safety = reported?.safety.status === 'urgent' ? reported.safety : localBundle.safety;
+      return { ...localBundle, safety, reportingNote: note + (draft.painRegions.length && draft.painDurationMinutes === undefined ? ' Detailed pain history was not saved because duration is unknown.' : '') };
     } catch {
       return { ...localBundle, reportingNote: 'Account reporting could not be confirmed. The local safety stop remains in force.' };
     }
