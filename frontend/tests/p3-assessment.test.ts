@@ -426,6 +426,7 @@ test('signed-in injury preserves the local safety hold without uploading invente
   }
 });
 
+
 test('measurement response rejects missing, out-of-range and non-numeric evidence', async () => {
   const frames = Array.from({ length: 12 }, (_, i) => ({
     timestamp_ms: i * 100, aspect: 1.6, landmarks: sampleSquatPose(i / 10), angle: null, phase: 'UNKNOWN',
