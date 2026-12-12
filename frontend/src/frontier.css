@@ -258,3 +258,101 @@ html.frontier-pull-active { overflow-x: clip; }
   .frontier-home .button:hover, .frontier-home .movement-card:hover { transform: none; }
   .frontier-home .button:active, .frontier-home .movement-card:active { transform: scale(.985); }
 }
+
+/* V6: edge-to-edge cinematic artwork and a coherent editorial hierarchy. */
+.frontier-home {
+  --display: var(--rdl-display);
+  --label: var(--rdl-body);
+  --hero-background: #100e0d;
+  font-family: var(--rdl-body);
+}
+.frontier-home :is(h1,h2,h3,.brand,.movement-caption strong,.workflow li strong,.setup-heading h2) {
+  font-family: var(--rdl-display);
+  font-weight: 700;
+  letter-spacing: .025em;
+}
+.frontier-home :is(.intro,.movement-detail,.workflow li span,dialog,.button,.guide-action) { font-family: var(--rdl-body); }
+.frontier-home .hero { background: #100e0d; }
+.frontier-home .hero-inner { position: relative; isolation: isolate; }
+.frontier-home .hero h1 {
+  font-size: clamp(3.7rem, 8vw, 8.3rem);
+  line-height: .86; letter-spacing: .005em; text-shadow: none;
+  margin-block: 16px 22px;
+}
+.frontier-home .hero h1 em { color: #f04b3e; }
+.frontier-home .hero .intro { max-width: 38ch; font-size: clamp(1rem,1.35vw,1.15rem); line-height: 1.65; color: #e6d9c6; letter-spacing: -.012em; }
+.frontier-home .hero-visual {
+  border: 0; box-shadow: none; background: transparent; overflow: visible;
+  align-self: center; isolation: isolate;
+}
+.frontier-home .hero-visual img {
+  width: 100%; height: auto; object-fit: contain;
+  mask-image: linear-gradient(to right, transparent, #000 15%, #000 89%, transparent), linear-gradient(to bottom, transparent, #000 9%, #000 85%, transparent);
+  mask-composite: intersect;
+}
+.frontier-home .hero-visual::after { display: none; }
+.frontier-home .hero-visual figcaption {
+  position: relative; justify-content: center; padding: 0; margin-top: -7px; color: #cdb89b;
+  background: transparent; font-family: var(--rdl-body); font-size: .66rem; letter-spacing: .12em;
+}
+.frontier-home .hero-visual figcaption span { color: #d4a47a; }
+.frontier-home .hero-tagline { font-size: .69rem; letter-spacing: .16em; }
+.frontier-home .eyebrow, .frontier-home .site-header nav { font-family: var(--rdl-body); font-size: .72rem; font-weight: 700; letter-spacing: .13em; }
+.frontier-home .button { font-weight: 750; font-size: .82rem; letter-spacing: .045em; }
+.frontier-home .brand { font-size: clamp(1.25rem,2vw,1.8rem); }
+.frontier-home .movements h2 { font-size: clamp(2.25rem,4.4vw,4rem); line-height: 1; }
+.frontier-home .movement-caption strong { font-size: clamp(1.3rem,2.1vw,1.9rem); line-height: 1.03; text-transform: uppercase; }
+.frontier-home .movement-detail { font-size: .89rem; line-height: 1.5; }
+.frontier-home .workflow-cover h2 { font-size: clamp(2.8rem,5.5vw,5rem); line-height: .9; }
+.frontier-home .workflow li strong { font-size: 1.3rem; line-height: 1.15; }
+.frontier-home .workflow li span { font-size: .94rem; line-height: 1.55; }
+.frontier-home dialog { width: min(600px,calc(100% - 28px)); padding: 22px; color: #271b15; }
+.frontier-home .setup-heading {
+  padding: 20px 48px 20px 18px; gap: 18px; background: #100e0d; color: #f4e8d0;
+  border: 0; min-height: 150px; position: relative;
+}
+.frontier-home dialog .setup-heading img {
+  width: clamp(82px,24vw,142px); height: auto; border: 0; background: transparent;
+  mask-image: linear-gradient(to right,transparent,#000 12%,#000 88%,transparent),linear-gradient(to bottom,transparent,#000 10%,#000 87%,transparent);
+  mask-composite: intersect;
+}
+.frontier-home .setup-heading h2 { font-size: clamp(1.7rem,5vw,2.5rem); line-height: 1; text-transform: uppercase; margin: 7px 0; }
+.frontier-home .setup-heading p:not(.eyebrow) { color: #d6c3a9; font-size: .87rem; line-height: 1.45; }
+.frontier-home .setup-select { display: grid; gap: 6px; margin-block: 15px; }
+.frontier-home .setup-select label { font-weight: 700; font-size: .88rem; }
+.frontier-home .setup-select select { width: 100%; min-height: 48px; padding: 8px 12px; border: 1px solid #a28768; background: #fff7e6; color: #291b13; font: 500 16px var(--rdl-body); }
+.frontier-home .setup-instructions { font-size: .91rem; line-height: 1.55; }
+.frontier-home .setup-instructions .setup-angle { font-weight: 750; color: #8c211e; margin-bottom: 8px; text-transform: uppercase; font-size: .77rem; letter-spacing: .035em; }
+.frontier-home .setup-instructions ol { padding-inline-start: 21px; margin-block: 10px; }
+.frontier-home .setup-instructions li + li { margin-top: 5px; }
+.frontier-home .check-row { font-size: .88rem; line-height: 1.4; margin-block: 12px 8px; }
+.frontier-home .setup-status { font-size: .82rem; margin: 8px 0 12px; }
+@media (min-width: 781px) {
+  .frontier-home .hero-inner { grid-template-columns: minmax(0,.83fr) minmax(0,1.17fr); gap: 0 clamp(8px,2vw,34px); }
+  .frontier-home .hero-visual { margin-inline: -2% 0; width: 102%; }
+}
+@media (max-width: 780px) {
+  .frontier-home .hero-inner { gap: 10px; padding-block: 24px 30px; }
+  .frontier-home .hero h1 { font-size: clamp(3.6rem,15vw,6.8rem); line-height: .87; margin: 8px 0 0; }
+  .frontier-home .hero-visual { width: calc(100% + 2 * var(--mobile-gutter)); margin-inline: calc(-1 * var(--mobile-gutter)); }
+  .frontier-home .hero-visual img {
+    mask-image: linear-gradient(to bottom,transparent,#000 12%,#000 76%,transparent),linear-gradient(to right,transparent,#000 5%,#000 95%,transparent);
+    mask-composite: intersect;
+  }
+  .frontier-home .hero-visual figcaption { margin-top: -12px; min-height: 24px; font-size: .61rem; }
+  .frontier-home .hero .intro { font-size: 1rem; line-height: 1.55; }
+  .frontier-home .hero-details { gap: 12px; }
+  .frontier-home .hero-actions .button { font-size: .84rem; }
+  .frontier-home .site-header .brand { font-size: 1.55rem; }
+  .frontier-home .site-header nav a { font-size: .74rem; letter-spacing: 0; }
+  .frontier-home .movements h2 { font-size: clamp(2.1rem,8vw,3rem); }
+  .frontier-home .movement-caption strong { font-size: 1.6rem; }
+  .frontier-home dialog { padding: 14px; max-height: calc(100dvh - 24px); }
+  .frontier-home .setup-heading { padding: 12px 38px 12px 10px; gap: 9px; min-height: 0; }
+  .frontier-home .setup-heading h2 { font-size: clamp(1.5rem,6vw,2rem); }
+  .frontier-home .setup-heading p:not(.eyebrow) { font-size: .8rem; }
+}
+@media (max-width: 360px) {
+  .frontier-home .hero h1 { font-size: clamp(3.2rem,15vw,4.1rem); }
+  .frontier-home .movement-caption strong { font-size: 1.35rem; }
+}

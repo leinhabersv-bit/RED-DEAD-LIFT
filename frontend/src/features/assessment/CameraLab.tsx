@@ -523,10 +523,10 @@ export function CameraLab({
       <div className="p3-screen-head">
         <div>
           <span className="p3-cap p3-gold">{diagnostic ? 'Camera diagnostics' : 'Camera lab'}</span>
-          <h1>{diagnostic ? 'Check your camera' : meta?.title ?? 'Assessment'}</h1>
+          <h1>{diagnostic ? `Camera setup: ${meta?.title ?? 'selected exercise'}` : meta?.title ?? 'Assessment'}</h1>
           <p>
             {diagnostic
-              ? 'Check that the preview follows you. When you’re ready, continue to safety screening to start an assessment.'
+              ? 'Check framing and tracking while standing still. This is a preview, not a movement test. Complete safety screening before performing the exercise.'
               : movement === 'running' || movement === 'jump'
                 ? 'Fit your full movement area in frame. Stand still to calibrate, then start capture before moving.'
                 : 'Keep your entire body in frame. Tracking locks after 1.2 seconds of usable frames.'}
@@ -536,10 +536,19 @@ export function CameraLab({
       </div>
 
       {diagnostic && (
-        <label className="p3-check p3-panel p3-paper p3-camera-consent">
-          <input type="checkbox" checked={consent} onChange={e => { stopAll(); resetCapture(); setConsent(e.target.checked); }} />
-          <span>I consent to a camera setup check. Video and landmarks stay on this device.</span>
-        </label>
+        <div className="p3-panel p3-paper p3-setup-check">
+          <h2>Before you enable the camera</h2>
+          <p><strong>Recommended angle: {view === 'side' ? 'Side view' : 'Front view'}.</strong> {meta?.preparation}</p>
+          <ol>
+            <li>Secure the device at hip height on a stable surface.</li>
+            <li>Keep your head and feet visible with even lighting and a clear floor.</li>
+            <li>Stand still for calibration. Do not perform repetitions during this preview.</li>
+          </ol>
+          <label className="p3-check p3-camera-consent">
+            <input type="checkbox" checked={consent} onChange={e => { stopAll(); resetCapture(); setConsent(e.target.checked); }} />
+            <span>I consent to a camera setup check. Video and landmarks stay on this device.</span>
+          </label>
+        </div>
       )}
       <div className="p3-lab-layout">
         <div className="p3-workbench-main">
@@ -731,7 +740,7 @@ export function CameraLab({
             </div>
 
             <p className="p3-position">{view === 'side' ? 'Side view. Place the camera at hip height and face across the frame.' : 'Front view. Face the lens with both legs fully visible.'}</p>
-            {(movement === 'running' || movement === 'jump') && <p>{meta?.preparation}</p>}
+            {meta?.preparation && <p>{meta.preparation}</p>}
             <p>Orientation estimate: {running && !paused ? orientation : 'unavailable'}.</p>
             {!diagnostic && <p>{framesCount} frames retained. Measurements appear after server analysis.</p>}
             {!diagnostic && captureQuality !== null && <p>{captureQuality}% of observed frames accepted</p>}
