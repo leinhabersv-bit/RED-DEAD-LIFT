@@ -84,7 +84,7 @@ export function toBackendSafetyIntake(draft: OnboardingDraft) {
     draft.clearanceStatus ??
     (draft.restrictions.trim() ? 'unknown' : 'not_required');
   return {
-    injury_history_confirmed: draft.consent,
+    injury_history_confirmed: draft.consent && !(draft.injuryHistory.trim() && draft.saveDetailedHistory === false),
     has_current_symptoms:
       draft.painLevel > 0 || draft.painRegions.length > 0 || draft.worsening,
     current_symptoms:
