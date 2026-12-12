@@ -265,7 +265,7 @@ export function RedDeadLiftApp({
       if (version !== requestVersion.current) return;
       setBundle(res);
       // Consuming the opt-in prevents a reassessment silently creating another history record.
-      setDraft(previous => ({ ...previous, saveDetailedHistory: false }));
+      setDraft(previous => previous.saveDetailedHistory ? { ...previous, saveDetailedHistory: false } : previous);
       const preferred = preferredMovement && isMovementAllowed(res.safety, preferredMovement.id)
         ? preferredMovement : undefined;
       setMovementChosen(Boolean(preferred));
