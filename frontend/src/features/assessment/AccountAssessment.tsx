@@ -1,5 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { getConfiguredAuthService, type AuthState } from '../../services/auth.ts';
+import { ProgressPanel } from '../dashboard/ProgressPanel.tsx';
+import type { TokenProvider } from './p3Api.ts';
 import type { SafetyDecision } from '../../types/contracts.ts';
 import { toContractSafetyDecision, type AccountSafetyDecision } from '../coaching/p4Logic.ts';
 
@@ -50,15 +52,18 @@ export function AccountAssessment({
   onBack,
   onContinue,
   onSafetyDecision,
+  getToken,
 }: {
   onBack: () => void;
   onContinue: () => void;
   onSafetyDecision?: (decision: SafetyDecision) => void;
+  getToken?: TokenProvider;
 }) {
   const [account, setAccount] = useState<AuthState | null>(null);
   const [configured, setConfigured] = useState<boolean | null>(null);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
+  const [tab, setTab] = useState<'safety' | 'progress'>('safety');
 
   useEffect(() => {
     const request = new AbortController();
@@ -105,7 +110,11 @@ export function AccountAssessment({
         ) : account?.status === 'authenticated' ? (
           <>
             <button type="button" className="p3-btn" onClick={() => { setNote(''); void auth().logout(); }}>Sign out</button>
-            <SignedInSafety key={account.userId} onSafetyDecision={onSafetyDecision} />
+            <div className="p3-choice-row" aria-label="Account sections">
+              <button type="button" className="p3-choice-btn" aria-pressed={tab === 'safety'} onClick={() => setTab('safety')}>Profile &amp; safety</button>
+              <button type="button" className="p3-choice-btn" aria-pressed={tab === 'progress'} onClick={() => setTab('progress')}>Progress &amp; recovery</button>
+            </div>
+            {tab === 'safety' ? <SignedInSafety key={account.userId} onSafetyDecision={onSafetyDecision} /> : <ProgressPanel key={account.userId} getToken={getToken} />}
           </>
         ) : (
           <form className="p3-panel p3-paper p3-account-form" onSubmit={signIn}>
