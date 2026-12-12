@@ -1,8 +1,11 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { MessageSquare, Sparkles, Volume2 } from 'lucide-react';
+import { useCallback, useEffect, useState, useRef } from 'react';
+import { Sparkles, Volume2, Square } from 'lucide-react';
 import type { Movement } from '../../types/contracts.ts';
 import type { TokenProvider } from '../assessment/p3Api.ts';
 import type { LocalFinding } from '../assessment/p3Types.ts';
+import { AssistantChatPanel } from '../voice/components/AssistantChatPanel.tsx';
+import type { VoiceTranscriptEntry } from '../voice/types.ts';
+import '../dashboard/dashboard.css';
 import { buildGuidanceRequest, buildLocalSessionSummary } from './p4Logic.ts';
 
 interface AssessmentCompleteDetail {
@@ -70,9 +73,12 @@ export function CoachingPanel({
 
   const [voiceBusy, setVoiceBusy] = useState(false);
   const [voiceText, setVoiceText] = useState('');
-  const [chatQuestion, setChatQuestion] = useState('');
+  const [transcript, setTranscript] = useState<VoiceTranscriptEntry[]>([]);
+  const [voiceOptIn, setVoiceOptIn] = useState(false);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const voiceRequest = useRef<AbortController | null>(null);
+  const chatRequest = useRef<AbortController | null>(null);
   const [chatSessionId, setChatSessionId] = useState<string | null>(null);
-  const [chatReply, setChatReply] = useState('');
   const [chatBusy, setChatBusy] = useState(false);
 
   useEffect(() => {
@@ -90,6 +96,18 @@ export function CoachingPanel({
   }, [assessmentId, sessionId, movement]);
 
   const token = getToken?.() || null;
+  const stopVoice = useCallback(() => {
+    voiceRequest.current?.abort();
+    audioRef.current?.pause();
+    audioRef.current = null;
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    setVoiceBusy(false);
+  }, []);
+  useEffect(() => {
+    setTranscript([]); setChatSessionId(null); setChatBusy(false); setVoiceOptIn(false);
+    stopVoice();
+    return () => { chatRequest.current?.abort(); voiceRequest.current?.abort(); audioRef.current?.pause(); if ('speechSynthesis' in window) window.speechSynthesis.cancel(); };
+  }, [token, language, stopVoice]);
 
   const fetchCoaching = useCallback(async (signal?: AbortSignal) => {
     const currentToken = getToken?.();
@@ -175,7 +193,7 @@ export function CoachingPanel({
   }, [activeIds.movement, findings, getToken, language, qualityPct, reps, safetyIntake]);
 
   useEffect(() => {
-    if (!token) { setCoaching(null); setLoading(false); setChatSessionId(null); setChatReply(''); setVoiceText(''); return; }
+    if (!token) { setCoaching(null); setLoading(false); setChatSessionId(null); setVoiceText(''); return; }
     let active = true;
     const controller = new AbortController();
     queueMicrotask(() => {
@@ -188,10 +206,14 @@ export function CoachingPanel({
   }, [token, fetchCoaching]);
 
   async function handleSpeak() {
+    if (!voiceOptIn || voiceBusy) return;
+    stopVoice();
+    const controller = new AbortController();
+    voiceRequest.current = controller;
     const currentToken = getToken?.();
     const fallbackText =
       coaching?.body ||
-      `Completed ${activeIds.movement} assessment with ${reps ?? 0} repetitions.`;
+      `Completed ${activeIds.movement} capture. Review your measurements and safety guidance.`;
 
     if (!currentToken) {
       if ('speechSynthesis' in window) {
@@ -222,7 +244,7 @@ export function CoachingPanel({
           ...payload,
           category: 'assessment_summary',
         }),
-        signal: AbortSignal.timeout(10000),
+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]),
       });
       if (res.ok) {
         const data = (await res.json()) as {
@@ -231,11 +253,12 @@ export function CoachingPanel({
           audio_base64?: string | null;
           media_type?: string | null;
         };
-        if (getToken?.() !== currentToken) return;
+        if (controller.signal.aborted || getToken?.() !== currentToken) return;
         const spoken = data.text || fallbackText;
         setVoiceText(spoken);
         if (data.status === 'audio' && data.audio_base64 && data.media_type) {
           const audio = new Audio(`data:${data.media_type};base64,${data.audio_base64}`);
+          audioRef.current = audio;
           await audio.play();
           return;
         }
@@ -245,17 +268,21 @@ export function CoachingPanel({
         } else { setStatusNote('Audio playback is unavailable on this device. The summary is shown as text.'); }
       } else { setStatusNote('Voice service is unavailable. You can still read the summary.'); }
     } catch {
-      setStatusNote('Voice playback could not start. You can still read the summary.');
+      if (!controller.signal.aborted) setStatusNote('Voice playback could not start. You can still read the summary.');
     } finally {
-      setVoiceBusy(false);
+      if (voiceRequest.current === controller) setVoiceBusy(false);
     }
   }
 
-  async function handleAskCoach(event: FormEvent) {
-    event.preventDefault();
-    const q = chatQuestion.trim();
+  async function handleAskCoach(question: string) {
+    const q = question.trim().slice(0,200);
     const currentToken = getToken?.();
-    if (!q || !currentToken) return;
+    if (!q || !currentToken || chatBusy) return;
+    chatRequest.current?.abort();
+    const controller = new AbortController();
+    chatRequest.current = controller;
+    const entry = (role: VoiceTranscriptEntry['role'], text: string, provenanceLabel: string): VoiceTranscriptEntry => ({ id: crypto.randomUUID(), role, text, priority: 'routine', playbackMode: 'text_only', provenanceLabel, timestamp: new Date().toISOString() });
+    setTranscript(prev => [...prev, entry('user', q, 'You')]);
     setChatBusy(true);
     try {
       const { language: _l, ...context } = buildGuidanceRequest({
@@ -277,22 +304,21 @@ export function CoachingPanel({
           'Content-Type': 'application/json',
         },
         body: JSON.stringify(body),
-        signal: AbortSignal.timeout(8000),
+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]),
       });
-      if (getToken?.() !== currentToken) return;
+      if (controller.signal.aborted || getToken?.() !== currentToken) return;
       if (res.ok) {
         const data = (await res.json()) as { conversation_id?: string; text?: string };
-        if (getToken?.() !== currentToken) return;
+        if (controller.signal.aborted || getToken?.() !== currentToken) return;
         if (data.conversation_id) setChatSessionId(data.conversation_id);
-        setChatReply(data.text || '');
-        setChatQuestion('');
+        setTranscript(prev => [...prev, entry('assistant', data.text || 'No response returned.', 'Account coaching')]);
       } else {
-        setChatReply('Coach chat is temporarily unavailable.');
+        setTranscript(prev => [...prev, entry('system', 'Coach chat is temporarily unavailable.', 'Service status')]);
       }
     } catch {
-      setChatReply('Unable to reach coach chat.');
+      if (!controller.signal.aborted) setTranscript(prev => [...prev, entry('system', 'Unable to reach coach chat.', 'Service status')]);
     } finally {
-      setChatBusy(false);
+      if (chatRequest.current === controller) setChatBusy(false);
     }
   }
 
@@ -325,6 +351,8 @@ export function CoachingPanel({
         </div>
       </div>
 
+      <label className="p3-check"><input type="checkbox" checked={voiceOptIn} onChange={event => { setVoiceOptIn(event.target.checked); if (!event.target.checked) stopVoice(); }} /> Enable spoken coaching</label>
+      <button type="button" className="p3-btn" onClick={stopVoice}><Square size={14} aria-hidden="true" /> Stop audio</button>
       {!token ? (
         <div>
           <p>Sign in via Account safety and coaching to unlock Adaption AI explanations, Practice Library recommendations, and ElevenLabs voice cues.</p>
@@ -343,7 +371,7 @@ export function CoachingPanel({
             </div>
           </div>
           <div className="p3-actions">
-            <button type="button" className="p3-btn" onClick={() => { void handleSpeak(); }}>
+            <button type="button" className="p3-btn" disabled={!voiceOptIn || voiceBusy} onClick={() => { void handleSpeak(); }}>
               <Volume2 size={15} aria-hidden="true" /> Spoken Summary
             </button>
           </div>
@@ -393,7 +421,7 @@ export function CoachingPanel({
             <button
               type="button"
               className="p3-btn"
-              disabled={voiceBusy}
+              disabled={!voiceOptIn || voiceBusy}
               onClick={() => { void handleSpeak(); }}
             >
               <Volume2 size={15} aria-hidden="true" /> {voiceBusy ? 'Speaking…' : 'Listen (Voice)'}
@@ -401,23 +429,10 @@ export function CoachingPanel({
           </div>
           {voiceText && <p className="p3-field-note" role="status">{voiceText}</p>}
 
-          <form onSubmit={handleAskCoach} style={{ marginTop: 12 }}>
-            <label className="p3-field">
-              <span>Ask Coach</span>
-              <div className="p3-coach-input">
-                <input
-                  value={chatQuestion}
-                  maxLength={200}
-                  placeholder={language === 'es' ? 'Pregunta sobre tu evaluación…' : 'Ask about your movement cues…'}
-                  onChange={(e) => setChatQuestion(e.target.value)}
-                />
-                <button type="submit" className="p3-btn primary" disabled={chatBusy || !chatQuestion.trim()}>
-                  <MessageSquare size={15} aria-hidden="true" /> Ask
-                </button>
-              </div>
-            </label>
-            {chatReply && <p className="p3-callout" role="status">{chatReply}</p>}
-          </form>
+          <div className="sm-dash sm-dash--embedded p4-live-surface">
+            <AssistantChatPanel transcript={transcript} conversationId={chatSessionId}
+              sending={chatBusy} disabledForHold={false} onSendPrompt={question => void handleAskCoach(question)} />
+          </div>
         </div>
       )}
     </div>

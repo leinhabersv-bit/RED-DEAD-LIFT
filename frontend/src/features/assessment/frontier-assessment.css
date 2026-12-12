@@ -633,3 +633,28 @@
   .p3-root .p3-poster .p3-poster-title { font-size: 1.8rem; }
   .p3-root .p3-poster-details .p3-poster-secondary .p3-camera-link { font-size: .69rem; }
 }
+
+/* P4 live surfaces share the existing Frontier type and parchment palette. */
+.p3-root .p4-live-surface {
+  --sm-font-rye: var(--rdl-display);
+  --sm-font-slab: var(--rdl-display);
+  --sm-font-condensed: var(--rdl-display);
+  --sm-font-sans: var(--rdl-body);
+  background: transparent; min-width: 0; margin-block: 12px;
+  color: #2e1912; font-size: .93rem;
+}
+.p3-root .p4-live-surface .sm-card { padding: 12px; min-width: 0; }
+.p3-root .p4-live-surface .sm-card-title { font-family: var(--rdl-display); font-size: 1.45rem; }
+.p3-root .p4-live-surface .sm-bodymap-wrap { min-width: 0; grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
+.p3-root .p4-live-surface .sm-bodymap-stage svg { width: min(100%,170px); height: auto; }
+.p3-root .p4-live-surface :is(.sm-chip,.sm-btn) { min-height: 44px; white-space: normal; }
+.p3-root .p4-live-surface :is(.sm-card-header,.sm-action-row,.sm-pill-group) { flex-wrap: wrap; min-width: 0; }
+.p3-root .p4-live-surface .sm-row-item { min-width: 0; overflow-wrap: anywhere; }
+.p3-root .p4-live-chart { margin-block: 16px; min-width: 0; }
+.p3-root .p4-live-chart h3 { font-size: 1.35rem; }
+@media (max-width: 780px) {
+  .p3-root .p4-live-surface .sm-bodymap-wrap { display: grid; grid-template-columns: minmax(0,1fr); }
+  .p3-root .p4-live-surface .sm-chip-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .p3-root .p4-live-surface .sm-input { min-width: 0; width: 100%; font-size: 16px; }
+  .p3-root .p4-live-surface .sm-action-row { gap: 8px; }
+}
