@@ -128,22 +128,27 @@ export function adaptServerSafety(value: unknown): SafetyDecision | null {
   const explanation = typeof raw.explanation === 'string' && raw.explanation.trim() ? raw.explanation : blocked ? 'Physical screening is stopped pending professional review.' : 'Review the server screening decision.';
   const escalation = typeof raw.escalation_message === 'string' && raw.escalation_message.trim() ? raw.escalation_message : status === 'urgent' ? 'Stop physical testing and seek immediate medical evaluation.' : status === 'consult' ? 'Consult a qualified clinician before continuing.' : null;
   const now = new Date().toISOString();
-  return {
-    id: 'api-' + status, status, assessed_at: now, session_id: null,
+  if (!blocked && !Array.isArray(raw.allowed_movements)) return null;
+  const common = {
+    id: 'api-' + status, assessed_at: now, session_id: null,
     permitted_movements: permitted, restricted_movements: restricted,
     restrictions: restricted.flatMap(m => Array.isArray(reasonMap[m]) ? (reasonMap[m] as unknown[]).filter((reason): reason is string => typeof reason === 'string').map(reason => ({ movement: m, kind: 'avoid' as const, reason: reason.replace(/_/g,' ') })) : []),
-    reasons: [explanation],
-    referral: escalation ? { urgency: status === 'urgent' ? 'immediate' : 'routine', message: escalation } : null,
-    alert: status === 'urgent' ? { id: 'api-urgent-alert', created_at: now, severity: 'urgent', message: explanation, action: escalation ?? 'Stop physical testing.', session_id: null, data_mode: 'real' } : null,
-    critical_information_complete: blocked || Array.isArray(raw.allowed_movements), data_mode: 'real',
+    reasons: [explanation], critical_information_complete: true as const, data_mode: 'real' as const,
   };
+  if (status === 'urgent') {
+    const message = escalation ?? 'Stop physical testing and seek immediate medical evaluation.';
+    return { ...common, status, referral: { urgency: 'immediate', message },
+      alert: { id: 'api-urgent-alert', created_at: now, severity: 'urgent', message: explanation, action: message, session_id: null, data_mode: 'real' } };
+  }
+  if (status === 'consult') return { ...common, status, referral: { urgency: 'routine', message: escalation ?? 'Consult a qualified clinician before continuing.' }, alert: null };
+  if (status === 'caution') return { ...common, status, referral: escalation ? { urgency: 'routine', message: escalation } : null, alert: null };
+  return { ...common, status: 'eligible', referral: escalation ? { urgency: 'routine', message: escalation } : null, alert: null };
 }
 
 export function reconcileServerSafety(first: SafetyDecision, latest: SafetyDecision): SafetyDecision {
   const stronger = safetyRank[latest.status] >= safetyRank[first.status] ? latest : first;
   const permitted = first.permitted_movements.filter(m => latest.permitted_movements.includes(m));
   return { ...stronger, permitted_movements: permitted, restricted_movements: ALL_MOVEMENTS.filter(m => !permitted.includes(m)),
-    critical_information_complete: first.critical_information_complete && latest.critical_information_complete,
     reasons: [...new Set([...first.reasons, ...latest.reasons])],
     restrictions: [...first.restrictions, ...latest.restrictions] };
 }
