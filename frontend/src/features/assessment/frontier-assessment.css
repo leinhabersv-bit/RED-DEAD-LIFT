@@ -464,3 +464,73 @@
   .p3-root .p3-poster-art { top: 20px; height: 460px; }
   .p3-root .p3-poster-details .p3-actions { max-width: 400px; }
 }
+
+/* V9: responsive overview, no text over faces, and an editorial step list. */
+.p3-root .p3-intro-mobile { display: none; }
+.p3-root .p3-poster-secondary { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 6px; }
+.p3-root .p3-poster-secondary .p3-camera-link { display: inline-flex; align-items: center; gap: 7px; margin: 0; }
+.p3-root .p3-art-note { font-size: .82rem; color: inherit; }
+@media (max-width: 780px) {
+  .p3-root .p3-topbar { height: 56px; }
+  .p3-root .p3-home-link { border-color: transparent; }
+  .p3-root .p3-disclaimer { font-size: .71rem; line-height: 1.35; }
+  .p3-root .p3-poster {
+    grid-template: 'heading' auto 'artwork' auto 'details' auto / minmax(0,1fr);
+    align-content: start; min-height: 0; gap: 0;
+    padding: 18px var(--phone-gutter) 23px;
+  }
+  .p3-root .p3-poster-heading, .p3-root .p3-poster-details { width: 100%; min-width: 0; padding: 0; }
+  .p3-root .p3-poster-kicker { font-size: .65rem; margin-bottom: 8px; }
+  .p3-root .p3-poster .p3-poster-title {
+    font-size: clamp(2.15rem,9.6vw,4.3rem); line-height: .96; margin: 0;
+    text-shadow: none; text-wrap: balance;
+  }
+  .p3-root .p3-poster-art {
+    position: relative; grid-area: artwork; inset: auto;
+    width: calc(100% + 2 * var(--phone-gutter)); height: auto;
+    aspect-ratio: 3 / 2; max-height: none;
+    margin: -5px calc(-1 * var(--phone-gutter)) -23px;
+  }
+  .p3-root .p3-poster-art img { width: 100%; height: 100%; object-fit: contain; object-position: center; }
+  .p3-root .p3-poster-art::after {
+    background: linear-gradient(180deg,#100e0d 0%,#100e0d60 5%,transparent 16%,transparent 78%,#100e0d55 88%,#100e0d 100%);
+  }
+  .p3-root .p3-poster-details { align-self: auto; display: grid; gap: 10px; }
+  .p3-root .p3-intro-full { display: none; }
+  .p3-root .p3-intro-mobile { display: inline; }
+  .p3-root .p3-poster-details p { color: #e8dac6; font-size: .94rem; line-height: 1.45; max-width: none; text-shadow: none; }
+  .p3-root .p3-poster-details .p3-actions { margin: 0; max-width: none; }
+  .p3-root .p3-poster-details .p3-btn { min-height: 48px; padding: 10px; font-size: .8rem; border-color: #b64033; }
+  .p3-root .p3-poster-secondary { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; margin: 0; }
+  .p3-root .p3-poster-secondary .p3-camera-link {
+    display: flex; justify-content: center; align-items: center; gap: 6px;
+    width: 100%; min-height: 44px; margin: 0; padding: 8px 5px; text-align: center;
+    font-size: .75rem; line-height: 1.2; text-decoration: none;
+    border: 1px solid #574031; background: #1b1511;
+  }
+  .p3-root .p3-poster-secondary .p3-camera-link svg { flex: none; }
+  .p3-root .p3-stage-main[data-chapter='0'] { background: #100e0d; }
+  .p3-root .p3-stage-main[data-chapter='0'] .p3-protocol { margin-top: 0; padding: 20px 0 28px; }
+  .p3-root .p3-protocol h2 { font-size: clamp(1.8rem,7.5vw,2.65rem); margin: 0 0 13px; }
+  .p3-root .p3-protocol-strip { display: grid; grid-template-columns: minmax(0,1fr); gap: 0; counter-reset: protocol-step; border-top: 1px solid #574031; }
+  .p3-root .p3-protocol-strip li {
+    counter-increment: protocol-step; position: relative;
+    display: grid; grid-template: auto auto auto / 40px minmax(0,1fr); gap: 4px 12px;
+    padding: 16px 0; border: 0; border-bottom: 1px solid #574031; background: transparent;
+  }
+  .p3-root .p3-protocol-strip .protocol-art { display: none; }
+  .p3-root .p3-protocol-strip .protocol-icon {
+    display: block; box-sizing: border-box; grid-area: 1 / 1 / 3 / 2;
+    width: 40px; height: 40px; padding: 10px; margin: 0; color: #efba84;
+    background: #2c1c16; border: 1px solid #714536;
+  }
+  .p3-root .p3-protocol-strip h3 { grid-column: 2; font-size: 1.32rem; line-height: 1; margin: 0; }
+  .p3-root .p3-protocol-strip p { grid-column: 2; font-size: .9rem; line-height: 1.43; margin: 0; }
+  .p3-root .p3-protocol-strip .guide-action { grid-column: 2; min-height: 44px; margin: 0; text-decoration: none; font-size: .8rem; }
+  .p3-root .p3-footer { font-size: .75rem; }
+  .p3-root .p3-movement-art img { object-fit: contain; }
+}
+@media(max-width: 360px) {
+  .p3-root .p3-poster .p3-poster-title { font-size: 2.15rem; }
+  .p3-root .p3-poster-secondary .p3-camera-link { font-size: .71rem; }
+}
