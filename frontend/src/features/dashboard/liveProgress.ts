@@ -28,3 +28,22 @@ export function parseLiveProgress(raw: unknown): LiveProgressTrend[] {
     return points.length ? [{ movement: trend.movement as Movement, points, limitations }] : [];
   });
 }
+
+/** The full current-alert set is authoritative, not the symptom-only dual-verification subset. */
+export function currentAlertSnapshot(raw: unknown): { ids: string[]; severity: 'urgent' | 'consult' | 'caution' | null } | null {
+  const envelope = record(record(raw)?.alerts);
+  if (!envelope || !Array.isArray(envelope.alerts) || !Array.isArray(envelope.current_alert_ids)) return null;
+  const ids = envelope.current_alert_ids;
+  const severity = envelope.highest_current_severity;
+  if (!ids.every(id => typeof id === 'string' && id.length > 0) ||
+      !(severity === null || severity === 'urgent' || severity === 'consult' || severity === 'caution')) return null;
+  const alerts = envelope.alerts.map(record);
+  if (alerts.some(alert => !alert || typeof alert.id !== 'string' || !['urgent','consult','caution'].includes(String(alert.severity)))) return null;
+  const current = alerts.filter(alert => alert && ids.includes(alert.id));
+  if (ids.some(id => !current.some(alert => alert?.id === id))) return null;
+  const expected = current.some(alert => alert?.severity === 'urgent') ? 'urgent' :
+    current.some(alert => alert?.severity === 'consult') ? 'consult' :
+    current.some(alert => alert?.severity === 'caution') ? 'caution' : null;
+  if (expected !== severity) return null;
+  return { ids, severity };
+}
