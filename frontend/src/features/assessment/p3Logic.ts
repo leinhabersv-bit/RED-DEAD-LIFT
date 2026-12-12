@@ -88,7 +88,7 @@ export function validateActivity(draft: OnboardingDraft): string | null {
   if (!Number.isInteger(draft.experienceMonths) || draft.experienceMonths < 0 || draft.experienceMonths > 600) {
     return 'Enter training experience as a whole number between 0 and 600 months.';
   }
-  if (!Number.isInteger(draft.sessionsPerWeek) || draft.sessionsPerWeek < 0 || draft.sessionsPerWeek > 21) {
+  if (!Number.isInteger(draft.sessionsPerWeek) || draft.sessionsPerWeek < 0 || draft.sessionsPerWeek > 7) {
     return 'Choose a valid weekly training frequency.';
   }
   if (draft.classification === 'athlete' && !draft.sport.trim()) {
@@ -107,6 +107,7 @@ export function validateDiscomfort(draft: OnboardingDraft): string | null {
   if (!Number.isInteger(draft.painLevel) || draft.painLevel < 0 || draft.painLevel > 10) {
     return 'Choose a valid discomfort rating between 0 and 10.';
   }
+  if (draft.painDurationMinutes !== undefined && (!Number.isSafeInteger(draft.painDurationMinutes) || draft.painDurationMinutes < 0)) return 'Enter a nonnegative whole number of minutes, or leave duration unknown.';
   if (draft.painLevel > 0 && draft.painRegions.length === 0) {
     return 'Select at least one body region where you experience discomfort.';
   }
