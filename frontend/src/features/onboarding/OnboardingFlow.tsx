@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { hasAnyRedFlag, validateActivity, validateDiscomfort, validateOnboarding } from '../assessment/p3Logic.ts';
 import type { OnboardingDraft, RedFlagChecks } from '../assessment/p3Types.ts';
+import { BodyPainMap } from '../dashboard/components/BodyPainMap.tsx';
+import '../dashboard/dashboard.css';
 
 const DEFAULT_RED_FLAGS: RedFlagChecks = {
   chest_pain: false,
@@ -17,16 +19,6 @@ const RED_FLAG_LABELS: Array<[keyof RedFlagChecks, string]> = [
   ['new_numbness_or_weakness', 'New numbness, tingling, or limb weakness'],
   ['unable_to_bear_weight', 'Unable to bear weight or acute severe joint pain'],
 ];
-
-const LIMBS = [
-  ['Neck', 'M52 36H68L72 48H48Z'],
-  ['Shoulders', 'M47 46Q25 45 21 61L32 72 45 62ZM73 46Q95 45 99 61L88 72 75 62Z'],
-  ['Arms', 'M21 64L32 74 26 96 19 123 9 120 12 94ZM99 64L88 74 94 96 101 123 111 120 108 94Z'],
-  ['Hips', 'M39 92Q60 100 81 92L84 116 68 126 60 120 52 126 36 116Z'],
-  ['Thighs', 'M36 118L52 128 58 124 54 153 35 153ZM84 118L68 128 62 124 66 153 85 153Z'],
-  ['Knees', 'M35 155H54L52 174H34ZM85 155H66L68 174H86Z'],
-  ['Ankles & feet', 'M34 176H52L47 204 48 214 22 217 19 212 31 201ZM86 176H68L73 204 72 214 98 217 101 212 89 201Z'],
-] as const;
 
 interface OnboardingFlowProps {
   draft: OnboardingDraft;
@@ -64,7 +56,6 @@ export function OnboardingFlow({
     stepHeading.current?.focus();
   }, [substep]);
 
-  const [bodyView, setBodyView] = useState<'front' | 'back'>('front');
   const [localError, setLocalError] = useState('');
 
   function patch<K extends keyof OnboardingDraft>(key: K, value: OnboardingDraft[K]) {
@@ -337,38 +328,16 @@ export function OnboardingFlow({
               <span className="p3-cap">Self-Reported Body Map</span>
               <h2 style={{ marginTop: 6 }}>Where does it hurt?</h2>
               <p>Click body regions or chips to mark current discomfort. Leave unselected if pain-free.</p>
-              <div className="p3-choice-row" aria-label="Body map view">
-                <button type="button" className="p3-choice-btn" aria-pressed={bodyView === 'front'} onClick={() => setBodyView('front')}>Front</button>
-                <button type="button" className="p3-choice-btn" aria-pressed={bodyView === 'back'} onClick={() => setBodyView('back')}>Back</button>
+              <div className="sm-dash sm-dash--embedded p4-live-surface">
+                <BodyPainMap selectedRegion="" selectedRegions={draft.painRegions}
+                  onSelectRegion={region => toggleRegion(region)} />
               </div>
-              <div className="p3-bodymap">
-                <svg viewBox="0 0 120 224" aria-hidden="true">
-                  <path d="M44 23C44 0 76 0 76 23Q75 39 60 42 45 39 44 23Z" fill="#B6A07C" stroke="#6E573B" />
-                  {[...LIMBS, [bodyView === 'front' ? 'Chest & abdomen' : 'Back', 'M48 47Q60 52 72 47L80 72 80 91Q60 97 40 91L40 72Z']].map(([region, path]) => (
-                    <path key={region} d={path} data-region={region}
-                      className={draft.painRegions.includes(region) ? 'active' : ''}
-                      onClick={() => toggleRegion(region)} />
-                  ))}
-                  <path d={bodyView === 'front' ? 'M51 23H55M65 23H69M55 32Q60 33 65 32M43 71Q60 76 77 71' : 'M60 53V89M47 60Q52 69 58 71M73 60Q68 69 62 71'} fill="none" stroke="#6e573b" pointerEvents="none" />
-                </svg>
-                <div className="p3-regions">
-                  {[LIMBS[0][0], LIMBS[1][0], bodyView === 'front' ? 'Chest & abdomen' : 'Back', ...LIMBS.slice(2).map(([region]) => region)].map((zone) => {
-                    const active = draft.painRegions.includes(zone);
-                    return (
-                      <button
-                        key={zone}
-                        type="button"
-                        className="p3-chip"
-                        aria-pressed={active}
-                        onClick={() => toggleRegion(zone)}
-                      >
-                        {zone}
-                      </button>
-                    );
-                  })}
-                </div>
+              <div className="p3-regions" aria-label="Additional body regions">
+                {['Arms', 'Thighs', 'Other'].map(region => <button key={region} type="button"
+                  className="p3-chip" aria-pressed={draft.painRegions.includes(region)}
+                  onClick={() => toggleRegion(region)}>{region}</button>)}
               </div>
-
+              <p className="p3-field-note">Body locations are self-reported; this map is not a diagnosis.</p>
               {draft.painRegions.length > 0 && <p>Selected: {draft.painRegions.join(', ')}</p>}
               <label className="p3-cap" htmlFor="p3-pain-slider">
                 Discomfort Intensity (0–10)
