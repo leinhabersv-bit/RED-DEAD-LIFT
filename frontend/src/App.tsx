@@ -200,7 +200,7 @@ function App() {
         <p className="setup-status" role="status">
           {ready ? <><Check size={18} /> Framing checklist complete.</> : 'Review the framing cue before you open the camera assessment.'}
         </p>
-        <button type="button" className="button button-accent" disabled={!ready} onClick={() => { dialog.current?.close(); navigate(`/assessment?movement=${movement.id}`, { viewTransition: true }) }}>
+        <button type="button" className="button button-accent" disabled={!ready} onClick={() => { dialog.current?.close(); void navigate(`/assessment?movement=${movement.id}`, { viewTransition: true }) }}>
           Begin camera assessment <ArrowRight size={16} aria-hidden="true" />
         </button>
       </dialog>
@@ -233,7 +233,8 @@ function RouteEffects() {
     // Native view transitions animate both route snapshots. Older browsers
     // get a single compositor-friendly entrance, without keeping a second
     // assessment mounted or starting a second camera.
-    if ('startViewTransition' in document || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const supportsNativeTransition = typeof (document as Document & { startViewTransition?: unknown }).startViewTransition === 'function'
+    if (supportsNativeTransition || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     const page = document.querySelector<HTMLElement>('.frontier-home, .p3-root')
     if (!page || typeof page.animate !== 'function') return
     const root = document.documentElement
