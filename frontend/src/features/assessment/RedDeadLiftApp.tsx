@@ -290,6 +290,7 @@ export function RedDeadLiftApp({
       <main id="assessment-content" className="p3-wrap p3-stage-main" data-chapter={chapter} ref={mainRef} tabIndex={-1}>
         {accountOpen && (
           <AccountAssessment
+            getToken={effectiveGetToken}
             onBack={() => navigate(0)}
             onContinue={() => navigate(1)}
             onSafetyDecision={() => {
