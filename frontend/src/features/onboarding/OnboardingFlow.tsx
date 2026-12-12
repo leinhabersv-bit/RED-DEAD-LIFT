@@ -353,6 +353,11 @@ export function OnboardingFlow({
                 />
                 <output className="p3-pain-num">{draft.painLevel}</output>
               </div>
+              {(draft.painLevel > 0 || draft.painRegions.length > 0) && <div className="p3-field">
+                <label htmlFor="p3-pain-duration">Discomfort duration (minutes)</label>
+                <input id="p3-pain-duration" type="number" min={0} step={1} inputMode="numeric" value={draft.painDurationMinutes ?? ''} onChange={e => patch('painDurationMinutes', e.target.value === '' ? undefined : Number(e.target.value))} />
+                <p className="p3-field-note">Leave blank if unknown. A detailed account pain record requires a duration; the safety check can still run without it.</p>
+              </div>}
             </div>
             {(localError || error) && <p className="p3-callout danger" role="alert">{localError || error}</p>}
             <div className="p3-actions p3-step-actions p3-injury-actions">
@@ -384,6 +389,7 @@ export function OnboardingFlow({
             <div className="p3-callout">
               <strong>Camera privacy</strong>
               <p>Your browser processes video locally. When you finish capture, RED DEAD Lift receives the hip, knee, and ankle coordinates, visibility, and relative timing needed to calculate your measurements. Raw video stays on this device.</p>
+              <p>When signed in, submitting this form also sends your profile, reported symptoms and injury history to your account for safety screening. Detailed pain records require a known duration.</p>
             </div>
             <label className="p3-check">
               <input
