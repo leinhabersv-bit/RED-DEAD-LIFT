@@ -1,174 +1,25 @@
 {
-  "POST /api/assessment/complete": {
-    "assessment": {
-      "session_id": "00000000-0000-0000-0000-000000000002",
-      "completed_at": "2026-12-09T14:23:39Z",
-      "movements": [
-        {
-          "movement": "squat",
-          "conditions": {
-            "protocol": "bodyweight_v1",
-            "camera_view": "side",
-            "scoring_version": "pose_v1"
-          },
-          "confidence": 0.95,
-          "score": 91.0,
-          "joint_metrics": [
-            {
-              "name": "knee_flexion",
-              "side": "left",
-              "unit": "degrees",
-              "value": 86.0
-            }
-          ],
-          "asymmetry_percent": 8.0,
-          "repetition_consistency_percent": 88.0
-        }
-      ],
-      "safety_status": "consult",
-      "safety_reason_codes": [
-        "current_or_recent_pain",
-        "pain_intensity_requires_review"
-      ],
-      "allowed_movements": []
-    },
-    "comparisons": [
-      {
-        "status": "comparable",
-        "baseline_session_id": "00000000-0000-0000-0000-000000000001",
-        "reassessment_session_id": "00000000-0000-0000-0000-000000000002",
-        "movement": "squat",
-        "confidence": 0.95,
-        "confidence_threshold": 0.7,
-        "limitations": [],
-        "score_difference": 29.0,
-        "joint_metric_differences": [
-          {
-            "name": "knee_flexion",
-            "side": "left",
-            "unit": "degrees",
-            "baseline": 78.0,
-            "reassessment": 86.0,
-            "difference": 8.0
-          }
-        ],
-        "asymmetry_change": -6.0,
-        "repetition_consistency_change": 16.0
-      }
-    ],
-    "pain_trends": {
-      "status": "available",
-      "ruleset": "pain_prototype_v1",
-      "professional_review_required": true,
-      "trends": [
-        {
-          "region": "knee",
-          "side": "left",
-          "status": "worsening",
-          "reason_code": "intensity_increased",
-          "change": 5,
-          "span_days": 12,
-          "points": [
-            {
-              "record_id": "00000000-0000-0000-0000-000000000065",
-              "recorded_at": "2026-11-27T14:23:39Z",
-              "intensity": 1
-            },
-            {
-              "record_id": "00000000-0000-0000-0000-000000000066",
-              "recorded_at": "2026-12-04T14:23:39Z",
-              "intensity": 3
-            },
-            {
-              "record_id": "00000000-0000-0000-0000-000000000067",
-              "recorded_at": "2026-12-09T14:23:39Z",
-              "intensity": 6
-            }
-          ]
-        }
-      ]
-    },
-    "alerts": {
-      "alerts": [
-        {
-          "id": "eddf288d-de84-54aa-a12a-52b6b3db380d",
-          "session_id": null,
-          "evidence_id": "00000000-0000-0000-0000-000000000067",
-          "source": "pain_report",
-          "severity": "consult",
-          "reason_codes": [
-            "pain_intensity_requires_review"
-          ],
-          "created_at": "2026-12-09T14:23:40.252145Z",
-          "recommended_next_action": "Pause the affected activity and discuss the reported symptoms or restrictions with a qualified healthcare professional.",
-          "acknowledged_at": null
-        },
-        {
-          "id": "d6ce75fa-dc0a-5acd-afde-a4cb4d794a74",
-          "session_id": null,
-          "evidence_id": "00000000-0000-0000-0000-000000000067",
-          "source": "pain_trend",
-          "severity": "consult",
-          "reason_codes": [
-            "reported_symptoms_worsening"
-          ],
-          "created_at": "2026-12-09T14:23:40.252145Z",
-          "recommended_next_action": "Pause the affected activity and discuss the reported symptoms or restrictions with a qualified healthcare professional.",
-          "acknowledged_at": null
-        },
-        {
-          "id": "5c9e1463-6bc3-59a4-b3f4-0f0c63288d4a",
-          "session_id": "00000000-0000-0000-0000-000000000002",
-          "evidence_id": null,
-          "source": "screening",
-          "severity": "consult",
-          "reason_codes": [
-            "current_or_recent_pain",
-            "pain_intensity_requires_review"
-          ],
-          "created_at": "2026-12-09T14:23:40.251828Z",
-          "recommended_next_action": "Pause screening. Discuss your symptoms or restrictions with a qualified healthcare professional.",
-          "acknowledged_at": null
-        }
-      ],
-      "unacknowledged_count": 3,
-      "highest_severity": "consult"
-    },
-    "dual_verification": {
-      "improved_movements": [
-        "squat"
-      ],
-      "current_symptom_alert_ids": [
-        "d6ce75fa-dc0a-5acd-afde-a4cb4d794a74",
-        "eddf288d-de84-54aa-a12a-52b6b3db380d"
-      ],
-      "movement_improved_with_symptom_alert": true
-    }
-  },
-  "POST /api/progress": {
-    "id": "00000000-0000-0000-0000-0000000000ca",
-    "plan_id": null,
-    "movement": "squat",
-    "completion_percent": 50,
-    "notes": null,
-    "recorded_at": "2026-12-08T14:23:39Z"
-  },
-  "GET /api/progress": {
+  "healthy_progress": {
     "status": "available",
     "assessment_count": 2,
-    "latest_assessment_at": "2026-12-09T14:23:39Z",
+    "latest_assessment_at": "2026-12-11T13:19:14.995262Z",
     "assessments": [
       {
         "assessment": {
           "session_id": "00000000-0000-0000-0000-000000000001",
-          "completed_at": "2026-11-25T14:23:39Z",
+          "analysis_id": "8957b466-f8e4-4a42-beb2-1633854111df",
+          "observation_status": "measured",
+          "completed_at": "2026-12-11T13:19:14.989686Z",
           "movements": [
             {
               "movement": "squat",
+              "measured_at": "2026-12-11T13:18:43.872570Z",
               "conditions": {
                 "protocol": "bodyweight_v1",
                 "camera_view": "side",
-                "scoring_version": "pose_v1"
+                "scoring_version": "pose_v1",
+                "model_version": "synthetic-pose-v1",
+                "data_mode": "synthetic"
               },
               "confidence": 0.95,
               "score": 62.0,
@@ -217,14 +68,19 @@
       {
         "assessment": {
           "session_id": "00000000-0000-0000-0000-000000000002",
-          "completed_at": "2026-12-09T14:23:39Z",
+          "analysis_id": "0ac0edaa-4472-470f-857c-0a916c6befcc",
+          "observation_status": "measured",
+          "completed_at": "2026-12-11T13:19:14.995262Z",
           "movements": [
             {
               "movement": "squat",
+              "measured_at": "2026-12-11T13:19:13.872570Z",
               "conditions": {
                 "protocol": "bodyweight_v1",
                 "camera_view": "side",
-                "scoring_version": "pose_v1"
+                "scoring_version": "pose_v1",
+                "model_version": "synthetic-pose-v1",
+                "data_mode": "synthetic"
               },
               "confidence": 0.95,
               "score": 91.0,
@@ -240,12 +96,17 @@
               "repetition_consistency_percent": 88.0
             }
           ],
-          "safety_status": "consult",
+          "safety_status": "eligible",
           "safety_reason_codes": [
-            "current_or_recent_pain",
-            "pain_intensity_requires_review"
+            "prototype_criteria_met"
           ],
-          "allowed_movements": []
+          "allowed_movements": [
+            "squat",
+            "lunge",
+            "running",
+            "jump",
+            "deadlift"
+          ]
         },
         "comparisons": [
           {
@@ -303,7 +164,8 @@
         "points": [
           {
             "session_id": "00000000-0000-0000-0000-000000000001",
-            "completed_at": "2026-11-25T14:23:39Z",
+            "completed_at": "2026-12-11T13:19:14.989686Z",
+            "measured_at": "2026-12-11T13:18:43.872570Z",
             "score": 62.0,
             "comparable_score": 62.0,
             "confidence": 0.95,
@@ -311,7 +173,8 @@
           },
           {
             "session_id": "00000000-0000-0000-0000-000000000002",
-            "completed_at": "2026-12-09T14:23:39Z",
+            "completed_at": "2026-12-11T13:19:14.995262Z",
+            "measured_at": "2026-12-11T13:19:13.872570Z",
             "score": 91.0,
             "comparable_score": 91.0,
             "confidence": 0.95,
@@ -320,30 +183,506 @@
         ]
       }
     ],
-    "requested_comparison": null,
-    "practice_adherence": {
+    "requested_comparison": {
+      "status": "comparable",
+      "baseline_session_id": "00000000-0000-0000-0000-000000000001",
+      "reassessment_session_id": "00000000-0000-0000-0000-000000000002",
+      "movement": "squat",
+      "confidence": 0.95,
+      "confidence_threshold": 0.7,
+      "limitations": [],
+      "score_difference": 29.0,
+      "joint_metric_differences": [
+        {
+          "name": "knee_flexion",
+          "side": "left",
+          "unit": "degrees",
+          "baseline": 78.0,
+          "reassessment": 86.0,
+          "difference": 8.0
+        }
+      ],
+      "asymmetry_change": -6.0,
+      "repetition_consistency_change": 16.0
+    },
+    "practice_activity": {
       "logged_sessions": 2,
       "completed_sessions": 1,
       "mean_completion_percent": 75.0,
       "completion_rate_percent": 50.0,
       "records": [
         {
-          "id": "00000000-0000-0000-0000-0000000000c9",
-          "plan_id": null,
-          "movement": "squat",
-          "completion_percent": 100,
-          "notes": null,
-          "recorded_at": "2026-12-07T14:23:39Z"
-        },
-        {
-          "id": "00000000-0000-0000-0000-0000000000ca",
+          "id": "00000000-0000-0000-0000-00000000000b",
           "plan_id": null,
           "movement": "squat",
           "completion_percent": 50,
           "notes": null,
-          "recorded_at": "2026-12-08T14:23:39Z"
+          "recorded_at": "2026-12-11T13:08:13.872570Z"
+        },
+        {
+          "id": "00000000-0000-0000-0000-00000000000a",
+          "plan_id": null,
+          "movement": "squat",
+          "completion_percent": 100,
+          "notes": null,
+          "recorded_at": "2026-12-11T13:09:13.872570Z"
         }
       ]
+    },
+    "practice_adherence": {
+      "logged_sessions": 0,
+      "completed_sessions": 0,
+      "mean_completion_percent": null,
+      "completion_rate_percent": null,
+      "records": []
+    },
+    "pain_trends": {
+      "status": "insufficient_data",
+      "ruleset": "pain_prototype_v1",
+      "professional_review_required": true,
+      "trends": []
+    },
+    "alerts": {
+      "alerts": [],
+      "unacknowledged_count": 0,
+      "highest_severity": null,
+      "current_alert_ids": [],
+      "highest_current_severity": null
+    },
+    "dual_verification": {
+      "improved_movements": [
+        "squat"
+      ],
+      "current_symptom_alert_ids": [],
+      "movement_improved_with_symptom_alert": false
+    },
+    "interpretation": "Movement scores describe recorded performance. Medical recovery requires professional assessment."
+  },
+  "insufficient_data": {
+    "status": "insufficient_data",
+    "assessment_count": 2,
+    "latest_assessment_at": "2026-12-11T13:19:15.116825Z",
+    "assessments": [
+      {
+        "assessment": {
+          "session_id": "00000000-0000-0000-0000-000000000001",
+          "analysis_id": "d9fc7ecf-5f46-43f1-92a7-314610a35e53",
+          "observation_status": "measured",
+          "completed_at": "2026-12-11T13:19:15.110258Z",
+          "movements": [
+            {
+              "movement": "squat",
+              "measured_at": "2026-12-11T13:18:44.016604Z",
+              "conditions": {
+                "protocol": "bodyweight_v1",
+                "camera_view": "side",
+                "scoring_version": "pose_v1",
+                "model_version": "synthetic-pose-v1",
+                "data_mode": "synthetic"
+              },
+              "confidence": 0.95,
+              "score": 62.0,
+              "joint_metrics": [
+                {
+                  "name": "knee_flexion",
+                  "side": "left",
+                  "unit": "degrees",
+                  "value": 78.0
+                }
+              ],
+              "asymmetry_percent": 14.0,
+              "repetition_consistency_percent": 72.0
+            }
+          ],
+          "safety_status": "eligible",
+          "safety_reason_codes": [
+            "prototype_criteria_met"
+          ],
+          "allowed_movements": [
+            "squat",
+            "lunge",
+            "running",
+            "jump",
+            "deadlift"
+          ]
+        },
+        "comparisons": [
+          {
+            "status": "insufficient_data",
+            "baseline_session_id": null,
+            "reassessment_session_id": "00000000-0000-0000-0000-000000000001",
+            "movement": "squat",
+            "confidence": null,
+            "confidence_threshold": 0.7,
+            "limitations": [
+              "baseline_assessment_missing"
+            ],
+            "score_difference": null,
+            "joint_metric_differences": [],
+            "asymmetry_change": null,
+            "repetition_consistency_change": null
+          }
+        ]
+      },
+      {
+        "assessment": {
+          "session_id": "00000000-0000-0000-0000-000000000002",
+          "analysis_id": "47b7d53b-1bad-4ab2-9b67-bd6e3fc06a8e",
+          "observation_status": "abstained",
+          "completed_at": "2026-12-11T13:19:15.116825Z",
+          "movements": [
+            {
+              "movement": "squat",
+              "measured_at": "2026-12-11T13:19:14.016604Z",
+              "conditions": null,
+              "confidence": null,
+              "score": null,
+              "joint_metrics": [],
+              "asymmetry_percent": null,
+              "repetition_consistency_percent": null
+            }
+          ],
+          "safety_status": "eligible",
+          "safety_reason_codes": [
+            "prototype_criteria_met"
+          ],
+          "allowed_movements": [
+            "squat",
+            "lunge",
+            "running",
+            "jump",
+            "deadlift"
+          ]
+        },
+        "comparisons": [
+          {
+            "status": "insufficient_data",
+            "baseline_session_id": "00000000-0000-0000-0000-000000000001",
+            "reassessment_session_id": "00000000-0000-0000-0000-000000000002",
+            "movement": "squat",
+            "confidence": null,
+            "confidence_threshold": 0.7,
+            "limitations": [
+              "measurement_abstained"
+            ],
+            "score_difference": null,
+            "joint_metric_differences": [],
+            "asymmetry_change": null,
+            "repetition_consistency_change": null
+          }
+        ]
+      }
+    ],
+    "movement_trends": [
+      {
+        "movement": "squat",
+        "baseline_session_id": "00000000-0000-0000-0000-000000000001",
+        "session_count": 2,
+        "latest_comparison": {
+          "status": "insufficient_data",
+          "baseline_session_id": "00000000-0000-0000-0000-000000000001",
+          "reassessment_session_id": "00000000-0000-0000-0000-000000000002",
+          "movement": "squat",
+          "confidence": null,
+          "confidence_threshold": 0.7,
+          "limitations": [
+            "measurement_abstained"
+          ],
+          "score_difference": null,
+          "joint_metric_differences": [],
+          "asymmetry_change": null,
+          "repetition_consistency_change": null
+        },
+        "points": [
+          {
+            "session_id": "00000000-0000-0000-0000-000000000001",
+            "completed_at": "2026-12-11T13:19:15.110258Z",
+            "measured_at": "2026-12-11T13:18:44.016604Z",
+            "score": 62.0,
+            "comparable_score": 62.0,
+            "confidence": 0.95,
+            "comparison_status": "baseline"
+          },
+          {
+            "session_id": "00000000-0000-0000-0000-000000000002",
+            "completed_at": "2026-12-11T13:19:15.116825Z",
+            "measured_at": "2026-12-11T13:19:14.016604Z",
+            "score": null,
+            "comparable_score": null,
+            "confidence": null,
+            "comparison_status": "insufficient_data"
+          }
+        ]
+      }
+    ],
+    "requested_comparison": {
+      "status": "insufficient_data",
+      "baseline_session_id": "00000000-0000-0000-0000-000000000001",
+      "reassessment_session_id": "00000000-0000-0000-0000-000000000002",
+      "movement": "squat",
+      "confidence": null,
+      "confidence_threshold": 0.7,
+      "limitations": [
+        "measurement_abstained"
+      ],
+      "score_difference": null,
+      "joint_metric_differences": [],
+      "asymmetry_change": null,
+      "repetition_consistency_change": null
+    },
+    "practice_activity": {
+      "logged_sessions": 0,
+      "completed_sessions": 0,
+      "mean_completion_percent": null,
+      "completion_rate_percent": null,
+      "records": []
+    },
+    "practice_adherence": {
+      "logged_sessions": 0,
+      "completed_sessions": 0,
+      "mean_completion_percent": null,
+      "completion_rate_percent": null,
+      "records": []
+    },
+    "pain_trends": {
+      "status": "insufficient_data",
+      "ruleset": "pain_prototype_v1",
+      "professional_review_required": true,
+      "trends": []
+    },
+    "alerts": {
+      "alerts": [],
+      "unacknowledged_count": 0,
+      "highest_severity": null,
+      "current_alert_ids": [],
+      "highest_current_severity": null
+    },
+    "dual_verification": {
+      "improved_movements": [],
+      "current_symptom_alert_ids": [],
+      "movement_improved_with_symptom_alert": false
+    },
+    "interpretation": "Movement scores describe recorded performance. Medical recovery requires professional assessment."
+  },
+  "improved_scores_worsening_symptoms": {
+    "status": "available",
+    "assessment_count": 2,
+    "latest_assessment_at": "2026-12-11T13:19:15.214212Z",
+    "assessments": [
+      {
+        "assessment": {
+          "session_id": "00000000-0000-0000-0000-000000000001",
+          "analysis_id": "d71ecaf0-e753-4c32-b827-935dedf01ee2",
+          "observation_status": "measured",
+          "completed_at": "2026-12-11T13:19:15.207859Z",
+          "movements": [
+            {
+              "movement": "squat",
+              "measured_at": "2026-12-11T13:18:44.126849Z",
+              "conditions": {
+                "protocol": "bodyweight_v1",
+                "camera_view": "side",
+                "scoring_version": "pose_v1",
+                "model_version": "synthetic-pose-v1",
+                "data_mode": "synthetic"
+              },
+              "confidence": 0.95,
+              "score": 62.0,
+              "joint_metrics": [
+                {
+                  "name": "knee_flexion",
+                  "side": "left",
+                  "unit": "degrees",
+                  "value": 78.0
+                }
+              ],
+              "asymmetry_percent": 14.0,
+              "repetition_consistency_percent": 72.0
+            }
+          ],
+          "safety_status": "eligible",
+          "safety_reason_codes": [
+            "prototype_criteria_met"
+          ],
+          "allowed_movements": [
+            "squat",
+            "lunge",
+            "running",
+            "jump",
+            "deadlift"
+          ]
+        },
+        "comparisons": [
+          {
+            "status": "insufficient_data",
+            "baseline_session_id": null,
+            "reassessment_session_id": "00000000-0000-0000-0000-000000000001",
+            "movement": "squat",
+            "confidence": null,
+            "confidence_threshold": 0.7,
+            "limitations": [
+              "baseline_assessment_missing"
+            ],
+            "score_difference": null,
+            "joint_metric_differences": [],
+            "asymmetry_change": null,
+            "repetition_consistency_change": null
+          }
+        ]
+      },
+      {
+        "assessment": {
+          "session_id": "00000000-0000-0000-0000-000000000002",
+          "analysis_id": "eb80d225-591c-45e7-8194-b26895bc734a",
+          "observation_status": "measured",
+          "completed_at": "2026-12-11T13:19:15.214212Z",
+          "movements": [
+            {
+              "movement": "squat",
+              "measured_at": "2026-12-11T13:19:14.126849Z",
+              "conditions": {
+                "protocol": "bodyweight_v1",
+                "camera_view": "side",
+                "scoring_version": "pose_v1",
+                "model_version": "synthetic-pose-v1",
+                "data_mode": "synthetic"
+              },
+              "confidence": 0.95,
+              "score": 91.0,
+              "joint_metrics": [
+                {
+                  "name": "knee_flexion",
+                  "side": "left",
+                  "unit": "degrees",
+                  "value": 86.0
+                }
+              ],
+              "asymmetry_percent": 8.0,
+              "repetition_consistency_percent": 88.0
+            }
+          ],
+          "safety_status": "eligible",
+          "safety_reason_codes": [
+            "prototype_criteria_met"
+          ],
+          "allowed_movements": [
+            "squat",
+            "lunge",
+            "running",
+            "jump",
+            "deadlift"
+          ]
+        },
+        "comparisons": [
+          {
+            "status": "comparable",
+            "baseline_session_id": "00000000-0000-0000-0000-000000000001",
+            "reassessment_session_id": "00000000-0000-0000-0000-000000000002",
+            "movement": "squat",
+            "confidence": 0.95,
+            "confidence_threshold": 0.7,
+            "limitations": [],
+            "score_difference": 29.0,
+            "joint_metric_differences": [
+              {
+                "name": "knee_flexion",
+                "side": "left",
+                "unit": "degrees",
+                "baseline": 78.0,
+                "reassessment": 86.0,
+                "difference": 8.0
+              }
+            ],
+            "asymmetry_change": -6.0,
+            "repetition_consistency_change": 16.0
+          }
+        ]
+      }
+    ],
+    "movement_trends": [
+      {
+        "movement": "squat",
+        "baseline_session_id": "00000000-0000-0000-0000-000000000001",
+        "session_count": 2,
+        "latest_comparison": {
+          "status": "comparable",
+          "baseline_session_id": "00000000-0000-0000-0000-000000000001",
+          "reassessment_session_id": "00000000-0000-0000-0000-000000000002",
+          "movement": "squat",
+          "confidence": 0.95,
+          "confidence_threshold": 0.7,
+          "limitations": [],
+          "score_difference": 29.0,
+          "joint_metric_differences": [
+            {
+              "name": "knee_flexion",
+              "side": "left",
+              "unit": "degrees",
+              "baseline": 78.0,
+              "reassessment": 86.0,
+              "difference": 8.0
+            }
+          ],
+          "asymmetry_change": -6.0,
+          "repetition_consistency_change": 16.0
+        },
+        "points": [
+          {
+            "session_id": "00000000-0000-0000-0000-000000000001",
+            "completed_at": "2026-12-11T13:19:15.207859Z",
+            "measured_at": "2026-12-11T13:18:44.126849Z",
+            "score": 62.0,
+            "comparable_score": 62.0,
+            "confidence": 0.95,
+            "comparison_status": "baseline"
+          },
+          {
+            "session_id": "00000000-0000-0000-0000-000000000002",
+            "completed_at": "2026-12-11T13:19:15.214212Z",
+            "measured_at": "2026-12-11T13:19:14.126849Z",
+            "score": 91.0,
+            "comparable_score": 91.0,
+            "confidence": 0.95,
+            "comparison_status": "comparable"
+          }
+        ]
+      }
+    ],
+    "requested_comparison": {
+      "status": "comparable",
+      "baseline_session_id": "00000000-0000-0000-0000-000000000001",
+      "reassessment_session_id": "00000000-0000-0000-0000-000000000002",
+      "movement": "squat",
+      "confidence": 0.95,
+      "confidence_threshold": 0.7,
+      "limitations": [],
+      "score_difference": 29.0,
+      "joint_metric_differences": [
+        {
+          "name": "knee_flexion",
+          "side": "left",
+          "unit": "degrees",
+          "baseline": 78.0,
+          "reassessment": 86.0,
+          "difference": 8.0
+        }
+      ],
+      "asymmetry_change": -6.0,
+      "repetition_consistency_change": 16.0
+    },
+    "practice_activity": {
+      "logged_sessions": 0,
+      "completed_sessions": 0,
+      "mean_completion_percent": null,
+      "completion_rate_percent": null,
+      "records": []
+    },
+    "practice_adherence": {
+      "logged_sessions": 0,
+      "completed_sessions": 0,
+      "mean_completion_percent": null,
+      "completion_rate_percent": null,
+      "records": []
     },
     "pain_trends": {
       "status": "available",
@@ -355,23 +694,23 @@
           "side": "left",
           "status": "worsening",
           "reason_code": "intensity_increased",
-          "change": 5,
-          "span_days": 12,
+          "change": 2,
+          "span_days": 4,
           "points": [
             {
-              "record_id": "00000000-0000-0000-0000-000000000065",
-              "recorded_at": "2026-11-27T14:23:39Z",
+              "record_id": "00000000-0000-0000-0000-000000000064",
+              "recorded_at": "2026-12-05T13:19:14.126849Z",
               "intensity": 1
             },
             {
-              "record_id": "00000000-0000-0000-0000-000000000066",
-              "recorded_at": "2026-12-04T14:23:39Z",
-              "intensity": 3
+              "record_id": "00000000-0000-0000-0000-000000000065",
+              "recorded_at": "2026-12-07T13:19:14.126849Z",
+              "intensity": 2
             },
             {
-              "record_id": "00000000-0000-0000-0000-000000000067",
-              "recorded_at": "2026-12-09T14:23:39Z",
-              "intensity": 6
+              "record_id": "00000000-0000-0000-0000-000000000066",
+              "recorded_at": "2026-12-09T13:19:14.126849Z",
+              "intensity": 3
             }
           ]
         }
@@ -380,150 +719,35 @@
     "alerts": {
       "alerts": [
         {
-          "id": "eddf288d-de84-54aa-a12a-52b6b3db380d",
+          "id": "9efb39c1-6459-5eb5-827b-d029606bc4c8",
           "session_id": null,
-          "evidence_id": "00000000-0000-0000-0000-000000000067",
-          "source": "pain_report",
-          "severity": "consult",
-          "reason_codes": [
-            "pain_intensity_requires_review"
-          ],
-          "created_at": "2026-12-09T14:23:40.252145Z",
-          "recommended_next_action": "Pause the affected activity and discuss the reported symptoms or restrictions with a qualified healthcare professional.",
-          "acknowledged_at": null
-        },
-        {
-          "id": "d6ce75fa-dc0a-5acd-afde-a4cb4d794a74",
-          "session_id": null,
-          "evidence_id": "00000000-0000-0000-0000-000000000067",
+          "evidence_id": "00000000-0000-0000-0000-000000000066",
           "source": "pain_trend",
           "severity": "consult",
           "reason_codes": [
             "reported_symptoms_worsening"
           ],
-          "created_at": "2026-12-09T14:23:40.252145Z",
+          "created_at": "2026-12-11T13:19:15.222716Z",
           "recommended_next_action": "Pause the affected activity and discuss the reported symptoms or restrictions with a qualified healthcare professional.",
-          "acknowledged_at": null
-        },
-        {
-          "id": "5c9e1463-6bc3-59a4-b3f4-0f0c63288d4a",
-          "session_id": "00000000-0000-0000-0000-000000000002",
-          "evidence_id": null,
-          "source": "screening",
-          "severity": "consult",
-          "reason_codes": [
-            "current_or_recent_pain",
-            "pain_intensity_requires_review"
-          ],
-          "created_at": "2026-12-09T14:23:40.251828Z",
-          "recommended_next_action": "Pause screening. Discuss your symptoms or restrictions with a qualified healthcare professional.",
-          "acknowledged_at": null
+          "acknowledged_at": "2026-12-11T13:19:15.229444Z"
         }
       ],
-      "unacknowledged_count": 3,
-      "highest_severity": "consult"
+      "unacknowledged_count": 0,
+      "highest_severity": null,
+      "current_alert_ids": [
+        "9efb39c1-6459-5eb5-827b-d029606bc4c8"
+      ],
+      "highest_current_severity": "consult"
     },
     "dual_verification": {
       "improved_movements": [
         "squat"
       ],
       "current_symptom_alert_ids": [
-        "d6ce75fa-dc0a-5acd-afde-a4cb4d794a74",
-        "eddf288d-de84-54aa-a12a-52b6b3db380d"
+        "9efb39c1-6459-5eb5-827b-d029606bc4c8"
       ],
       "movement_improved_with_symptom_alert": true
     },
     "interpretation": "Movement scores describe recorded performance. Medical recovery requires professional assessment."
-  },
-  "GET /api/pain/trends": {
-    "status": "available",
-    "ruleset": "pain_prototype_v1",
-    "professional_review_required": true,
-    "trends": [
-      {
-        "region": "knee",
-        "side": "left",
-        "status": "worsening",
-        "reason_code": "intensity_increased",
-        "change": 5,
-        "span_days": 12,
-        "points": [
-          {
-            "record_id": "00000000-0000-0000-0000-000000000065",
-            "recorded_at": "2026-11-27T14:23:39Z",
-            "intensity": 1
-          },
-          {
-            "record_id": "00000000-0000-0000-0000-000000000066",
-            "recorded_at": "2026-12-04T14:23:39Z",
-            "intensity": 3
-          },
-          {
-            "record_id": "00000000-0000-0000-0000-000000000067",
-            "recorded_at": "2026-12-09T14:23:39Z",
-            "intensity": 6
-          }
-        ]
-      }
-    ]
-  },
-  "GET /api/alerts": {
-    "alerts": [
-      {
-        "id": "eddf288d-de84-54aa-a12a-52b6b3db380d",
-        "session_id": null,
-        "evidence_id": "00000000-0000-0000-0000-000000000067",
-        "source": "pain_report",
-        "severity": "consult",
-        "reason_codes": [
-          "pain_intensity_requires_review"
-        ],
-        "created_at": "2026-12-09T14:23:40.252145Z",
-        "recommended_next_action": "Pause the affected activity and discuss the reported symptoms or restrictions with a qualified healthcare professional.",
-        "acknowledged_at": null
-      },
-      {
-        "id": "d6ce75fa-dc0a-5acd-afde-a4cb4d794a74",
-        "session_id": null,
-        "evidence_id": "00000000-0000-0000-0000-000000000067",
-        "source": "pain_trend",
-        "severity": "consult",
-        "reason_codes": [
-          "reported_symptoms_worsening"
-        ],
-        "created_at": "2026-12-09T14:23:40.252145Z",
-        "recommended_next_action": "Pause the affected activity and discuss the reported symptoms or restrictions with a qualified healthcare professional.",
-        "acknowledged_at": null
-      },
-      {
-        "id": "5c9e1463-6bc3-59a4-b3f4-0f0c63288d4a",
-        "session_id": "00000000-0000-0000-0000-000000000002",
-        "evidence_id": null,
-        "source": "screening",
-        "severity": "consult",
-        "reason_codes": [
-          "current_or_recent_pain",
-          "pain_intensity_requires_review"
-        ],
-        "created_at": "2026-12-09T14:23:40.251828Z",
-        "recommended_next_action": "Pause screening. Discuss your symptoms or restrictions with a qualified healthcare professional.",
-        "acknowledged_at": null
-      }
-    ],
-    "unacknowledged_count": 3,
-    "highest_severity": "consult"
-  },
-  "POST /api/alerts/{alert_id}/acknowledge": {
-    "id": "d6ce75fa-dc0a-5acd-afde-a4cb4d794a74",
-    "session_id": null,
-    "evidence_id": "00000000-0000-0000-0000-000000000067",
-    "source": "pain_trend",
-    "severity": "consult",
-    "reason_codes": [
-      "reported_symptoms_worsening"
-    ],
-    "created_at": "2026-12-09T14:23:40.252145Z",
-    "recommended_next_action": "Pause the affected activity and discuss the reported symptoms or restrictions with a qualified healthcare professional.",
-    "acknowledged_at": "2026-12-09T14:23:40.301451Z"
   }
 }

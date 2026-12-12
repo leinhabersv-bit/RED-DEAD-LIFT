@@ -1,30 +1,16 @@
-import { createConfiguredApiClient } from '../../services/api.ts';
 import type {
   ReplayMeasureRequest,
   ReplayMeasureResult,
   ReplayReview,
   ReplaySample,
   Movement,
-  PainRequest,
-  ProfileRequest,
   SafetyDecision,
   ScreeningResponse,
 } from '../../types/contracts.ts';
-import { evaluateLocalSafety, isMovementAllowed, validateOnboarding } from './p3Logic.ts';
+import { evaluateLocalSafety, validateOnboarding } from './p3Logic.ts';
 import type { AssessmentBundle, LocalFrame, LocalView, OnboardingDraft } from './p3Types.ts';
 
 export type TokenProvider = () => string | null | undefined;
-
-function getClient(getToken?: TokenProvider) {
-  try {
-    return createConfiguredApiClient({
-      getToken,
-      timeoutMs: 3500,
-    });
-  } catch {
-    return null;
-  }
-}
 
 export function toBackendProfilePayload(draft: OnboardingDraft) {
   const experience =
@@ -121,13 +107,13 @@ async function tryPersonalizationSafety(
     Authorization: `Bearer ${token}`,
     'Content-Type': 'application/json',
   };
-  const timeout = signal ? AbortSignal.any([signal, AbortSignal.timeout(5000)]) : AbortSignal.timeout(5000);
+  const timeout = signal ? AbortSignal.any([signal, AbortSignal.timeout(15000)]) : AbortSignal.timeout(15000);
   const profileBody = JSON.stringify(toBackendProfilePayload(draft));
   let profileResp = await fetch('/api/profile', { method: 'POST', headers, body: profileBody, signal: timeout });
   if (profileResp.status === 409) {
     profileResp = await fetch('/api/profile', { method: 'PATCH', headers, body: profileBody, signal: timeout });
   }
-  if (!profileResp.ok && profileResp.status !== 200 && profileResp.status !== 201) {
+  if (!profileResp.ok) {
     return null;
   }
 
@@ -178,7 +164,7 @@ async function tryPersonalizationSafety(
     );
   }
   if (recordRequests.length > 0) {
-    await Promise.allSettled(recordRequests);
+    if ((await Promise.all(recordRequests)).some(response => !response.ok)) return null;
   }
 
   const safetyResp = await fetch('/api/safety/check', {
@@ -195,6 +181,7 @@ async function tryPersonalizationSafety(
     escalation_message?: string | null;
     allowed_movements?: Movement[];
   };
+  if (!["eligible", "caution", "consult", "urgent"].includes(raw.status)) return null;
   const allMovements: Movement[] = ['squat', 'lunge', 'running', 'jump', 'deadlift'];
   const permitted = Array.isArray(raw.allowed_movements) ? raw.allowed_movements : [];
   const restricted = allMovements.filter((m) => !permitted.includes(m));
@@ -264,6 +251,7 @@ async function tryPersonalizationSafety(
     });
     if (screenResp.ok) {
       const screenRaw = (await screenResp.json()) as {
+        safety: typeof raw;
         movements?: Array<{
           movement: Movement;
           variant?: string | null;
@@ -272,7 +260,17 @@ async function tryPersonalizationSafety(
         }>;
       };
       if (Array.isArray(screenRaw.movements)) {
-        const selected = screenRaw.movements.filter((m) => m.selected);
+        const latest = screenRaw.safety;
+        if (!latest || !["eligible", "caution"].includes(latest.status) || !Array.isArray(latest.allowed_movements)) {
+          throw new Error("Screening stopped. Review your safety answers before continuing.");
+        }
+        const selected = screenRaw.movements.filter(m => m.selected === true && permitted.includes(m.movement) && latest.allowed_movements?.includes(m.movement));
+        if (!selected.length) {
+          throw new Error('No exercises matched this screening. Review your answers and primary activity. Supported activities include general fitness, football, basketball, badminton, running, cricket and weightlifting.');
+        }
+        if (latest.status === "caution") decision.status = "caution";
+        decision.permitted_movements = selected.map(m => m.movement);
+        decision.restricted_movements = allMovements.filter(m => !decision.permitted_movements.includes(m));
         const screeningId = `scr-${Date.now()}`;
         screening = {
           status: 'ready',
@@ -299,6 +297,7 @@ async function tryPersonalizationSafety(
         };
       }
     }
+    if (!screening) return null;
   }
 
   return { safety: decision, screening, sourceMode: 'api' };
@@ -317,97 +316,8 @@ export async function submitOnboardingAndSafety(
   const token = getToken?.();
   if (!token || (local.status !== 'eligible' && local.status !== 'caution')) return localBundle;
 
-  try {
-    const personalizationBundle = await tryPersonalizationSafety(draft, token, signal);
-    if (personalizationBundle) return personalizationBundle;
-  } catch {
-    // Fall through to contract client or error
-  }
-
-  const client = getClient(getToken);
-  const dataMode = 'real' as const;
-
-  if (client?.mode === 'real' && token) {
-    const now = new Date().toISOString();
-    const profileReq: ProfileRequest = {
-      training: {
-        classification: draft.classification,
-        sports: draft.sport ? [draft.sport] : [],
-        experience_months: draft.experienceMonths,
-        sessions_per_week: draft.sessionsPerWeek,
-      },
-      consent: {
-        status: draft.consent ? 'granted' : 'declined',
-        policy_version: 'p3-v1',
-        recorded_at: now,
-      },
-      preferences: {
-        preferred_movements: ['squat', 'lunge', 'deadlift'],
-        language: 'en',
-        wearable_availability: 'unavailable',
-      },
-      data_mode: dataMode,
-    };
-
-    const profileRes = await client.request('putProfile', { body: profileReq }, { signal });
-    if (profileRes.status === 'success') {
-      const painReq: PainRequest | null =
-        draft.painLevel > 0 || draft.painRegions.length > 0 || draft.worsening
-          ? {
-              intensity: draft.painLevel,
-              duration_hours: null,
-              location: {
-                region: draft.painRegions[0] || 'unspecified',
-                side: 'unknown',
-                detail: draft.painRegions.join(', ') || null,
-              },
-              trend: draft.worsening ? 'worsening' : 'unchanged',
-              persistent: draft.worsening,
-              measured_at: now,
-              data_mode: dataMode,
-            }
-          : null;
-
-      const safetyRes = await client.request('checkSafety', {
-        body: {
-          session_id: null,
-          requested_movements: ['squat', 'lunge', 'deadlift'],
-          current_pain: painReq,
-          injury_ids: [],
-          critical_information_complete: true,
-          data_mode: dataMode,
-        },
-      }, { signal });
-
-      if (safetyRes.status === 'success') {
-        const safety: SafetyDecision = safetyRes.data;
-        if (safety.data_mode !== 'real' || !Array.isArray(safety.permitted_movements) || !Array.isArray(safety.restricted_movements)) throw new Error('Invalid safety response.');
-        let screening: ScreeningResponse | null = null;
-        if (safety.status === 'eligible' || safety.status === 'caution') {
-          const screenRes = await client.request('generateScreening', {
-            body: {
-              safety_decision_id: safety.id,
-              movements: safety.permitted_movements,
-              goal: draft.sport || 'Movement screening',
-              data_mode: dataMode,
-            },
-          }, { signal });
-          if (screenRes.status === 'success' && screenRes.data.data_mode === 'real' && screenRes.data.safety?.data_mode === 'real') {
-            screening = screenRes.data;
-            if (screening.status === 'blocked') return { safety: screening.safety, screening, sourceMode: 'api' };
-          }
-        }
-        if (safety.status === 'eligible' || safety.status === 'caution') {
-          if (screening?.status !== 'ready') throw new Error('The server could not prepare a screened camera session. Please retry.');
-          const ready = screening;
-          const permitted = safety.permitted_movements.filter(m => isMovementAllowed(safety, m) && isMovementAllowed(ready.safety, m) && ready.sessions.some(s => s.movement === m && s.data_mode === 'real'));
-          return { safety: { ...ready.safety, permitted_movements: permitted }, screening: ready, sourceMode: 'api' };
-        }
-        return { safety, screening, sourceMode: 'api' };
-      }
-    }
-  }
-
+  const bundle = await tryPersonalizationSafety(draft, token, signal);
+  if (bundle) return bundle;
   throw new Error('Server screening is unavailable. Please retry.');
 }
 
@@ -436,42 +346,7 @@ export async function measureCapturedBatch(
     signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]),
   });
   if (!response.ok) {
-    // Graceful local geometric fallback when /api/replay/measure is offline
-    const fallbackSamples = frames.map((f) => {
-      const a = f.landmarks[23];
-      const b = f.landmarks[25];
-      const c = f.landmarks[27];
-      let angle: number | null = null;
-      if (
-        view === 'side' &&
-        a && b && c &&
-        a.visibility >= 0.65 && b.visibility >= 0.65 && c.visibility >= 0.65
-      ) {
-        const u = [(a.x - b.x) * f.aspect, a.y - b.y];
-        const v = [(c.x - b.x) * f.aspect, c.y - b.y];
-        const den = Math.hypot(u[0], u[1]) * Math.hypot(v[0], v[1]);
-        if (den > 1e-6) {
-          angle = Math.round(
-            (Math.acos(Math.max(-1, Math.min(1, (u[0] * v[0] + u[1] * v[1]) / den))) * 180) /
-              Math.PI,
-          );
-        }
-      }
-      return {
-        timestamp_ms: f.timestamp_ms,
-        values: {
-          knee_angle: angle,
-          left_knee_degrees: angle,
-          right_knee_degrees: null,
-          hip_height_pct: null,
-          knee_spacing_pct: null,
-        },
-      };
-    });
-    return {
-      samples: fallbackSamples,
-      repetition_timestamps_ms: [],
-    };
+    throw new Error("Server measurement failed. Retry analysis.");
   }
   const result: ReplayMeasureResult = await response.json();
   if (result.samples?.length !== frames.length || !Array.isArray(result.repetition_timestamps_ms)
@@ -639,69 +514,8 @@ export async function reviewCapturedReplay(
   }
 }
 
-export interface PersistAssessmentCompletionParams {
-  sessionId: string;
-  movement: Movement;
-  view: LocalView;
-  qualityPct: number | null;
-  completedAt?: string;
-  safetyIntake?: ReturnType<typeof toBackendSafetyIntake>;
-  jointMetrics?: Array<{ name: string; side: 'left' | 'right' | 'bilateral' | 'midline' | 'unknown'; unit: string; value: number }>;
-}
-
-export async function persistAssessmentCompletion(
-  params: PersistAssessmentCompletionParams,
-  getToken?: TokenProvider,
-): Promise<boolean> {
-  const token = getToken?.();
-  if (!token) return false;
-
-  const confidence =
-    params.qualityPct == null || !Number.isFinite(params.qualityPct)
-      ? null
-      : Math.max(0, Math.min(1, Number((params.qualityPct / 100).toFixed(3))));
-  const score =
-    params.qualityPct == null || !Number.isFinite(params.qualityPct)
-      ? null
-      : Math.max(0, Math.min(100, Number(params.qualityPct.toFixed(2))));
-
-  const payload = {
-    session_id: toAssessmentUuid(params.sessionId),
-    completed_at: params.completedAt ?? new Date(Date.now() - 1000).toISOString(),
-    movements: [
-      {
-        movement: params.movement,
-        conditions: {
-          protocol: 'camera_live',
-          camera_view: params.view,
-          scoring_version: 'p3_v1',
-        },
-        confidence,
-        score,
-        joint_metrics: params.jointMetrics ?? [],
-      },
-    ],
-    ...(params.safetyIntake ? { safety_intake: params.safetyIntake } : {}),
-  };
-
-  try {
-    const response = await fetch('/api/assessment/complete', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${token}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(5000),
-    });
-    return response.ok;
-  } catch {
-    return false;
-  }
-}
-
 export async function downloadAssessmentPdf(
-  sessionId: string,
+  reportId: string,
   getToken?: TokenProvider,
 ): Promise<{ ok: boolean; message: string }> {
   const token = getToken?.();
@@ -709,9 +523,8 @@ export async function downloadAssessmentPdf(
     return { ok: false, message: 'Sign in to download the PDF report.' };
   }
 
-  const reportId = toAssessmentUuid(sessionId);
   try {
-    const response = await fetch(`/api/report/${encodeURIComponent(reportId)}`, {
+    const response = await fetch(`/api/report/${encodeURIComponent(reportId)}/pdf`, {
       method: 'GET',
       headers: {
         Authorization: `Bearer ${token}`,

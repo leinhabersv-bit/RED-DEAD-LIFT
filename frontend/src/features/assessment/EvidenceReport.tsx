@@ -1,12 +1,10 @@
 import { summarizeMotion } from './motionMeasurements.ts';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Download, FileDown, Film } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { Download, Film } from 'lucide-react';
 import { CoachingPanel } from '../coaching/CoachingPanel.tsx';
 import { ProgressPanel } from '../dashboard/ProgressPanel.tsx';
 import {
-  downloadAssessmentPdf,
   emitAssessmentComplete,
-  persistAssessmentCompletion,
   reviewCapturedReplay,
   type TokenProvider,
 } from './p3Api.ts';
@@ -56,10 +54,7 @@ export function EvidenceReport({
   const [playing, setPlaying] = useState(false);
   const [replayNotice, setReplayNotice] = useState('');
   const [handoffNotice, setHandoffNotice] = useState('');
-  const [pdfBusy, setPdfBusy] = useState(false);
-  const [pdfNotice, setPdfNotice] = useState<{ ok: boolean; message: string } | null>(null);
   const [replayReview, setReplayReview] = useState<ReplayReview | null>(null);
-  const persistedSessionRef = useRef<string | null>(null);
   const quality = captureQualityPercent(result.captureQuality.observed, result.captureQuality.accepted);
 
   const validAngles = useMemo(
@@ -76,25 +71,6 @@ export function EvidenceReport({
     return () => controller.abort();
   }, [result.measurements.samples]);
 
-  useEffect(() => {
-    if (!getToken?.()) return;
-    if (persistedSessionRef.current === sessionId) return;
-    persistedSessionRef.current = sessionId;
-    void persistAssessmentCompletion(
-      {
-        sessionId,
-        movement: result.movement,
-        view: result.view,
-        qualityPct: quality,
-        safetyIntake: safetyIntake as never,
-        jointMetrics:
-          minKneeNumeric !== null
-            ? [{ name: 'knee_flexion_min', side: 'unknown', unit: 'degrees', value: minKneeNumeric }]
-            : [],
-      },
-      getToken,
-    );
-  }, [sessionId, result.movement, result.view, quality, minKneeNumeric, safetyIntake, getToken]);
 
   const { frames, movement, view, measurements } = result;
   const motion = useMemo(() => movement === 'running' || movement === 'jump' || (movement === 'lunge' && view === 'front')
@@ -387,25 +363,10 @@ export function EvidenceReport({
 
           <div className="p3-panel p3-paper">
             <h2>Assessment record</h2>
-            <p>Save the landmark data and observations as a JSON file.</p>
+            <p>This replay stays on this device. Export it before leaving.</p>
             <div className="p3-actions">
               <button type="button" className="p3-btn primary" onClick={handleExport}>
                 <Download size={16} aria-hidden="true" /> Export Record (JSON)
-              </button>
-              <button
-                type="button"
-                className="p3-btn"
-                disabled={pdfBusy}
-                onClick={async () => {
-                  setPdfBusy(true);
-                  setPdfNotice(null);
-                  const outcome = await downloadAssessmentPdf(sessionId, getToken);
-                  setPdfNotice(outcome);
-                  setPdfBusy(false);
-                }}
-              >
-                <FileDown size={16} aria-hidden="true" />{' '}
-                {pdfBusy ? 'Downloading PDF…' : 'Download PDF Report'}
               </button>
               <button
                 type="button"
@@ -422,11 +383,6 @@ export function EvidenceReport({
               </button>
               <button type="button" className="p3-btn" onClick={onChangeMovement}>Choose another exercise</button>
             </div>
-            {pdfNotice && (
-              <p className={pdfNotice.ok ? 'p3-callout ok' : 'p3-callout danger'} role="status">
-                {pdfNotice.message}
-              </p>
-            )}
             {handoffNotice && <p className="p3-callout ok" role="status">{handoffNotice}</p>}
           </div>
 

@@ -1,0 +1,27 @@
+{
+  "version": "synthetic-squat-draft-v1",
+  "practice_library": "synthetic-v1",
+  "review_status": "pending_p1_p2",
+  "cases": [
+    {
+      "task": "explain",
+      "language": "en",
+      "baseline_opening": "The two sides moved differently in the recording.",
+      "expected": [
+        ["bilateral_asymmetry", "supported_shallow_squat"],
+        ["limited_range_of_motion", "supported_shallow_squat"]
+      ],
+      "opening": "The two sides moved differently in the recording."
+    },
+    {
+      "task": "recommend",
+      "language": "es",
+      "baseline_opening": "Presta atención a que ambos lados se muevan de manera uniforme.",
+      "expected": [
+        ["limited_range_of_motion", "supported_shallow_squat"],
+        ["bilateral_asymmetry", "supported_shallow_squat"]
+      ],
+      "opening": "Usa un recorrido"
+    }
+  ]
+}

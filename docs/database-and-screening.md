@@ -4,7 +4,7 @@ SAFE-GATE and ASPG are conservative prototypes for synthetic testing. A qualifie
 
 ## Setup
 
-For a local synthetic demo without Supabase, set `SAFEMOVE_ENV=development` and `SAFEMOVE_ENABLE_MOCK=1`. From `backend/`, run `python -m uvicorn --factory app.main:create_app --host 127.0.0.1 --port 8000` with the project’s Python environment active. The demo uses a shared identity and an in-memory repository scoped to the app instance. Tests can inject a fresh repository and a separate identity.
+For a local synthetic demo without Supabase, set `SAFEMOVE_ENV=development` and `SAFEMOVE_ENABLE_MOCK=1`. From `backend/`, run `python -m uvicorn app.main:app --host 127.0.0.1 --port 8000` with the project’s Python environment active. The demo uses a shared identity and an in-memory repository scoped to the app instance. Tests can inject a fresh repository and a separate identity.
 
 For Supabase mode, set `SUPABASE_URL` to the project origin and `SUPABASE_PUBLISHABLE_KEY` to its publishable key. `SUPABASE_ANON_KEY` also accepts the legacy anon key. Pass the signed-in user's Supabase access token as `Authorization: Bearer <access_token>` to the profile, injury, pain, and screening endpoints. The backend verifies the token with Supabase Auth and uses the same token on Data API requests. It rejects anonymous accounts and privileged API keys. Partial configuration fails at startup. [Supabase Data API permissions](https://supabase.com/docs/guides/api/securing-your-api) · [Supabase row-level security](https://supabase.com/docs/guides/database/postgres/row-level-security)
 

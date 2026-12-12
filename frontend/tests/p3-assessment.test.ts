@@ -300,6 +300,7 @@ test('submitOnboardingAndSafety integrates P2 profile 409->PATCH, safety, and sc
     if (url === '/api/screening/generate') {
       return new Response(
         JSON.stringify({
+          safety: { status: "eligible", allowed_movements: ["squat"] },
           movements: [
             { movement: 'squat', variant: null, selected: true, explanation: 'Primary squat screen.' },
           ],
@@ -385,4 +386,21 @@ test('estimateKneeAnglePreview computes side-view projected knee angle and withh
   const angle = estimateKneeAnglePreview(squatBottom, 'side', 400 / 250, 'left');
   assert.ok(angle !== null && angle > 40 && angle < 170);
   assert.equal(estimateKneeAnglePreview(squatBottom, 'front', 400 / 250, null), null);
+});
+
+test('a newer server hold blocks capture even after an eligible first check', async () => {
+  const original = globalThis.fetch;
+  globalThis.fetch = async input => {
+    if (input === '/api/profile') return Response.json({});
+    if (input === '/api/safety/check') return Response.json({ status: 'eligible', allowed_movements: ['squat'] });
+    return Response.json({
+      safety: { status: 'consult', allowed_movements: [] },
+      movements: [{ movement: 'squat', selected: true }],
+    });
+  };
+  try {
+    await assert.rejects(submitOnboardingAndSafety(baseDraft, () => 'test-jwt'), /screening stopped/i);
+  } finally {
+    globalThis.fetch = original;
+  }
 });

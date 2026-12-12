@@ -34,7 +34,7 @@ import riderLaptop from './art/rider-1152.webp';
 
 const INITIAL_DRAFT: OnboardingDraft = {
   classification: 'athlete',
-  sport: 'Strength & Conditioning',
+  sport: 'General fitness',
   experienceMonths: 18,
   sessionsPerWeek: 2,
   injuryHistory: '',
@@ -303,39 +303,6 @@ export function RedDeadLiftApp({
                 <div className="p3-actions">
                   <button type="button" className="p3-btn primary" onClick={() => navigate(1)}>
                     Begin camera assessment <ArrowRight size={16} aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    className="p3-btn"
-                    onClick={() => {
-                      const demoDraft = { ...INITIAL_DRAFT, consent: true };
-                      setDraft(demoDraft);
-                      setLocalId(makeLocalId());
-                      setBundle({
-                        safety: {
-                          id: 'demo-eligible',
-                          status: 'eligible',
-                          assessed_at: new Date().toISOString(),
-                          session_id: null,
-                          permitted_movements: ['squat', 'lunge', 'deadlift', 'running', 'jump'],
-                          restricted_movements: [],
-                          restrictions: [],
-                          reasons: ['Synthetic demo mode selected. Complete screening before real physical testing.'],
-                          referral: null,
-                          alert: null,
-                          critical_information_complete: true,
-                          data_mode: 'synthetic',
-                        },
-                        screening: null,
-                        sourceMode: 'local',
-                      });
-                      setMovement('squat');
-                      setView('side');
-                      setUnlocked(4);
-                      setScreen(4);
-                    }}
-                  >
-                    Demo Squat Lab
                   </button>
                 </div>
                 <button type="button" className="p3-camera-link" onClick={() => setCameraCheck(true)}>

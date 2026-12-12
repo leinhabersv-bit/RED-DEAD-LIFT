@@ -10,7 +10,7 @@ from ..personalization.recommendation_schemas import Confidence
 from ..personalization.schemas import BodyRegion, Movement, PainRecord, Schema, Side
 from .schemas import (
     Assessment, AssessmentHistoryEntry, Comparison, JointMetricDelta, MovementObservation,
-    MovementPoint, MovementTrend, PainPoint, PainTrend, PainTrends, PracticeAdherence, PracticeLog,
+    MovementPoint, MovementTrend, PainPoint, PainTrend, PainTrends, PracticeLog, PracticeSummary,
 )
 
 
@@ -55,10 +55,16 @@ def compare(
         return result.model_copy(update={"limitations": limitations})
     if baseline.session_id == reassessment.session_id:
         return result.model_copy(update={"limitations": ("same_assessment",)})
-    if baseline.completed_at > reassessment.completed_at:
-        return result.model_copy(update={"status": "incompatible", "limitations": ("reassessment_precedes_baseline",)})
     if before is None or after is None:
         return result.model_copy(update={"status": "incompatible", "limitations": ("movement_mismatch",)})
+    before_at = before.measured_at or baseline.completed_at
+    after_at = after.measured_at or reassessment.completed_at
+    if before_at >= after_at:
+        code = "reassessment_precedes_baseline" if before_at > after_at else "assessment_times_equal"
+        return result.model_copy(update={"status": "incompatible", "limitations": (code,)})
+    if "abstained" in (baseline.observation_status, reassessment.observation_status):
+        code = "confidence_below_threshold" if confidence is not None and confidence < threshold else "measurement_abstained"
+        return result.model_copy(update={"limitations": (code,)})
     if before.conditions is None or after.conditions is None:
         return result.model_copy(update={"limitations": ("measurement_conditions_missing",)})
     if before.conditions != after.conditions:
@@ -112,38 +118,46 @@ def compare(
 def movement_history(
     assessments: tuple[Assessment, ...], threshold: float,
 ) -> tuple[tuple[AssessmentHistoryEntry, ...], tuple[MovementTrend, ...]]:
-    baselines: dict[Movement, Assessment] = {}
-    points: dict[Movement, list[MovementPoint]] = defaultdict(list)
-    latest: dict[Movement, Comparison] = {}
-    entries = []
-    for assessment in sorted(assessments, key=lambda row: (row.completed_at, row.session_id)):
-        comparisons = []
+    observations: dict[Movement, list[tuple[Assessment, MovementObservation]]] = defaultdict(list)
+    comparisons: dict[UUID, list[Comparison]] = defaultdict(list)
+    for assessment in assessments:
         for observation in assessment.movements:
-            movement = observation.movement
-            baseline = baselines.get(movement)
+            observations[observation.movement].append((assessment, observation))
+
+    trends = []
+    for movement, series in sorted(observations.items()):
+        baseline = None
+        points = []
+        for assessment, observation in sorted(
+            series, key=lambda pair: (pair[1].measured_at or pair[0].completed_at, pair[0].session_id),
+        ):
             comparison = compare(baseline, assessment, movement, threshold)
-            comparisons.append(comparison)
-            latest[movement] = comparison
+            comparisons[assessment.session_id].append(comparison)
             is_baseline = (
-                baseline is None and observation.conditions is not None
+                baseline is None and assessment.observation_status != "abstained" and observation.conditions is not None
                 and observation.confidence is not None and observation.confidence >= threshold
-                and (observation.score is not None or observation.joint_metrics
-                     or observation.asymmetry_percent is not None or observation.repetition_consistency_percent is not None)
+                and (any(value is not None for value in (
+                    observation.score, observation.asymmetry_percent, observation.repetition_consistency_percent,
+                )) or any(metric.side != Side.UNKNOWN for metric in observation.joint_metrics))
             )
             if is_baseline:
-                baselines[movement] = assessment
-            points[movement].append(MovementPoint(
+                baseline = assessment
+            points.append(MovementPoint(
                 session_id=assessment.session_id, completed_at=assessment.completed_at,
+                measured_at=observation.measured_at,
                 score=observation.score, confidence=observation.confidence,
                 comparable_score=observation.score if is_baseline or comparison.score_difference is not None else None,
                 comparison_status="baseline" if is_baseline else comparison.status,
             ))
-        entries.append(AssessmentHistoryEntry(assessment=assessment, comparisons=tuple(comparisons)))
-    trends = tuple(MovementTrend(
-        movement=movement, baseline_session_id=baselines[movement].session_id if movement in baselines else None,
-        points=tuple(series), session_count=len(series), latest_comparison=latest[movement],
-    ) for movement, series in sorted(points.items()))
-    return tuple(entries), trends
+        trends.append(MovementTrend(
+            movement=movement, baseline_session_id=baseline.session_id if baseline else None,
+            points=tuple(points), session_count=len(points),
+            latest_comparison=compare(baseline, None, movement, threshold)
+            if points[-1].comparison_status == "baseline" else comparison,
+        ))
+    entries = tuple(AssessmentHistoryEntry(assessment=row, comparisons=tuple(comparisons[row.session_id]))
+                    for row in sorted(assessments, key=lambda row: (row.completed_at, row.session_id)))
+    return entries, tuple(trends)
 
 
 def pain_trends(records: tuple[PainRecord, ...], now: datetime, rules: LongitudinalRules) -> PainTrends:
@@ -191,10 +205,10 @@ def pain_trends(records: tuple[PainRecord, ...], now: datetime, rules: Longitudi
     )
 
 
-def practice_adherence(records: tuple[PracticeLog, ...]) -> PracticeAdherence:
+def summarize_practice(records: tuple[PracticeLog, ...]) -> PracticeSummary:
     count = len(records)
     completed = sum(row.completion_percent == 100 for row in records)
-    return PracticeAdherence(
+    return PracticeSummary(
         logged_sessions=count, completed_sessions=completed,
         mean_completion_percent=round(mean(row.completion_percent for row in records), 2) if count else None,
         completion_rate_percent=round(100 * completed / count, 2) if count else None,

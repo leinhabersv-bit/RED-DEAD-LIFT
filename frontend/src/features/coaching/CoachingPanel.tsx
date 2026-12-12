@@ -262,7 +262,7 @@ export function CoachingPanel({
       });
       void _l;
       const body = chatSessionId
-        ? { language, question: q, session_id: chatSessionId }
+        ? { language, question: q, conversation_id: chatSessionId }
         : { language, question: q, context };
       const res = await fetch('/api/voice/chat', {
         method: 'POST',
@@ -274,8 +274,8 @@ export function CoachingPanel({
         signal: AbortSignal.timeout(8000),
       });
       if (res.ok) {
-        const data = (await res.json()) as { session_id?: string; text?: string };
-        if (data.session_id) setChatSessionId(data.session_id);
+        const data = (await res.json()) as { conversation_id?: string; text?: string };
+        if (data.conversation_id) setChatSessionId(data.conversation_id);
         setChatReply(data.text || '');
         setChatQuestion('');
       } else {

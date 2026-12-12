@@ -4,9 +4,9 @@ from uuid import UUID
 
 from pydantic import AwareDatetime, Field, StrictInt, field_validator, model_validator
 
-from ..personalization.recommendation_schemas import Code, Confidence
-from ..personalization.schemas import BodyRegion, Movement, Schema, Side, SymptomText
-from ..personalization.screening_schemas import SafetyIntake, SafetyStatus
+from ..personalization.recommendation_schemas import AssessmentReference, Code, Confidence, DataMode
+from ..personalization.schemas import BodyRegion, Movement, Schema, ShortText, Side, SymptomText
+from ..personalization.screening_schemas import SafetyStatus
 
 
 Percent = Annotated[float, Field(strict=True, ge=0, le=100, allow_inf_nan=False)]
@@ -22,6 +22,8 @@ class MeasurementConditions(Schema):
     protocol: Code
     camera_view: Code
     scoring_version: Code
+    model_version: ShortText | None = None
+    data_mode: DataMode | None = None
 
 
 class JointMetric(Schema):
@@ -33,6 +35,9 @@ class JointMetric(Schema):
 
 class MovementObservation(Schema):
     movement: Movement
+    measured_at: AwareDatetime | None = None
+    data_mode: DataMode | None = None
+    abstention_reason: Code | None = None
     conditions: MeasurementConditions | None = None
     confidence: Confidence | None = None
     score: Percent | None = None
@@ -48,23 +53,15 @@ class MovementObservation(Schema):
         return self
 
 
-class CompleteAssessment(Schema):
-    session_id: UUID
-    completed_at: AwareDatetime
-    movements: tuple[MovementObservation, ...] = Field(min_length=1, max_length=len(Movement))
-    safety_intake: SafetyIntake = SafetyIntake()
-
-    _completed_in_past = field_validator("completed_at")(observation_time)
-
-    @model_validator(mode="after")
-    def unique_movements(self) -> Self:
-        if len({observation.movement for observation in self.movements}) != len(self.movements):
-            raise ValueError("Record each movement once per assessment.")
-        return self
+class CompleteAssessment(AssessmentReference):
+    analysis_id: UUID
 
 
 class Assessment(Schema):
     session_id: UUID
+    report_id: UUID | None = None
+    analysis_id: UUID | None = None
+    observation_status: Literal["measured", "abstained"] | None = None
     completed_at: AwareDatetime
     movements: tuple[MovementObservation, ...]
     safety_status: SafetyStatus
@@ -148,6 +145,8 @@ class Alerts(Schema):
     alerts: tuple[Alert, ...]
     unacknowledged_count: int
     highest_severity: Literal["urgent", "consult", "caution"] | None
+    current_alert_ids: tuple[UUID, ...]
+    highest_current_severity: Literal["urgent", "consult", "caution"] | None
 
 
 class DualVerification(Schema):
@@ -157,6 +156,7 @@ class DualVerification(Schema):
 
 
 class AssessmentCompletion(Schema):
+    report_id: UUID
     assessment: Assessment
     comparisons: tuple[Comparison, ...]
     pain_trends: PainTrends
@@ -172,6 +172,7 @@ class AssessmentHistoryEntry(Schema):
 class MovementPoint(Schema):
     session_id: UUID
     completed_at: AwareDatetime
+    measured_at: AwareDatetime | None = None
     score: Percent | None
     comparable_score: Percent | None
     confidence: Confidence | None
@@ -186,7 +187,7 @@ class MovementTrend(Schema):
     points: tuple[MovementPoint, ...]
 
 
-class PracticeAdherence(Schema):
+class PracticeSummary(Schema):
     logged_sessions: int
     completed_sessions: int
     mean_completion_percent: float | None
@@ -201,7 +202,8 @@ class ProgressResponse(Schema):
     assessments: tuple[AssessmentHistoryEntry, ...]
     movement_trends: tuple[MovementTrend, ...]
     requested_comparison: Comparison | None
-    practice_adherence: PracticeAdherence
+    practice_activity: PracticeSummary
+    practice_adherence: PracticeSummary
     pain_trends: PainTrends
     alerts: Alerts
     dual_verification: DualVerification

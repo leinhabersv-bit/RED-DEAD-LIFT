@@ -162,12 +162,18 @@ export function OnboardingFlow({
                 <input
                   id="p3-sport"
                   name="sport"
+                  list="screening-sports"
                   autoComplete="off"
                   value={draft.sport}
                   maxLength={80}
-                  placeholder="e.g. Basketball, Running, Lifting…"
+                  placeholder="e.g. Basketball, Running, Weightlifting…"
                   onChange={(e) => patch('sport', e.target.value)}
                 />
+                <datalist id="screening-sports">
+                  {["General fitness", "Football", "Basketball", "Badminton", "Running", "Cricket", "Weightlifting"].map(sport => (
+                    <option key={sport} value={sport} />
+                  ))}
+                </datalist>
               </div>
               <div className="p3-field">
                 <label htmlFor="p3-exp">Training Experience (months)</label>
