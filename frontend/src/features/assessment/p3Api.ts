@@ -47,6 +47,9 @@ const REGION_MAP: Record<string, string> = {
   shoulders: 'shoulder',
   arms: 'upper_arm',
   back: 'lower_back',
+  'lower back': 'lower_back',
+  'chest and core': 'other',
+  'chest & abdomen': 'other',
   hip: 'hip',
   hips: 'hip',
   thighs: 'thigh',
@@ -57,7 +60,7 @@ const REGION_MAP: Record<string, string> = {
 };
 
 export function mapBodyRegion(label: string): string {
-  return REGION_MAP[label.trim().toLowerCase()] ?? 'other';
+  return REGION_MAP[label.trim().toLowerCase().replace(/^(left|right) /, '')] ?? 'other';
 }
 
 export function toBackendSafetyIntake(draft: OnboardingDraft) {
