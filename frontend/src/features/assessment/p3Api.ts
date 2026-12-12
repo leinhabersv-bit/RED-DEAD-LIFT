@@ -33,8 +33,8 @@ export function toBackendProfilePayload(draft: OnboardingDraft) {
   return {
     age: draft.age,
     classification: draft.classification,
-    activity_level: activity,
-    training_experience: experience,
+    activity_level: draft.activityLevel ?? activity,
+    training_experience: draft.trainingExperience ?? experience,
     training_days_per_week: Math.max(0, Math.min(7, draft.sessionsPerWeek)),
     primary_sport: draft.sport.trim() || null,
     fitness_goals: (draft.fitnessGoals ?? []).filter(Boolean).slice(0, 10),
@@ -123,7 +123,7 @@ async function tryPersonalizationSafety(
     'Content-Type': 'application/json',
   };
   const timeout = signal ? AbortSignal.any([signal, AbortSignal.timeout(15000)]) : AbortSignal.timeout(15000);
-  if (draft.injuryHistory.trim() && (!draft.injuryDate || !/^\d{4}-\d{2}-\d{2}$/.test(draft.injuryDate) || draft.injuryDate > new Date().toISOString().slice(0, 10))) {
+  if (draft.saveDetailedHistory !== false && draft.injuryHistory.trim() && (!draft.injuryDate || !/^\d{4}-\d{2}-\d{2}$/.test(draft.injuryDate) || draft.injuryDate > new Date().toISOString().slice(0, 10))) {
     throw new Error('Enter the actual injury date before saving your account assessment.');
   }
   const profileBody = JSON.stringify(toBackendProfilePayload(draft));
@@ -139,13 +139,9 @@ async function tryPersonalizationSafety(
   }
 
   const recordRequests: Array<Promise<Response>> = [];
-  if (draft.injuryHistory.trim()) {
-    recordRequests.push(
-      fetch('/api/injury-history', {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-          region: mapBodyRegion(draft.injuryRegion || draft.painRegions[0] || 'other'),
+  if (draft.saveDetailedHistory !== false && draft.injuryHistory.trim()) {
+    const injury = {
+          region: mapBodyRegion(draft.injuryRegion || 'other'),
           injury_type: draft.injuryHistory.trim().slice(0, 120),
           side: draft.injurySide || 'unknown',
           injury_date: draft.injuryDate,
@@ -154,12 +150,20 @@ async function tryPersonalizationSafety(
             draft.clearanceStatus && draft.clearanceStatus !== 'not_required'
               ? draft.clearanceStatus
               : 'not_assessed',
-        }),
-        signal: timeout,
-      }),
-    );
+    };
+    // Do not create a duplicate injury or overwrite a previously recorded clinical status.
+    recordRequests.push((async () => {
+      const existing = await fetch('/api/injury-history', { headers, signal: timeout });
+      if (!existing.ok) return existing;
+      const records: unknown = await existing.json();
+      if (!Array.isArray(records)) return new Response(null, { status: 502 });
+      const matches = records.filter(record => record && record.region === injury.region && record.side === injury.side && record.injury_type === injury.injury_type && record.injury_date === injury.injury_date);
+      if (matches.some(record => record.recovery_status === injury.recovery_status && record.professional_clearance_status === injury.professional_clearance_status)) return new Response(null, { status: 204 });
+      if (matches.length) return new Response(null, { status: 409 });
+      return fetch('/api/injury-history', { method: 'POST', headers, body: JSON.stringify(injury), signal: timeout });
+    })());
   }
-  if (typeof draft.painDurationMinutes === 'number' && Number.isSafeInteger(draft.painDurationMinutes) && draft.painDurationMinutes >= 0 && draft.painRegions.length > 0) {
+  if (draft.saveDetailedHistory !== false && typeof draft.painDurationMinutes === 'number' && Number.isSafeInteger(draft.painDurationMinutes) && draft.painDurationMinutes >= 0 && draft.painRegions.length > 0) {
     for (const region of new Set(draft.painRegions)) recordRequests.push(
       fetch('/api/pain', {
         method: 'POST',
@@ -341,13 +345,13 @@ export async function submitOnboardingAndSafety(
   if (held) {
     if (draft.urgentSymptoms && !draft.redFlags) return { ...localBundle, reportingNote: 'Safety stop applied locally. Specific urgent symptoms were not recorded; no symptom answers were invented.' };
     // Reporting a hold must never grant authorization or weaken the immediate local stop.
-    if (draft.injuryHistory.trim() && !draft.injuryDate) return { ...localBundle, reportingNote: 'Safety stop applied. Add the actual injury date to submit the account record.' };
+    if (draft.saveDetailedHistory !== false && draft.injuryHistory.trim() && !draft.injuryDate) return { ...localBundle, reportingNote: 'Safety stop applied. Add the actual injury date to submit the account record.' };
     try {
       const reported = await tryPersonalizationSafety(draft, token, signal, false);
       if (getToken?.() !== token || signal?.aborted) return localBundle;
       const note = reported ? 'Account safety check received. The local safety stop remains in force.' + (reported.reportingNote ? ' ' + reported.reportingNote : '') : 'Account reporting was incomplete. The local safety stop remains in force.';
       const safety = reported?.safety.status === 'urgent' ? reported.safety : localBundle.safety;
-      return { ...localBundle, safety, reportingNote: note + (draft.painRegions.length && draft.painDurationMinutes === undefined ? ' Detailed pain history was not saved because duration is unknown.' : '') };
+      return { ...localBundle, safety, reportingNote: note + (draft.saveDetailedHistory === false ? ' No new detailed history record was requested.' : draft.painRegions.length && draft.painDurationMinutes === undefined ? ' Detailed pain history was not saved because duration is unknown.' : '') };
     } catch {
       return { ...localBundle, reportingNote: 'Account reporting could not be confirmed. The local safety stop remains in force.' };
     }
@@ -483,6 +487,8 @@ export interface SignedInProfileSummary {
   classification: 'athlete' | 'non_athlete';
   primary_sport: string | null;
   training_days_per_week: number;
+  training_experience?: OnboardingDraft['trainingExperience'];
+  activity_level?: OnboardingDraft['activityLevel'];
   fitness_goals: string[];
   sport_dna?: {
     status: string;
