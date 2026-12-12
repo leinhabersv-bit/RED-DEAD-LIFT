@@ -312,7 +312,7 @@ export function RedDeadLiftApp({
                 <img
                   src={rider}
                   srcSet={`${riderSmall} 480w, ${riderMedium} 768w, ${riderLaptop} 1152w, ${rider} 1536w`}
-                  sizes="(max-width: 780px) 100vw, (max-width: 1280px) 55vw, 660px"
+                  sizes="(max-width: 780px) 100vw, 74vw"
                   width={1536}
                   height={1024}
                   alt="Illustration of a rider against a red canyon sunset"

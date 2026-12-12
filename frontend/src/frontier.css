@@ -356,3 +356,62 @@ html.frontier-pull-active { overflow-x: clip; }
   .frontier-home .hero h1 { font-size: clamp(3.2rem,15vw,4.1rem); }
   .frontier-home .movement-caption strong { font-size: 1.35rem; }
 }
+
+/* V7: one continuous scene, not a faded picture floating in a grid.
+   Fade only the text-side seam and the bottom of the section. */
+.frontier-home .hero { background: #100e0d; border-bottom: 0; }
+.frontier-home .hero-inner {
+  width: 100%; max-width: none; margin: 0; position: relative; isolation: isolate;
+  min-height: clamp(580px, 49vw, 870px);
+  grid-template-columns: minmax(0, 43%) minmax(0, 1fr);
+  grid-template-areas: 'heading .' 'details .';
+  align-content: center;
+  padding: 64px max(40px, calc((100% - 1280px) / 2));
+  gap: 0;
+}
+.frontier-home .hero-copy { position: relative; z-index: 2; width: 100%; min-width: 0; }
+.frontier-home .hero h1 { font-size: clamp(3.7rem, 7.4vw, 8.3rem); }
+.frontier-home .hero-visual {
+  position: absolute; inset: 0 0 0 25%; width: auto; height: auto;
+  margin: 0; aspect-ratio: auto; max-height: none; align-self: stretch;
+  overflow: hidden; border: 0; box-shadow: none; z-index: 0; pointer-events: none;
+}
+.frontier-home .hero-visual img {
+  display: block; width: 100%; height: 100%; aspect-ratio: auto;
+  object-fit: cover; object-position: right center;
+  mask-image: none; -webkit-mask-image: none; filter: none;
+}
+.frontier-home .hero-visual::after {
+  content: ''; display: block; position: absolute; inset: 0;
+  background: linear-gradient(90deg,#100e0d 0%,#100e0df5 8%,#100e0dbb 19%,#100e0d35 36%,transparent 53%),
+              linear-gradient(0deg,#100e0d 0%,#100e0d65 9%,transparent 26%);
+  pointer-events: none;
+}
+.frontier-home .hero + .movements { position: relative; }
+@media (min-width: 781px) and (max-width: 1100px) {
+  .frontier-home .hero-inner { min-height: 565px; padding-inline: 28px; grid-template-columns: minmax(0,45%) minmax(0,1fr); }
+  .frontier-home .hero-visual { inset-inline-start: 25%; }
+  .frontier-home .hero h1 { font-size: clamp(3.5rem,7.3vw,6rem); }
+}
+@media (max-width: 780px) {
+  .frontier-home .hero-inner {
+    width: 100%; min-height: 0; padding: 24px 0 30px; gap: 0;
+    grid-template-columns: minmax(0,1fr);
+    grid-template-areas: 'heading' 'artwork' 'details';
+  }
+  .frontier-home .hero-copy { padding-inline: var(--mobile-gutter); }
+  .frontier-home .hero h1 { font-size: clamp(3.6rem,15vw,6.8rem); margin-block: 8px 0; }
+  .frontier-home .hero-visual {
+    position: relative; inset: auto; grid-area: artwork; width: 100%; height: auto;
+    aspect-ratio: 3 / 2; margin: -6px 0 -12px; max-height: none;
+  }
+  .frontier-home .hero-visual img { width: 100%; height: 100%; object-fit: cover; object-position: center; }
+  .frontier-home .hero-visual::after {
+    background: linear-gradient(180deg,#100e0d 0%,#100e0d55 6%,transparent 20%),
+                linear-gradient(0deg,#100e0d 0%,#100e0d55 9%,transparent 26%);
+  }
+  .frontier-home .hero-details { padding-top: 8px; }
+}
+@media(max-width:360px) {
+  .frontier-home .hero h1 { font-size: clamp(3.2rem,15vw,4.1rem); }
+}
