@@ -200,8 +200,8 @@ export function OnboardingFlow({
                   inputMode="numeric"
                   min={1}
                   max={120}
-                  value={draft.age ?? 25}
-                  onChange={(e) => patch('age', Number(e.target.value || 25))}
+                  value={draft.age ?? ''}
+                  onChange={(e) => patch('age', e.target.value === '' ? undefined : Number(e.target.value))}
                 />
               </div>
               <div className="p3-field">
@@ -268,6 +268,11 @@ export function OnboardingFlow({
                 />
                 <p id="p3-injury-note" className="p3-field-note">Optional. Leave out names and identifying details.</p>
               </div>
+              {draft.injuryHistory.trim() && <div className="p3-field">
+                <label htmlFor="p3-injury-date">Injury date (required to save to your account)</label>
+                <input id="p3-injury-date" type="date" max={new Date().toISOString().slice(0, 10)}
+                  value={draft.injuryDate ?? ''} onChange={(e) => patch('injuryDate', e.target.value || undefined)} />
+              </div>}
               <div className="p3-field">
                 <label htmlFor="p3-restrict">Current Medical / Activity Restrictions</label>
                 <input
