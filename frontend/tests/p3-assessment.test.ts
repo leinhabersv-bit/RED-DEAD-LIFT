@@ -503,3 +503,16 @@ test('discomfort stop reports failure instead of claiming a server hold', async 
     assert.equal(await persistDiscomfortStop(() => 'test-token'), 'accepted');
   } finally { globalThis.fetch = original; }
 });
+
+
+test('an urgent server decision takes precedence over a local consult hold', async () => {
+  const original = globalThis.fetch;
+  try {
+    globalThis.fetch = async input => Response.json(String(input) === '/api/safety/check'
+      ? { status: 'urgent', allowed_movements: [], explanation: 'Urgent account safety history', escalation_message: 'Seek urgent review' }
+      : {});
+    const result = await submitOnboardingAndSafety({ ...baseDraft, painRegions: ['Left knee'], painLevel: 2 }, () => 'test-token');
+    assert.equal(result.safety.status, 'urgent');
+    assert.equal(result.screening, null);
+  } finally { globalThis.fetch = original; }
+});
