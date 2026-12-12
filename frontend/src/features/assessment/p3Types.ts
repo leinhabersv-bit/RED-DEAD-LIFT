@@ -42,6 +42,7 @@ export interface OnboardingDraft {
   redFlags?: RedFlagChecks;
   painRegions: string[];
   painLevel: number;
+  painDurationMinutes?: number;
   consent: boolean;
 }
 
@@ -85,6 +86,7 @@ export interface AssessmentBundle {
   safety: SafetyDecision;
   screening: ScreeningResponse | null;
   sourceMode: 'api' | 'local';
+  reportingNote?: string;
 }
 
 export interface CompletedAssessment {
