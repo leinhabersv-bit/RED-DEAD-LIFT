@@ -4,7 +4,7 @@ from time import monotonic
 from uuid import UUID, uuid4
 
 from ..personalization.recommendation_schemas import GuidanceRequest
-from ..personalization.recommendations import FINDING_LANGUAGE, Evaluation
+from ..personalization.recommendations import Evaluation
 from ..personalization.safe_gate import ALL_MOVEMENTS, STATUS_ORDER, make_decision, urgent_decision
 from ..personalization.screening_schemas import SafetyDecision
 
@@ -82,39 +82,32 @@ class Conversations:
         self.lock = Lock()
 
     def start(self, owner: UUID, guidance: GuidanceRequest, result: Evaluation) -> UUID:
-        analysis = guidance.analysis
-        if analysis:
-            analysis = analysis.model_copy(update={
-                "phase": None, "metrics": None, "forecast": None,
-                "reps": min(analysis.reps, 2) if analysis.reps is not None else None,
-                "findings": tuple(finding for finding in analysis.findings or () if finding.code in FINDING_LANGUAGE),
-            })
-            guidance = guidance.model_copy(update={"analysis": analysis})
+        guidance = guidance.model_copy(update={"analysis": None})
         with self.lock:
             now = monotonic()
             self.records = {key: record for key, record in self.records.items() if record.expires_at > now}
             if len(self.records) >= self.capacity:
                 del self.records[next(iter(self.records))]
-            session_id = uuid4()
-            self.records[session_id] = Conversation(owner, guidance, now + self.lifetime_seconds, result)
-            return session_id
+            conversation_id = uuid4()
+            self.records[conversation_id] = Conversation(owner, guidance, now + self.lifetime_seconds, result)
+            return conversation_id
 
-    def get(self, session_id: UUID, owner: UUID) -> Conversation | None:
+    def get(self, conversation_id: UUID, owner: UUID) -> Conversation | None:
         with self.lock:
-            return self._active(session_id, owner)
+            return self._active(conversation_id, owner)
 
-    def update(self, session_id: UUID, owner: UUID, result: Evaluation) -> Evaluation | None:
+    def update(self, conversation_id: UUID, owner: UUID, result: Evaluation) -> Evaluation | None:
         with self.lock:
-            record = self._active(session_id, owner)
+            record = self._active(conversation_id, owner)
             if not record:
                 return None
             result = restrict_turn(record.result, result)
-            self.records[session_id] = replace(record, result=result)
+            self.records[conversation_id] = replace(record, result=result)
             return result
 
-    def _active(self, session_id: UUID, owner: UUID) -> Conversation | None:
-        record = self.records.get(session_id)
+    def _active(self, conversation_id: UUID, owner: UUID) -> Conversation | None:
+        record = self.records.get(conversation_id)
         if record and record.expires_at <= monotonic():
-            del self.records[session_id]
+            del self.records[conversation_id]
             return None
         return record if record and record.owner == owner else None

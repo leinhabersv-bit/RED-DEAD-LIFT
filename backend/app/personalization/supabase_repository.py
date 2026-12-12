@@ -7,6 +7,8 @@ from fastapi.encoders import jsonable_encoder
 from pydantic import ValidationError
 
 from ..longitudinal.schemas import Alert, Assessment, MovementObservation, PracticeLog
+from .assessment_evidence import AssessmentEvidence, AssessmentSafetyConflict
+from .recommendation_schemas import AssessmentReference
 from .repository import DuplicateRecordError, RepositoryUnavailableError, ScreeningHistory
 from .schemas import InjuryRecord, InjuryUpdate, PainRecord, ProfileRecord, ProfileUpdate, Schema
 
@@ -42,7 +44,7 @@ def error_code(response: httpx.Response) -> str | None:
 
 
 ASSESSMENT_COLUMNS = (
-    "id,completed_at,safety_status,safety_reason_codes,allowed_movements,completion_fingerprint,"
+    "id,report_id,completed_at,analysis_id,observation_status,safety_status,safety_reason_codes,allowed_movements,completion_fingerprint,"
     "movement_results(movement,score,observations)"
 )
 ALERT_COLUMNS = ("id,session_id,evidence_id,source,severity:safety_status,reason_codes,created_at,"
@@ -65,6 +67,8 @@ def _validate_assessment(row: dict) -> Assessment:
         }))
     return Assessment(
         session_id=row["id"], completed_at=row["completed_at"], movements=tuple(sorted(movements, key=lambda x: x.movement)),
+        report_id=row.get("report_id"),
+        analysis_id=row.get("analysis_id"), observation_status=row.get("observation_status"),
         safety_status=row["safety_status"], safety_reason_codes=row["safety_reason_codes"],
         allowed_movements=row["allowed_movements"],
     )
@@ -143,13 +147,18 @@ class SupabaseUserIntelligenceRepository:
         params = {**self._scope(user_id), "select": select or ",".join(model.model_fields), "order": order}
         return tuple(read_record(model, row) for row in self._rows(table, params))
 
-    def _rows(self, table: str, params: dict[str, str]):
+    def _rows(self, table: str, params: dict[str, str], *, limit: int | None = None):
         offset = 0
         # PostgREST can cap each response at a project-configured size.
-        while True:
-            response = self._request("GET", table, params={**params, "offset": offset})
+        while limit is None or offset < limit:
+            page = {**params, "offset": offset}
+            if limit is not None:
+                page["limit"] = limit - offset
+            response = self._request("GET", table, params=page)
             self._require_success(response)
             rows = row_array(response_json(response))
+            if limit is not None and len(rows) > limit - offset:
+                raise RepositoryUnavailableError
             if not rows:
                 return
             yield from rows
@@ -199,19 +208,42 @@ class SupabaseUserIntelligenceRepository:
             recent_pain=tuple(read_record(PainRecord, row) for row in row_array(data["recent_pain"])),
         )
 
-    def complete_assessment(
-        self, user_id: UUID, assessment: Assessment, fingerprint: str, alert: Alert | None,
+    def get_assessment_evidence(self, user_id: UUID, reference: AssessmentReference) -> AssessmentEvidence | None:
+        self._scope(user_id)
+        response = self._request(
+            "POST", "rpc/safemove_squat_evidence", write_longitudinal=True,
+            json={"owner_id": str(user_id), "reference": reference.model_dump(mode="json")},
+        )
+        self._require_success(response)
+        data = response_json(response)
+        if data is None:
+            return None
+        try:
+            evidence = AssessmentEvidence.model_validate(data)
+        except ValidationError:
+            raise RepositoryUnavailableError from None
+        return evidence if evidence.matches(user_id, reference) else None
+
+    def complete_trusted_assessment(
+        self, user_id: UUID, reference: AssessmentReference, assessment: Assessment, fingerprint: str,
+        alert: Alert | None,
     ) -> Assessment:
         filters = self._scope(user_id)
         response = self._request(
-            "POST", "rpc/safemove_complete_assessment", write_longitudinal=True,
+            "POST", "rpc/safemove_complete_trusted_squat", write_longitudinal=True,
             json={
-                "owner_id": str(user_id), "assessment": assessment.model_dump(mode="json"),
+                "owner_id": str(user_id), "reference": reference.model_dump(mode="json"),
+                "assessment": assessment.model_dump(mode="json"),
                 "fingerprint": fingerprint, "alert": alert_row(alert) if alert else None,
             },
         )
-        if response.status_code == 409 and error_code(response) == "23505":
-            raise DuplicateRecordError("This assessment ID is already in use.")
+        if response.status_code == 409:
+            code = error_code(response)
+            if code == "23505":
+                raise DuplicateRecordError("This assessment or its screening alert is already in use.")
+            if code == "PT409":
+                reason = response_json(response).get("message")
+                raise AssessmentSafetyConflict("session_stopped" if reason == "session_stopped" else "stale_safety")
         self._require_success(response)
         response = self._request("GET", "assessment_sessions", params={
             **filters, "id": f"eq.{assessment.session_id}", "select": ASSESSMENT_COLUMNS,
@@ -227,16 +259,60 @@ class SupabaseUserIntelligenceRepository:
                   "completed_at": "not.is.null", "order": "completed_at.asc,id.asc"}
         return tuple(read_assessment(row) for row in self._rows("assessment_sessions", params))
 
+    def get_report_assessment(self, user_id: UUID, id: UUID, *, by_session: bool = False) -> Assessment | None:
+        field = "id" if by_session else "report_id"
+        response = self._request("GET", "assessment_sessions", params={
+            **self._scope(user_id), field: f"eq.{id}", "completed_at": "not.is.null",
+            "select": ASSESSMENT_COLUMNS, "limit": 1,
+        })
+        self._require_success(response)
+        rows = row_array(response_json(response))
+        if not rows:
+            return None
+        assessment = read_assessment(rows[0])
+        if (assessment.session_id if by_session else assessment.report_id) != id:
+            raise RepositoryUnavailableError
+        return assessment
+
+    def list_report_assessments(self, user_id: UUID, anchor: Assessment, limit: int) -> tuple[Assessment, ...]:
+        completed = anchor.completed_at.isoformat()
+        params = {
+            **self._scope(user_id), "select": ASSESSMENT_COLUMNS, "order": "completed_at.desc,id.desc",
+            "completed_at": f"lte.{completed}",
+            "or": f"(completed_at.lt.{completed},and(completed_at.eq.{completed},id.lt.{anchor.session_id}))",
+        }
+        return tuple(read_assessment(row) for row in self._rows("assessment_sessions", params, limit=limit))
+
+    def list_report_injuries(self, user_id: UUID, limit: int) -> tuple[InjuryRecord, ...]:
+        params = {**self._scope(user_id), "select": ",".join(InjuryRecord.model_fields), "order": "injury_date.desc,id.desc"}
+        return tuple(read_record(InjuryRecord, row) for row in self._rows("injury_history", params, limit=limit))
+
+    def list_report_pain(
+        self, user_id: UUID, since: datetime, through: datetime, limit: int,
+    ) -> tuple[PainRecord, ...]:
+        params = {
+            **self._scope(user_id), "select": ",".join(PainRecord.model_fields), "order": "recorded_at.desc,id.asc",
+            "and": f"(recorded_at.gte.{since.isoformat()},recorded_at.lte.{through.isoformat()})",
+        }
+        return tuple(read_record(PainRecord, row) for row in self._rows("pain_logs", params, limit=limit))
+
+    def list_report_alerts(self, user_id: UUID, through: datetime, limit: int) -> tuple[Alert, ...]:
+        params = {
+            **self._scope(user_id), "select": ALERT_COLUMNS, "order": "safety_status.desc,created_at.desc,id.desc",
+            "acknowledged_at": "is.null", "created_at": f"lte.{through.isoformat()}",
+        }
+        return tuple(read_record(Alert, row) for row in self._rows("safety_alerts", params, limit=limit))
+
     def add_practice(self, user_id: UUID, record: PracticeLog) -> PracticeLog | None:
         filters = self._scope(user_id)
+        if record.plan_id is not None:
+            return None
         response = self._request(
             "POST", "progress_records", write_longitudinal=True,
             json={"user_id": str(user_id), **record.model_dump(mode="json")},
         )
         if response.status_code == 409:
             code = error_code(response)
-            if code == "23503" and record.plan_id is not None:
-                return None
             if code == "23505":
                 existing = self._one(PracticeLog, "progress_records", {**filters, "id": f"eq.{record.id}"})
                 if existing == record:

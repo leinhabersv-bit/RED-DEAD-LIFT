@@ -68,6 +68,7 @@ SPANISH_PRACTICE_TEXT = {
 }
 
 SPANISH_SAFETY = {
+    "Pause activity and run a new safety check.": "Detén la actividad y realiza una nueva comprobación de seguridad.",
     "Stop activity and contact your local emergency services now.": "Detén la actividad y contacta ahora con los servicios de emergencia de tu zona.",
     "Stop activity and seek urgent medical care now.": "Detén la actividad y busca atención médica urgente ahora.",
     "Follow any professional restrictions. Stop screening if symptoms appear or worsen.": (

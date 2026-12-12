@@ -114,13 +114,13 @@ def create_app(
         practice_library = PracticeLibrary.load(Path(__file__).with_name("personalization") / "practice_library.json")
     app.include_router(info_router)
     app.include_router(create_user_intelligence_router(sport_dna, safe_gate))
-    app.include_router(create_screening_router(safe_gate, sport_dna))
-    app.include_router(create_recommendation_router(safe_gate, sport_dna, practice_library))
     longitudinal_rules = longitudinal_rules or LongitudinalRules()
+    app.include_router(create_screening_router(safe_gate, sport_dna, longitudinal_rules))
+    app.include_router(create_recommendation_router(safe_gate, sport_dna, practice_library, longitudinal_rules))
     app.include_router(create_longitudinal_router(safe_gate, sport_dna, longitudinal_rules))
     app.include_router(create_report_router(safe_gate, longitudinal_rules))
     app.include_router(create_integration_router(
-        safe_gate, sport_dna, practice_library, app.state.coaching_provider, app.state.speech_provider,
+        safe_gate, sport_dna, practice_library, app.state.coaching_provider, app.state.speech_provider, longitudinal_rules,
     ))
     return app
 

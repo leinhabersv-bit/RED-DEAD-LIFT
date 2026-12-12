@@ -43,17 +43,23 @@ def generate_sample() -> bytes:
             red_flags=flags,
         ))
 
-    conditions = MeasurementConditions(protocol="bodyweight_v1", camera_view="side", scoring_version="pose_v1")
+    conditions = MeasurementConditions(
+        protocol="bodyweight_v1", camera_view="side", scoring_version="pose_v1",
+        model_version="synthetic-pose-v1", data_mode="synthetic",
+    )
     for index, days, score, angle, asymmetry, consistency in (
         (1, 14, 62, 78, 14, 72),
         (2, 7, 74, 81, 11, 78),
         (3, 0, 91, 86, 8, 88),
     ):
-        report_id = UUID(f"6a000000-0000-4000-9000-{index:012d}")
-        repository.complete_assessment(owner, Assessment(
-            session_id=report_id, completed_at=now - timedelta(days=days, hours=3),
+        session_id = UUID(f"6a000000-0000-4000-9000-{index:012d}")
+        completed_at = now - timedelta(days=days, hours=3)
+        selected = repository.complete_assessment(owner, Assessment(
+            session_id=session_id, completed_at=completed_at, observation_status="measured",
+            analysis_id=UUID(f"6a000000-0000-4000-8001-{index:012d}"),
             movements=(MovementObservation(
                 movement=Movement.SQUAT, conditions=conditions, confidence=0.95, score=score,
+                measured_at=completed_at - timedelta(minutes=2),
                 asymmetry_percent=asymmetry, repetition_consistency_percent=consistency,
                 joint_metrics=(JointMetric(name="knee_flexion", side="left", unit="degrees", value=angle),),
             ),),
@@ -61,7 +67,7 @@ def generate_sample() -> bytes:
         ), fingerprint=f"synthetic-{index}", alert=None)
 
     service = ReportService(SafeGate(SafetyRules()), LongitudinalRules())
-    return service.generate(UserDataAccess(owner, repository), report_id, synthetic=True)
+    return service.generate(UserDataAccess(owner, repository), selected.report_id)
 
 
 if __name__ == "__main__":

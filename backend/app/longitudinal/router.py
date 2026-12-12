@@ -26,7 +26,7 @@ def create_longitudinal_router(safe_gate: SafeGate, sport_dna: SportDNA, rules: 
 
     Service = Annotated[LongitudinalProgress, Depends(progress)]
 
-    @router.post("/assessment/complete", responses={409: {"model": ApiError}})
+    @router.post("/assessment/complete", responses={404: {"model": ApiError}, 409: {"model": ApiError}})
     def complete(data: CompleteAssessment, service: Service) -> AssessmentCompletion:
         return service.complete(data)
 

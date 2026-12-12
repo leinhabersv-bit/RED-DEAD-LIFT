@@ -1,4 +1,3 @@
-import asyncio
 import json
 import os
 from dataclasses import dataclass, field
@@ -7,14 +6,16 @@ from typing import Literal, Protocol
 import httpx
 from pydantic import Field
 
+from ...ai_providers.config import ProviderConfiguration, ProviderConfigurationError, ProviderSettings
+from ...ai_providers.reliability import InvalidProviderResponse, ProviderExecutor, bounded_response
 from ...personalization.recommendation_schemas import Code, FindingCode
 from ...personalization.schemas import Movement, Schema
-from ..transport import ProviderFailure, ProviderStatus, post_bytes, timeout_from_env
+from ..transport import ProviderFailure, ProviderStatus
 
 
 Language = Literal["en", "es"]
 CoachingTask = Literal["explain", "recommend"]
-ADAPTION_CHAT_URL = "https://api.prod.adaptionlabs.ai/api/v1/chat/completions"
+ADAPTION_CHAT_PATH = "/api/v1/chat/completions"
 
 
 class CoachingOption(Schema):
@@ -40,7 +41,16 @@ class CoachingOutput(Schema):
 class CoachingProvider(Protocol):
     status: ProviderStatus
 
-    async def infer(self, context: CoachingInput) -> object: ...
+    async def infer(self, context: CoachingInput, *, operation_id: str | None = None) -> object: ...
+
+
+def validate_selection(context: CoachingInput, candidate: object) -> CoachingOutput:
+    output = CoachingOutput.model_validate(candidate)
+    expected = {(option.finding_code, option.practice_id) for option in context.options}
+    selected = {(option.finding_code, option.practice_id) for option in output.selections}
+    if selected != expected or len(selected) != len(output.selections):
+        raise InvalidProviderResponse
+    return output
 
 
 def deterministic_output(context: CoachingInput) -> CoachingOutput:
@@ -57,21 +67,36 @@ def deterministic_output(context: CoachingInput) -> CoachingOutput:
 class MockCoachingProvider:
     status: ProviderStatus = ProviderStatus(provider="adaption_ai", state="mock", reason="mock_mode")
 
-    async def infer(self, context: CoachingInput) -> CoachingOutput:
+    async def infer(self, context: CoachingInput, *, operation_id: str | None = None) -> CoachingOutput:
         return deterministic_output(context)
 
 
 @dataclass
+class UnavailableCoachingProvider:
+    status: ProviderStatus
+
+    async def infer(self, context: CoachingInput, *, operation_id: str | None = None) -> object:
+        raise ProviderFailure("provider_rejected")
+
+
+@dataclass
 class AdaptionCoachingProvider:
-    api_key: str = field(repr=False)
-    model_id: str
-    timeout: float = 4.0
+    settings: ProviderSettings
+    executor: ProviderExecutor
     transport: httpx.AsyncBaseTransport | None = None
     status: ProviderStatus = field(default=ProviderStatus(provider="adaption_ai", state="configured"), init=False)
 
-    async def infer(self, context: CoachingInput) -> object:
+    def __post_init__(self) -> None:
+        if (self.settings.provider != "adaption" or not self.settings.model_id
+                or ":" in self.settings.model_id or "/" in self.settings.model_id):
+            raise ProviderConfigurationError("ADAPTION_MODEL_ID must identify a direct hosted model.")
+
+    async def infer(self, context: CoachingInput, *, operation_id: str | None = None) -> CoachingOutput:
+        if not operation_id:
+            self.executor.record_fallback("adaption")
+            raise ProviderFailure("request_rejected")
         payload = {
-            "model": self.model_id,
+            "model": self.settings.model_id,
             "stream": False,
             "store": False,
             "max_completion_tokens": 768,
@@ -91,47 +116,58 @@ class AdaptionCoachingProvider:
                 {"role": "user", "content": context.model_dump_json()},
             ],
         }
-        try:
-            async with asyncio.timeout(self.timeout) as budget, httpx.AsyncClient(
-                timeout=self.timeout / 2, transport=self.transport, trust_env=False,
-            ) as client:
-                try:
-                    content = await self._request(client, payload)
-                except ProviderFailure as error:
-                    delay = max(0.1, error.retry_after_seconds or 0)
-                    if not error.transient or asyncio.get_running_loop().time() + delay >= budget.when():
-                        raise
-                    await asyncio.sleep(delay)
-                    content = await self._request(client, payload)
-        except TimeoutError:
-            raise ProviderFailure("timeout") from None
-        try:
-            choice, = json.loads(content)["choices"]
-            message = choice["message"]
-            if (choice["finish_reason"] != "stop" or message["role"] != "assistant"
-                    or message.get("refusal") or message.get("tool_calls")):
-                raise ValueError("Unexpected completion type.")
-            return json.loads(message["content"])
-        except (ValueError, KeyError, TypeError, RecursionError):
-            raise ProviderFailure("invalid_response") from None
+        async def request() -> httpx.Response:
+            assert self.settings.api_key is not None
+            return await bounded_response(
+                self.settings, "POST", ADAPTION_CHAT_PATH,
+                headers={"Authorization": f"Bearer {self.settings.api_key.get_secret_value()}"}, payload=payload,
+                media_type="application/json", max_bytes=64_000, transport=self.transport,
+            )
 
-    async def _request(self, client: httpx.AsyncClient, payload: dict) -> bytes:
-        return await post_bytes(
-            client, ADAPTION_CHAT_URL, headers={"Authorization": f"Bearer {self.api_key}"}, payload=payload,
-            media_type="application/json", max_bytes=64_000,
+        def validate(response: httpx.Response) -> CoachingOutput:
+            try:
+                body = response.json()
+                if body["model"] != self.settings.model_id:
+                    raise InvalidProviderResponse
+                choice, = body["choices"]
+                message = choice["message"]
+                if (choice["finish_reason"] != "stop" or message["role"] != "assistant"
+                        or message.get("refusal") or message.get("tool_calls") or message.get("function_call")):
+                    raise InvalidProviderResponse
+                return validate_selection(context, json.loads(message["content"]))
+            except (ValueError, KeyError, TypeError, RecursionError):
+                raise InvalidProviderResponse from None
+
+        result = await self.executor.execute(
+            self.settings, request, validate, billable_operation_id=operation_id,
         )
+        if result.value is None:
+            self.executor.record_fallback("adaption")
+            failure = result.observation.failure
+            raise ProviderFailure(failure.code if failure else "provider_error")
+        return result.value
 
 
 def coaching_provider_from_env() -> CoachingProvider:
-    mode = os.getenv("ADAPTION_MODE", "mock").strip()
+    mode = os.getenv("ADAPTION_MODE", "").strip().lower()
     if mode == "mock":
         return MockCoachingProvider()
-    if mode != "live":
-        raise ValueError("ADAPTION_MODE must be mock or live.")
-    key = os.getenv("ADAPTION_API_KEY", "").strip()
-    model = os.getenv("ADAPTION_MODEL_ID", "").strip()
-    if not key:
-        return MockCoachingProvider(ProviderStatus(provider="adaption_ai", state="mock", reason="missing_api_key"))
-    if not model:
-        return MockCoachingProvider(ProviderStatus(provider="adaption_ai", state="mock", reason="missing_model_id"))
-    return AdaptionCoachingProvider(key, model, timeout_from_env("ADAPTION_TIMEOUT_SECONDS", 4))
+    try:
+        config = ProviderConfiguration.from_mapping(os.environ, only="adaption")
+    except ProviderConfigurationError:
+        reason = "invalid_configuration"
+    else:
+        if config.environment == "mock" or (not mode and not config.adaption.enabled):
+            return MockCoachingProvider()
+        if mode not in ("", "live"):
+            reason = "invalid_configuration"
+        elif not config.adaption.enabled:
+            reason = "disabled"
+        elif not config.adaption.api_key:
+            reason = "missing_api_key"
+        elif not config.adaption.model_id:
+            reason = "missing_model_id"
+        else:
+            reason = "deployment_controls_required"
+    # The product stays off until P5 wires shared admission across workers.
+    return UnavailableCoachingProvider(ProviderStatus(provider="adaption_ai", state="unconfigured", reason=reason))

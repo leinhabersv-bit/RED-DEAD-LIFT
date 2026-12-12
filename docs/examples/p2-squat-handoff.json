@@ -1,0 +1,65 @@
+{
+  "data_mode": "synthetic",
+  "seed": {
+    "authorization": {
+      "user_id": "00000000-0000-4000-8000-000000000001",
+      "session_id": "00000000-0000-4000-8000-000000002101",
+      "safety_decision_id": "00000000-0000-4000-8000-000000002102",
+      "movement": "squat",
+      "safety_revision": 1,
+      "data_mode": "synthetic",
+      "state": "active",
+      "created_at": "2026-12-11T12:00:00Z",
+      "expires_at": "2026-12-11T12:15:00Z",
+      "safety_intake": {
+        "injury_history_confirmed": true,
+        "has_current_symptoms": false,
+        "red_flags": {
+          "chest_pain": false,
+          "difficulty_breathing": false,
+          "fainting_or_loss_of_consciousness": false,
+          "new_numbness_or_weakness": false,
+          "unable_to_bear_weight": false
+        },
+        "professional_clearance": {"status": "not_required"}
+      }
+    },
+    "analysis": {
+      "user_id": "00000000-0000-4000-8000-000000000001",
+      "session_id": "00000000-0000-4000-8000-000000002101",
+      "safety_decision_id": "00000000-0000-4000-8000-000000002102",
+      "analysis_id": "00000000-0000-4000-8000-000000002103",
+      "movement": "squat",
+      "data_mode": "synthetic",
+      "view": "side",
+      "measured_at": "2026-12-11T12:02:00Z",
+      "analyzed_at": "2026-12-11T12:02:05Z",
+      "source": "synthetic_fixture",
+      "model_version": "synthetic-pose-v1",
+      "protocol": "bodyweight_v1",
+      "scoring_version": "pose_v1",
+      "outcome": "measured",
+      "abstention_reason": null,
+      "confidence": 0.94,
+      "score": 82.5,
+      "repetitions": 3,
+      "joint_metrics": [{"name": "knee_flexion", "side": "left", "unit": "degrees", "value": 94}],
+      "findings": [{"id": "00000000-0000-4000-8000-000000002104", "code": "movement_control_deviation", "confidence": 0.9}]
+    }
+  },
+  "request": {
+    "session_id": "00000000-0000-4000-8000-000000002101",
+    "safety_decision_id": "00000000-0000-4000-8000-000000002102",
+    "analysis_id": "00000000-0000-4000-8000-000000002103",
+    "data_mode": "synthetic"
+  },
+  "cases": {
+    "trusted": {"guidance_status": "available", "reason_code": "findings_supported", "score": 82.5, "observation_status": "measured"},
+    "low_confidence": {"analysis_patch": {"confidence": 0.5}, "guidance_status": "insufficient_evidence", "reason_code": "assessment_confidence_too_low", "score": null, "observation_status": "abstained"},
+    "missing_findings": {"analysis_patch": {"findings": null}, "guidance_status": "insufficient_evidence", "reason_code": "no_findings", "score": 82.5, "observation_status": "measured"},
+    "abstained": {"analysis_patch": {"outcome": "abstained", "abstention_reason": "insufficient_landmarks", "confidence": null, "score": null, "repetitions": null, "joint_metrics": [], "findings": []}, "guidance_status": "insufficient_evidence", "reason_code": "analysis_unavailable", "score": null, "observation_status": "abstained"},
+    "foreign_or_forged": {"http_status": 404, "code": "not_found"},
+    "stale_safety": {"guidance_status": "blocked", "reason_code": "stale_safety", "completion_http_status": 409},
+    "provider_overreach": {"suggested_practice_id": "loaded_squat", "source": "deterministic_fallback", "provider_reason": "invalid_response"}
+  }
+}

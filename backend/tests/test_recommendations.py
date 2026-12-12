@@ -8,6 +8,7 @@ from app.main import create_app
 from app.personalization.recommendation_schemas import FindingCode, PracticeLibrary
 from app.personalization.repository import InMemoryUserIntelligenceRepository, RepositoryUnavailableError
 from app.personalization.schemas import Movement
+from conftest import seed_squat
 
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -47,10 +48,12 @@ def client(user_data):
         yield client
 
 
-def post_guidance(client, analysis, intake):
+def post_guidance(client, analysis, intake, *, revision=1, reference=None):
+    if reference is None:
+        reference = seed_squat(client, analysis, intake, revision=revision) if analysis else {"safety_intake": intake}
     responses = []
     for endpoint in ENDPOINTS:
-        response = client.post(endpoint, json={"analysis": analysis, "safety_intake": intake})
+        response = client.post(endpoint, json=reference)
         assert response.status_code == 200, response.text
         responses.append(response.json())
     assert responses[0]["decision"] == responses[1]["decision"] == responses[2]["decision"]
@@ -70,8 +73,8 @@ def test_synthetic_fixtures_cover_all_movements_and_findings():
     assert {finding["code"] for analysis in ANALYSES for finding in analysis["findings"]} == set(FindingCode)
 
 
-@pytest.mark.parametrize("analysis", ANALYSES, ids=[row["movement"] for row in ANALYSES])
-def test_all_movements_produce_consistent_explainable_guidance(client, analysis, intake):
+def test_squat_produces_consistent_explainable_guidance(client, intake):
+    analysis = ANALYSES[0]
     result = post_guidance(client, analysis, intake)
     recommendations, coach, plan = result
     findings = sorted(finding["code"] for finding in analysis["findings"])
@@ -95,21 +98,19 @@ def test_all_movements_produce_consistent_explainable_guidance(client, analysis,
 
 
 def test_sport_context_comes_from_current_profile(client, intake):
-    lunge = ANALYSES[1]
-    result = post_guidance(client, lunge, intake)[0]
-    assert result["decision"]["sport_context"]["mapping_key"] == "badminton"
-    assert "shuttle" in result["decision"]["sport_context"]["explanation"]
-    assert client.patch("/api/profile", json={"primary_sport": "weightlifting"}).status_code == 200
-    result = post_guidance(client, lunge, intake)[0]
+    squat = ANALYSES[0]
+    result = post_guidance(client, squat, intake)[0]
     assert result["decision"]["sport_context"] is None
+    assert client.patch("/api/profile", json={"primary_sport": "weightlifting"}).status_code == 200
+    result = post_guidance(client, squat, intake, revision=2)[0]
+    assert result["decision"]["sport_context"]["mapping_key"] == "weightlifting"
     assert result["recommendations"]
 
 
 @pytest.mark.parametrize(("changes", "reason"), [
-    ({"movement": None}, "missing_movement"),
     ({"status": None}, "analysis_unavailable"),
     ({"status": "low_confidence"}, "analysis_unavailable"),
-    ({"confidence": None}, "assessment_confidence_too_low"),
+    ({"confidence": None}, "analysis_unavailable"),
     ({"confidence": 0.79}, "assessment_confidence_too_low"),
     ({"findings": None}, "no_findings"),
     ({"findings": []}, "no_findings"),
@@ -119,7 +120,7 @@ def test_low_confidence_and_missing_analysis_fields_abstain(client, intake, chan
 
 
 def test_missing_analysis_and_missing_intake_are_safe(client, intake):
-    assert_no_guidance(post_guidance(client, None, intake), "missing_movement")
+    assert_no_guidance(post_guidance(client, None, intake), "analysis_required")
     assert_no_guidance(post_guidance(client, ANALYSES[0], {}), "safety_paused", "consult")
 
 
@@ -158,14 +159,15 @@ def test_no_accepted_finding_returns_no_plan(client, intake, findings, rep_count
 
 def test_stored_injury_and_pain_override_high_confidence(client, intake, user_data):
     assessment = ANALYSES[0]
-    assert post_guidance(client, assessment, intake)[2]["plan"]
+    reference = seed_squat(client, assessment, intake)
+    assert post_guidance(client, assessment, intake, reference=reference)[2]["plan"]
     assert client.post("/api/injury-history", json=user_data["injuries"][1]).status_code == 201
-    results = post_guidance(client, assessment, intake)
+    results = post_guidance(client, assessment, intake, reference=reference)
     assert_no_guidance(results, "safety_paused", "consult")
     assert "unresolved_injury" in results[0]["safety"]["reason_codes"]
     pain = {**user_data["pain"], "red_flags": {**intake["red_flags"], "chest_pain": True}}
     assert client.post("/api/pain", json=pain).status_code == 201
-    results = post_guidance(client, assessment, intake)
+    results = post_guidance(client, assessment, intake, reference=reference)
     assert_no_guidance(results, "safety_paused", "urgent")
     assert results[0]["safety"]["reason_codes"] == ["red_flag_chest_pain"]
     assert results[0]["safety"]["escalation_message"]
@@ -175,20 +177,22 @@ def test_caution_filters_assessed_movements_and_library_contraindications(client
     intake.update(has_current_symptoms=True, current_symptoms=[
         {"region": "wrist", "intensity": 1, "progression": "unchanged"},
     ])
-    assert_no_guidance(post_guidance(client, ANALYSES[2], intake), "movement_restricted", "caution")
     results = post_guidance(client, ANALYSES[0], intake)
     assert "squat" in results[0]["safety"]["allowed_movements"]
     assert_no_guidance(results, "practice_unavailable", "caution")
     assert {entry["reason_code"] for entry in results[0]["decision"]["excluded_findings"]} == {"practice_contraindicated"}
-    plan = post_guidance(client, ANALYSES[4], intake)[2]["plan"]
+    clearance = {**intake, "has_current_symptoms": False, "current_symptoms": [], "professional_clearance": {
+        "status": "cleared_with_restrictions", "restricted_movements": ["jump"],
+    }}
+    plan = post_guidance(client, ANALYSES[0], clearance)[2]["plan"]
     assert plan["activities"][0]["progression_conditions"] == ["Repeat SAFE-GATE before considering any progression."]
 
 
-def test_professional_restriction_filters_practice_dependency(client, intake):
+def test_professional_restriction_blocks_squat(client, intake):
     intake["professional_clearance"] = {"status": "cleared_with_restrictions", "restricted_movements": ["squat"]}
-    results = post_guidance(client, ANALYSES[3], intake)
-    assert "jump" in results[0]["safety"]["allowed_movements"]
-    assert_no_guidance(results, "practice_unavailable", "caution")
+    results = post_guidance(client, ANALYSES[0], intake)
+    assert "squat" not in results[0]["safety"]["allowed_movements"]
+    assert_no_guidance(results, "movement_restricted", "caution")
 
 
 def test_practice_library_is_configurable(intake, user_data):

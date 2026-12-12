@@ -3,10 +3,13 @@ from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 from ..longitudinal.analysis import LongitudinalRules, pain_trends
+from .assessment_evidence import AssessmentEvidence
+from .recommendation_schemas import AssessmentReference
 from .repository import RepositoryUnavailableError, ScreeningHistory, UserIntelligenceRepository
 from .safe_gate import SafeGate
 from .schemas import Movement
 from .screening_schemas import SafetyDecision, SafetyIntake, ScreeningMovement, ScreeningResult
+from .service import RecordNotFoundError
 from .sport_dna import SportDNA
 
 
@@ -30,6 +33,12 @@ class AdaptiveScreening:
     def check(self, user_id: UUID, intake: SafetyIntake) -> SafetyDecision:
         safety, _ = self.evaluate(user_id, intake)
         return safety
+
+    def load_evidence(self, user_id: UUID, reference: AssessmentReference) -> AssessmentEvidence:
+        evidence = self.repository.get_assessment_evidence(user_id, reference)
+        if evidence is None:
+            raise RecordNotFoundError("Assessment evidence is unavailable.")
+        return evidence
 
     def generate(self, user_id: UUID, intake: SafetyIntake) -> ScreeningResult:
         safety, history = self.evaluate(user_id, intake)
