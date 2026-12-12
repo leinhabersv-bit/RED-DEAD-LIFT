@@ -516,3 +516,41 @@ test('an urgent server decision takes precedence over a local consult hold', asy
     assert.equal(result.screening, null);
   } finally { globalThis.fetch = original; }
 });
+
+
+test('empty or invalid server permission cannot open a movement session', async () => {
+  const original = globalThis.fetch;
+  const calls: string[] = [];
+  try {
+    globalThis.fetch = async input => {
+      calls.push(String(input));
+      return Response.json(String(input) === '/api/safety/check' ? {status:'eligible', allowed_movements:['unknown_exercise']} : {});
+    };
+    const result = await submitOnboardingAndSafety(baseDraft, () => 'token');
+    assert.deepEqual(result.safety.permitted_movements, []);
+    assert.equal(result.screening, null);
+    assert.equal(calls.includes('/api/screening/generate'), false);
+  } finally {globalThis.fetch = original;}
+});
+
+test('reassessment without new history consent does not duplicate symptom records', async () => {
+  const original = globalThis.fetch;
+  const calls: string[] = [];
+  try {
+    globalThis.fetch = async input => {
+      calls.push(String(input));
+      return Response.json(String(input) === '/api/safety/check' ? {status:'consult', allowed_movements:[]} : {});
+    };
+    const result = await submitOnboardingAndSafety({...baseDraft,painRegions:['Left knee'],painLevel:3,painDurationMinutes:10,saveDetailedHistory:false}, () => 'token');
+    assert.equal(result.safety.status, 'consult');
+    assert.ok(calls.includes('/api/safety/check'));
+    assert.equal(calls.includes('/api/pain'), false);
+  } finally {globalThis.fetch = original;}
+});
+
+test('profile payload preserves saved categories and exact training days', () => {
+  const profile = toBackendProfilePayload({...baseDraft,trainingExperience:'advanced',activityLevel:'very_high',sessionsPerWeek:6});
+  assert.equal(profile.training_experience, 'advanced');
+  assert.equal(profile.activity_level, 'very_high');
+  assert.equal(profile.training_days_per_week, 6);
+});
