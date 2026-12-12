@@ -320,7 +320,7 @@ export function RedDeadLiftApp({
                 />
               </figure>
               <div className="p3-poster-details">
-                <p><span className="p3-intro-full">Choose your exercise, check your camera and review the movement measurements. Safety screening comes first.</span><span className="p3-intro-mobile">Screen safely. Capture your movement. Review the evidence.</span></p>
+                <p><span className="p3-intro-full">Choose your exercise, check your camera and review the movement measurements. Safety screening comes first.</span><span className="p3-intro-mobile">Screen safely. Capture your form and review your movement.</span></p>
                 <div className="p3-actions">
                   <button type="button" className="p3-btn primary" onClick={() => navigate(1)}>
                     Begin camera assessment <ArrowRight size={16} aria-hidden="true" />
