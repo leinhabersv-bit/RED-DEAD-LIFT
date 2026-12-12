@@ -374,6 +374,7 @@ export function EvidenceReport({
                 onClick={() => {
                   emitAssessmentComplete(assessmentId, sessionId, movement);
                   setHandoffNotice('Local replay shared with the coaching panel below. This does not save an assessment to your account.');
+                  document.getElementById('p4-coaching')?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' });
                 }}
               >
                 View coaching guidance
@@ -386,6 +387,14 @@ export function EvidenceReport({
             {handoffNotice && <p className="p3-callout ok" role="status">{handoffNotice}</p>}
           </div>
 
+        </aside>
+      </div>
+      <div className="p4-review-heading">
+        <span className="p3-cap">After the assessment</span>
+        <h2>Coaching &amp; progress</h2>
+        <p>Review your guidance and recorded history.</p>
+      </div>
+      <div className="p4-review-grid">
           <CoachingPanel
             assessmentId={assessmentId}
             sessionId={sessionId}
@@ -405,7 +414,6 @@ export function EvidenceReport({
             qualityPct={quality}
             getToken={getToken}
           />
-        </aside>
       </div>
     </section>
   );

@@ -331,110 +331,54 @@ export function CoachingPanel({
   });
 
   return (
-    <div className="p3-panel p3-paper" aria-label="Coaching and voice">
-      <div className="p3-viewport-head">
-        <h2><Sparkles size={17} aria-hidden="true" /> Coaching &amp; Voice</h2>
-        <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-          <button
-            type="button"
-            className="p3-btn"
-            style={{ minHeight: 32, padding: '4px 10px', fontSize: 11 }}
-            aria-label="Toggle coaching language"
-            onClick={() => {
-              setChatSessionId(null);
-              setLanguage((prev) => (prev === 'en' ? 'es' : 'en'));
-            }}
-          >
-            {language.toUpperCase()}
-          </button>
-          <span className="p3-pill">{token ? 'AUTHENTICATED' : 'LOCAL MODE'}</span>
-        </div>
-      </div>
-
-      <label className="p3-check"><input type="checkbox" checked={voiceOptIn} onChange={event => { setVoiceOptIn(event.target.checked); if (!event.target.checked) stopVoice(); }} /> Enable spoken coaching</label>
-      <button type="button" className="p3-btn" onClick={stopVoice}><Square size={14} aria-hidden="true" /> Stop audio</button>
-      {!token ? (
-        <div>
-          <p>Sign in via Account safety and coaching to unlock Adaption AI explanations, Practice Library recommendations, and ElevenLabs voice cues.</p>
-          <div className="p3-metrics-grid">
-            <div className="p3-metric-box">
-              <span>Movement</span>
-              <strong>{localSummary.movement}</strong>
-            </div>
-            <div className="p3-metric-box">
-              <span>Session</span>
-              <strong>{localSummary.repsLabel}</strong>
-            </div>
-            <div className="p3-metric-box">
-              <span>Quality</span>
-              <strong>{localSummary.qualityLabel}</strong>
-            </div>
-          </div>
-          <div className="p3-actions">
-            <button type="button" className="p3-btn" disabled={!voiceOptIn || voiceBusy} onClick={() => { void handleSpeak(); }}>
-              <Volume2 size={15} aria-hidden="true" /> Spoken Summary
-            </button>
-          </div>
-          {voiceText && <p role="status">{voiceText}</p>}
-        </div>
-      ) : (
-        <div>
-          {loading && <p role="status">Loading coaching guidance and practice plan…</p>}
+    <section id="p4-coaching" className="p3-panel p3-paper p4-dossier p4-coaching" aria-label="Coaching and voice">
+      <header className="p4-masthead">
+        <div><span className="p4-kicker">Your field guide</span><h2>Coaching &amp; voice</h2>
+          <p>Understand your findings and explore the next steps.</p></div>
+        <Sparkles size={24} aria-hidden="true" />
+        <span className="p4-status" role="status">{token ? 'Signed in' : 'On device'}</span>
+      </header>
+      <div className="p4-dossier-body">
+        {!token ? <>
+          <p className="p4-empty">Sign in to unlock personalized coaching, practice recommendations and ElevenLabs voice cues.</p>
+          <dl className="p4-metrics">
+            <div><dt>Movement</dt><dd>{localSummary.movement}</dd></div>
+            <div><dt>Session</dt><dd>{localSummary.repsLabel}</dd></div>
+            <div><dt>Capture quality</dt><dd>{localSummary.qualityLabel}</dd></div>
+          </dl>
+        </> : <>
+          {loading && <p className="p4-empty" role="status">Loading your coaching guidance…</p>}
           {statusNote && <p className="p3-callout" role="status">{statusNote}</p>}
-
-          {coaching && (
-            <div className="p3-callout ok">
-              <strong>{coaching.title}</strong>
-              <p>{coaching.body}</p>
-              {coaching.safetyNote && <p className="p3-field-note">{coaching.safetyNote}</p>}
-              {coaching.explanations.length > 0 && (
-                <ul className="p3-findings-list">
-                  {coaching.explanations.map((item, idx) => (
-                    <li key={idx}><span>{item}</span></li>
-                  ))}
-                </ul>
-              )}
-              {coaching.recommendations.length > 0 && (
-                <ul className="p3-findings-list">
-                  {coaching.recommendations.map((rec, idx) => (
-                    <li key={idx}>
-                      <span>
-                        <strong>{rec.name}:</strong> {rec.objective}
-                        {rec.steps[0] ? ` (${rec.steps[0]})` : ''}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          )}
-
-          <div className="p3-actions">
-            <button
-              type="button"
-              className="p3-btn"
-              disabled={loading}
-              onClick={() => { void fetchCoaching(); }}
-            >
-              Refresh coaching
-            </button>
-            <button
-              type="button"
-              className="p3-btn"
-              disabled={!voiceOptIn || voiceBusy}
-              onClick={() => { void handleSpeak(); }}
-            >
-              <Volume2 size={15} aria-hidden="true" /> {voiceBusy ? 'Speaking…' : 'Listen (Voice)'}
-            </button>
+          {coaching && <section className="p4-section">
+            <h3>{coaching.title}</h3><p>{coaching.body}</p>
+            {coaching.safetyNote && <p className="p3-callout">{coaching.safetyNote}</p>}
+            {coaching.explanations.length > 0 && <ul className="p4-guidance-list">{coaching.explanations.map((item,idx) => <li key={idx}>{item}</li>)}</ul>}
+            {coaching.recommendations.length > 0 && <div className="p4-recommendations">
+              <h3>Practice recommendations</h3>
+              {coaching.recommendations.map((rec,idx) => <details key={idx} className="p4-practice-card">
+                <summary>{rec.name}</summary><p>{rec.objective}</p>
+                {rec.steps.length > 0 && <ol>{rec.steps.map((step,n) => <li key={n}>{step}</li>)}</ol>}
+              </details>)}
+            </div>}
+          </section>}
+          <button type="button" className="p3-btn p4-refresh" disabled={loading} onClick={() => { void fetchCoaching(); }}>Refresh coaching</button>
+        </>}
+        <section className="p4-section p4-voice" aria-label="Audio controls">
+          <div className="p4-section-head"><h3><Volume2 size={18} aria-hidden="true" /> Spoken guidance</h3>
+            <button type="button" className="p3-btn" aria-label="Toggle coaching language" onClick={() => { setChatSessionId(null); setLanguage(prev => prev === 'en' ? 'es' : 'en'); }}>{language === 'en' ? 'English' : 'Español'}</button>
           </div>
-          {voiceText && <p className="p3-field-note" role="status">{voiceText}</p>}
-
-          <div className="sm-dash sm-dash--embedded p4-live-surface">
-            <AssistantChatPanel transcript={transcript} conversationId={chatSessionId}
-              sending={chatBusy} disabledForHold={false} onSendPrompt={question => void handleAskCoach(question)} />
+          <label className="p3-check"><input type="checkbox" checked={voiceOptIn} onChange={event => { setVoiceOptIn(event.target.checked); if (!event.target.checked) stopVoice(); }} /> Enable spoken coaching</label>
+          <div className="p4-actions">
+            <button type="button" className="p3-btn primary" disabled={!voiceOptIn || voiceBusy} onClick={() => { void handleSpeak(); }}><Volume2 size={16} aria-hidden="true" /> {voiceBusy ? 'Preparing audio…' : 'Listen to summary'}</button>
+            <button type="button" className="p3-btn" onClick={stopVoice}><Square size={14} aria-hidden="true" /> Stop audio</button>
           </div>
-        </div>
-      )}
-    </div>
+          {voiceText && <p className="p4-note" role="status">{voiceText}</p>}
+        </section>
+        {token && <div className="sm-dash sm-dash--embedded p4-live-surface">
+          <AssistantChatPanel transcript={transcript} conversationId={chatSessionId}
+            sending={chatBusy} disabledForHold={false} onSendPrompt={question => void handleAskCoach(question)} />
+        </div>}
+      </div>
+    </section>
   );
 }

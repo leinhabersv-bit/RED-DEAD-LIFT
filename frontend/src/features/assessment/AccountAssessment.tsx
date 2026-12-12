@@ -109,11 +109,10 @@ export function AccountAssessment({
           <div className="p3-panel p3-paper"><p role="status">Account services are unavailable on this deployment.</p><button type="button" className="p3-btn primary" onClick={onContinue}>Begin on-device assessment</button></div>
         ) : account?.status === 'authenticated' ? (
           <>
-            <button type="button" className="p3-btn" onClick={() => { setNote(''); void auth().logout(); }}>Sign out</button>
-            <div className="p3-choice-row" aria-label="Account sections">
+            <div className="p4-account-toolbar"><div className="p3-choice-row p4-account-tabs" aria-label="Account sections">
               <button type="button" className="p3-choice-btn" aria-pressed={tab === 'safety'} onClick={() => setTab('safety')}>Profile &amp; safety</button>
               <button type="button" className="p3-choice-btn" aria-pressed={tab === 'progress'} onClick={() => setTab('progress')}>Progress &amp; recovery</button>
-            </div>
+            </div><button type="button" className="p3-btn p4-signout" onClick={() => { setNote(''); void auth().logout(); }}>Sign out</button></div>
             {tab === 'safety' ? <SignedInSafety key={account.userId} onSafetyDecision={onSafetyDecision} /> : <ProgressPanel key={account.userId} getToken={getToken} />}
           </>
         ) : (
