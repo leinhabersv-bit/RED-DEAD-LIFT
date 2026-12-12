@@ -398,7 +398,7 @@ export function OnboardingFlow({
                 onChange={(e) => patch('consent', e.target.checked)}
               />
               <span>
-                I consent to camera-based screening and sending those joint coordinates for server analysis. This prototype
+                I confirm I have reviewed my injury history and symptom answers. I consent to camera-based screening and sending those joint coordinates for server analysis. This prototype
                 provides movement observations, not medical diagnosis or clinical clearance.
               </span>
             </label>
