@@ -58,7 +58,7 @@ export function EvidenceReport({
   const quality = captureQualityPercent(result.captureQuality.observed, result.captureQuality.accepted);
 
   const validAngles = useMemo(
-    () => result.frames.map((f) => f.angle).filter((a): a is number => a !== null),
+    () => result.frames.map((f) => f.angle).filter((a): a is number => typeof a === 'number' && Number.isFinite(a)),
     [result.frames],
   );
   const minKneeNumeric = validAngles.length ? Math.min(...validAngles) : null;
@@ -242,11 +242,11 @@ export function EvidenceReport({
               {playing ? 'Pause Replay' : 'Play Replay'}
             </button>
             <div className="p3-frame-controls">
-              <button type="button" className="p3-btn" aria-label="Previous frame" disabled={index === 0} onClick={() => {
+              <button type="button" className="p3-btn" aria-label="Previous frame" disabled={frames.length < 2 || index === 0} onClick={() => {
                 setPlaying(false);
                 setIndex(index - 1);
               }}>←</button>
-              <button type="button" className="p3-btn" aria-label="Next frame" disabled={index >= frames.length - 1} onClick={() => {
+              <button type="button" className="p3-btn" aria-label="Next frame" disabled={frames.length < 2 || index >= frames.length - 1} onClick={() => {
                 setPlaying(false);
                 setIndex(index + 1);
               }}>→</button>
@@ -373,10 +373,10 @@ export function EvidenceReport({
                 className="p3-btn"
                 onClick={() => {
                   emitAssessmentComplete(assessmentId, sessionId, movement);
-                  setHandoffNotice(`P4 Coaching Handoff emitted (safemove:assessment-complete · ${sessionId}).`);
+                  setHandoffNotice('Local replay shared with the coaching panel below. This does not save an assessment to your account.');
                 }}
               >
-                Send to P4 Coaching
+                View coaching guidance
               </button>
               <button type="button" className="p3-btn" onClick={onReassess}>
                 Repeat this exercise
