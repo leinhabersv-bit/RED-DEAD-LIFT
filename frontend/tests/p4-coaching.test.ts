@@ -266,3 +266,19 @@ test('standalone practice activity takes precedence and unknown safety is not el
   assert.equal(result.sessions[0].safetyStatus, 'Unknown');
   assert.match(result.sessions[0].detailLabel, /Movement score/);
 });
+
+
+test('PDF downloads reject non-PDF responses and an account switch', async () => {
+  const original = globalThis.fetch;
+  const id = '550e8400-e29b-41d4-a716-446655440000';
+  let token = 'first-account';
+  try {
+    globalThis.fetch = async () => Response.json({detail:'Not a PDF'});
+    assert.equal((await downloadAssessmentPdf(id, () => token)).ok, false);
+    globalThis.fetch = async () => {
+      token = 'second-account';
+      return new Response('%PDF', {headers:{'Content-Type':'application/pdf'}});
+    };
+    assert.equal((await downloadAssessmentPdf(id, () => token)).ok, false);
+  } finally { globalThis.fetch = original; }
+});
