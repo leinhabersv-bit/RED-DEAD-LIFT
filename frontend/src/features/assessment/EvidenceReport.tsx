@@ -78,6 +78,12 @@ export function EvidenceReport({
   const frame = frames[Math.min(index, Math.max(0, frames.length - 1))];
 
   useEffect(() => {
+    const onHide = () => { if (document.hidden) setPlaying(false); };
+    document.addEventListener('visibilitychange', onHide);
+    return () => document.removeEventListener('visibilitychange', onHide);
+  }, []);
+
+  useEffect(() => {
     if (!playing) return;
     const current = frames[index];
     const next = frames[index + 1];
@@ -94,9 +100,7 @@ export function EvidenceReport({
   const minKnee = minKneeNumeric !== null ? `${minKneeNumeric}°` : '—';
 
   const chartStep = Math.max(1, Math.ceil(frames.length / 64));
-  const chartBars = frames
-    .map((f, i) => ({ f, i }))
-    .filter(({ i }) => i % chartStep === 0);
+  const chartBars = useMemo(() => frames.map((f, i) => ({ f, i })).filter(({ i }) => i % chartStep === 0), [frames, chartStep]);
 
   function jumpToTimestamp(ts: number) {
     if (!frames.length) return;
