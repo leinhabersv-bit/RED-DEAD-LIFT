@@ -9,6 +9,7 @@ from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
 
 from ..longitudinal.alerts import pain_report_alert
+from .assessment_evidence import AssessmentSafetyConflict
 from .data_access import CurrentUserData
 from .repository import DuplicateRecordError, RepositoryUnavailableError
 from .safe_gate import SafeGate
@@ -76,6 +77,12 @@ class UserIntelligenceRoute(APIRoute):
                 return JSONResponse(
                     status_code=status.HTTP_409_CONFLICT,
                     content={"code": "duplicate_record", "message": str(error)},
+                    headers=private,
+                )
+            except AssessmentSafetyConflict as error:
+                return JSONResponse(
+                    status_code=status.HTTP_409_CONFLICT,
+                    content={"code": error.code, "message": "Assessment completion is paused. Run a new safety check."},
                     headers=private,
                 )
 

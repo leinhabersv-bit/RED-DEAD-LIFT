@@ -3,7 +3,7 @@ from datetime import timedelta
 
 from .repository import ScreeningHistory
 from .schemas import BodyRegion, ClearanceStatus, InjuryRecord, Movement, PainRecord, RecoveryStatus, SymptomProgression
-from .screening_schemas import CurrentSymptom, SafetyDecision, SafetyIntake, SafetyStatus
+from .screening_schemas import STATUS_ORDER, CurrentSymptom, SafetyDecision, SafetyIntake, SafetyStatus
 
 
 ALL_MOVEMENTS = frozenset(Movement)
@@ -17,7 +17,6 @@ MOVEMENTS_BY_REGION = {
     BodyRegion.ANKLE: IMPACT_MOVEMENTS | {Movement.LUNGE, Movement.SQUAT},
     BodyRegion.KNEE: IMPACT_MOVEMENTS | {Movement.LUNGE, Movement.SQUAT},
 }
-STATUS_ORDER: tuple[SafetyStatus, ...] = ("eligible", "caution", "consult", "urgent")
 EXPLANATIONS: dict[SafetyStatus, str] = {
     "eligible": "Your answers meet the prototype criteria for movement screening candidates.",
     "caution": "Reported symptoms, recovery, or restrictions limit the movements this prototype can suggest.",

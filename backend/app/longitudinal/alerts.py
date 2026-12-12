@@ -17,7 +17,8 @@ def screening_alert(
     if decision.status == "eligible":
         return None
     codes = tuple(sorted(decision.reason_codes))
-    key = ":".join((str(user_id), "screening", now.astimezone(UTC).date().isoformat(), decision.status,
+    scope = str(session_id) if session_id is not None else now.astimezone(UTC).date().isoformat()
+    key = ":".join((str(user_id), "screening", scope, decision.status,
                     *codes, *sorted(decision.restricted_movements)))
     return Alert(
         id=uuid5(NAMESPACE_URL, f"safemove:{key}"), source="screening", session_id=session_id,
@@ -80,11 +81,16 @@ def pain_report_alert(user_id: UUID, record: PainRecord, safe_gate: SafeGate, no
     )
 
 
-def summarize_alerts(alerts: tuple[Alert, ...]) -> Alerts:
-    ordered = tuple(sorted(alerts, key=lambda row: (
+def summarize_alerts(stored: tuple[Alert, ...], current: tuple[Alert, ...]) -> Alerts:
+    # Prefer the persisted receipt so reconciliation preserves acknowledgement and the original time.
+    current_by_id = {row.id: row for row in current}
+    by_id = {**current_by_id, **{row.id: row for row in stored}}
+    ordered = tuple(sorted(by_id.values(), key=lambda row: (
         row.acknowledged_at is None, STATUS_ORDER.index(row.severity), row.created_at, row.id,
     ), reverse=True))
     pending = tuple(row for row in ordered if row.acknowledged_at is None)
+    active = sorted(current_by_id.values(), key=lambda row: (STATUS_ORDER.index(row.severity), row.id), reverse=True)
     return Alerts(
         alerts=ordered, unacknowledged_count=len(pending), highest_severity=pending[0].severity if pending else None,
+        current_alert_ids=tuple(row.id for row in active), highest_current_severity=active[0].severity if active else None,
     )

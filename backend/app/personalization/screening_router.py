@@ -4,6 +4,7 @@ from logging import getLogger
 from fastapi import APIRouter
 
 from ..longitudinal.alerts import screening_alert
+from ..longitudinal.analysis import LongitudinalRules
 from .data_access import CurrentUserData
 from .repository import RepositoryUnavailableError
 from .router import ApiError, UserIntelligenceRoute
@@ -13,7 +14,9 @@ from .screening_schemas import SafetyDecision, SafetyIntake, ScreeningResult
 from .sport_dna import SportDNA
 
 
-def create_screening_router(safe_gate: SafeGate, sport_dna: SportDNA) -> APIRouter:
+def create_screening_router(
+    safe_gate: SafeGate, sport_dna: SportDNA, rules: LongitudinalRules | None = None,
+) -> APIRouter:
     router = APIRouter(
         prefix="/api",
         route_class=UserIntelligenceRoute,
@@ -36,13 +39,13 @@ def create_screening_router(safe_gate: SafeGate, sport_dna: SportDNA) -> APIRout
 
     @router.post("/safety/check", tags=["Safety"])
     def check_safety(access: CurrentUserData, data: SafetyIntake = SafetyIntake()) -> SafetyDecision:
-        decision = AdaptiveScreening(access.repository, safe_gate, sport_dna).check(access.user_id, data)
+        decision = AdaptiveScreening(access.repository, safe_gate, sport_dna, rules).check(access.user_id, data)
         record_alert(access, decision)
         return decision
 
     @router.post("/screening/generate", tags=["Screening"])
     def generate_screening(access: CurrentUserData, data: SafetyIntake = SafetyIntake()) -> ScreeningResult:
-        result = AdaptiveScreening(access.repository, safe_gate, sport_dna).generate(access.user_id, data)
+        result = AdaptiveScreening(access.repository, safe_gate, sport_dna, rules).generate(access.user_id, data)
         record_alert(access, result.safety)
         return result
 

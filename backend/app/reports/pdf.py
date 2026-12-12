@@ -28,6 +28,8 @@ MARGIN = 48
 PAGE_WIDTH, PAGE_HEIGHT = A4
 CONTENT_WIDTH = PAGE_WIDTH - 2 * MARGIN - 12  # Account for the ReportLab page frame padding.
 MISSING = "Not recorded"
+MAX_PAGES = 36
+MAX_BYTES = 2 * 1024 * 1024
 
 
 @dataclass(frozen=True)
@@ -46,6 +48,10 @@ class ReportData:
     alerts: tuple[Alert, ...]
     synthetic: bool
     assessment_follow_up: str | None
+    history_truncated: bool
+    injuries_truncated: bool
+    symptoms_truncated: bool
+    alerts_limited: bool
 
 
 STYLES = {
@@ -69,9 +75,12 @@ LIMITATIONS = {
     "measurement_conditions_missing": "Measurement conditions were not recorded for both sessions",
     "confidence_missing": "Confidence was not recorded for both sessions",
     "confidence_below_threshold": "Confidence falls below the comparison threshold",
+    "measurement_abstained": "At least one session withheld measurements",
     "protocol_mismatch": "Assessment protocols differ",
     "camera_view_mismatch": "Camera views differ",
     "scoring_version_mismatch": "Scoring versions differ",
+    "model_version_mismatch": "Pose model versions differ",
+    "data_mode_mismatch": "Capture and synthetic data modes differ",
     "score_missing": "Movement score is missing from one or both sessions",
     "asymmetry_percent_missing": "Asymmetry is missing from one or both sessions",
     "repetition_consistency_percent_missing": "Repetition consistency is missing from one or both sessions",
@@ -194,7 +203,7 @@ def page_chrome(canvas: Canvas, doc: SimpleDocTemplate, data: ReportData) -> Non
     canvas.setLineWidth(0.6)
     canvas.line(left, PAGE_HEIGHT - 63, right, PAGE_HEIGHT - 63)
     canvas.line(left, 43, right, 43)
-    canvas.drawString(left, 27, f"SafeMove  /  {data.assessment.session_id}")
+    canvas.drawString(left, 27, f"SafeMove  /  {data.assessment.report_id}")
     canvas.drawRightString(right, 27, f"Page {doc.page}")
     canvas.restoreState()
 
@@ -204,16 +213,28 @@ def overview(data: ReportData) -> list:
     elements = [
         paragraph("Movement assessment report", "title"),
         table(("Report ID", "Assessment completed", "Report generated"), [(
-            assessment.session_id, timestamp(assessment.completed_at), timestamp(data.generated_at),
+            assessment.report_id, timestamp(assessment.completed_at), timestamp(data.generated_at),
         )], (0.42, 0.29, 0.29)),
+        paragraph(f"Assessment session {assessment.session_id}", "note"),
         paragraph("This report is not a medical diagnosis. It does not provide medical clearance.", "notice"),
-        paragraph("Safety and professional follow-up", "section"),
+        paragraph("Assessment-time screening", "section"),
         paragraph(f"Screening status at this assessment was {assessment.safety_status}."),
     ]
     if assessment.safety_reason_codes:
         elements.append(paragraph(". ".join(label(code) for code in assessment.safety_reason_codes) + ".", "note"))
     if data.assessment_follow_up:
         elements.append(paragraph(data.assessment_follow_up, "notice"))
+    elements.extend([
+        paragraph("Records at download", "section"),
+        paragraph(
+            "Profile, injury history, self-reported symptoms, and safety alerts reflect records available "
+            "when this PDF was generated.", "note",
+        ),
+        paragraph("Safety alerts and follow-up", "subhead"),
+        paragraph("Includes pending saved alerts and alerts identified from the symptom and injury records read for this report.", "note"),
+    ])
+    if data.alerts_limited:
+        elements.append(paragraph("The history or alert limit was reached. Additional records may affect this safety summary.", "note"))
     if data.alerts:
         elements.append(table(
             ("Safety alert", "Alert reason", "Recommended action"),
@@ -224,13 +245,13 @@ def overview(data: ReportData) -> list:
                 row.recommended_next_action,
             ) for row in data.alerts), (0.23, 0.33, 0.44),
         ))
-    elif data.assessment_follow_up is None:
-        elements.append(paragraph("No relevant alerts were recorded or identified for this report."))
+    else:
+        elements.append(paragraph("No alerts were found in the records reviewed for this report."))
         elements.append(paragraph(
             "Share this report with a qualified healthcare professional to review symptoms, restrictions, "
             "and questions about returning to activity.", "note",
         ))
-    elements.append(paragraph("Reported activity and sport", "section"))
+    elements.append(paragraph("Reported activity and sport", "subhead"))
     if data.profile:
         profile = data.profile
         elements.append(table(
@@ -240,7 +261,9 @@ def overview(data: ReportData) -> list:
         ))
     else:
         elements.append(paragraph("No activity profile was recorded."))
-    elements.append(paragraph("Previous injuries", "section"))
+    elements.append(paragraph("Reported injury history", "subhead"))
+    if data.injuries_truncated:
+        elements.append(paragraph(f"Showing the {len(data.injuries)} most recent injury records by injury date.", "note"))
     if data.injuries:
         elements.append(table(
             ("Injury date", "Injury and region", "Reported recovery", "Reported clearance"),
@@ -251,19 +274,26 @@ def overview(data: ReportData) -> list:
         ))
     else:
         elements.append(paragraph("No injury history was recorded."))
-    elements.append(paragraph("Activity, injury history, recent symptoms, and alerts reflect records available at generation.", "note"))
     return elements
 
 
 def observations(data: ReportData) -> list:
     elements = [
         CondPageBreak(175),
-        paragraph("Movement observations and progress", "section"),
+        paragraph("Assessment-time movement observations", "section"),
         paragraph(
-            f"Comparison requires matching conditions and at least {confidence_text(data.minimum_confidence)} "
-            "confidence in both sessions.", "note",
+            "Movement scores describe recorded performance. Joint measurements from pose analysis are estimates. "
+            f"Comparison requires matching conditions and at least {confidence_text(data.minimum_confidence)} confidence "
+            "in both sessions.", "note",
         ),
     ]
+    if data.history_truncated:
+        elements.append(paragraph(
+            f"Showing the latest {len(data.assessments_by_id)} completed assessments through the selected session. "
+            "Older assessments were omitted. The baseline is the earliest eligible session in this window.", "note",
+        ))
+    if data.assessment.analysis_id:
+        elements.append(paragraph(f"Analysis reference {data.assessment.analysis_id}", "note"))
     if not data.assessment.movements:
         elements.append(paragraph("No movement observations were recorded for this assessment."))
         return elements
@@ -283,10 +313,19 @@ def observations(data: ReportData) -> list:
             f" Selected session confidence {confidence_text(observation.confidence)}.", "note",
         ))
         conditions = observation.conditions
+        mode = observation.data_mode or (conditions.data_mode if conditions else None)
+        elements.append(paragraph(
+            f"Measured at {timestamp(observation.measured_at) if observation.measured_at else MISSING} | "
+            f"Data mode {label(mode)}.", "note",
+        ))
+        if data.assessment.observation_status == "abstained":
+            code = observation.abstention_reason
+            reason = LIMITATIONS.get(code, label(code)) if code else "The reason was not recorded"
+            elements.append(paragraph(f"Measurements withheld. {reason}.", "note"))
         if conditions:
             elements.append(paragraph(
                 f"Protocol {label(conditions.protocol)} | Camera {label(conditions.camera_view)} | "
-                f"Scoring {label(conditions.scoring_version)}.", "note",
+                f"Scoring {label(conditions.scoring_version)} | Model {conditions.model_version or MISSING}.", "note",
             ))
         else:
             elements.append(paragraph("Protocol, camera view, and scoring version were not recorded.", "note"))
@@ -319,7 +358,11 @@ def observations(data: ReportData) -> list:
                 (0.36, 0.18, 0.23, 0.23),
             ))
 
-        points = tuple((point.completed_at, point.comparable_score) for point in trend.points)
+        selected_at = observation.measured_at or data.assessment.completed_at
+        points = tuple(
+            (point.measured_at or point.completed_at, point.comparable_score)
+            for point in trend.points if (point.measured_at or point.completed_at) <= selected_at
+        )
         if any(score is not None for _, score in points):
             elements.append(KeepTogether([
                 paragraph(f"{label(movement)} score history (/100)", "subhead"),
@@ -337,16 +380,24 @@ def observations(data: ReportData) -> list:
 
 def symptoms(data: ReportData) -> list:
     elements = [
-        paragraph("Reported symptoms", "section"),
-        paragraph(f"Self-reported entries from the {data.lookback_days} days before this report was generated.", "note"),
+        paragraph("Self-reported symptoms at download", "section"),
+        paragraph(
+            f"Entries from the {data.lookback_days} days before this report was generated. "
+            "Reports can precede or follow the selected assessment.", "note",
+        ),
     ]
+    if data.symptoms_truncated:
+        elements.append(paragraph(
+            f"Showing the latest {len(data.symptoms)} symptom reports in this period. "
+            "The trend is unavailable because earlier entries were omitted.", "note",
+        ))
     if not data.symptoms:
         elements.append(paragraph("No symptoms were reported in this period."))
         return elements
     elements.append(table(
         ("Reported on (UTC)", "Area and intensity", "Reported details"),
         ((
-            date_label(row.recorded_at), f"{label(row.side)} {label(row.region).lower()} | {row.intensity}/10",
+            timestamp(row.recorded_at), f"{label(row.side)} {label(row.region).lower()} | {row.intensity}/10",
             " | ".join(filter(None, (
                 f"{label(row.pain_type)}. {row.duration_minutes} min. {label(row.onset)} onset. {label(row.progression)}.",
                 row.location_details, label(row.activity_related_symptoms.timing) + ".",
@@ -378,7 +429,11 @@ def render_pdf(data: ReportData) -> bytes:
         )
 
         def draw_page(canvas: Canvas, document: SimpleDocTemplate) -> None:
+            if document.page > MAX_PAGES:
+                raise ValueError("Report exceeds the page limit.")
             page_chrome(canvas, document, data)
 
         doc.build(overview(data) + observations(data) + symptoms(data), onFirstPage=draw_page, onLaterPages=draw_page)
+        if output.tell() > MAX_BYTES:
+            raise ValueError("Report exceeds the PDF size limit.")
         return output.getvalue()

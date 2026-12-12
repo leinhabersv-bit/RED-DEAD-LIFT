@@ -1,6 +1,7 @@
 from enum import StrEnum
 from pathlib import Path
 from typing import Annotated, Literal, Self
+from uuid import UUID
 
 from pydantic import Field, JsonValue, StrictInt, StringConstraints, model_validator
 
@@ -11,6 +12,14 @@ from .screening_schemas import SafetyDecision, SafetyIntake
 Confidence = Annotated[float, Field(strict=True, ge=0, le=1, allow_inf_nan=False)]
 Code = Annotated[str, StringConstraints(strict=True, pattern=r"^[a-z][a-z0-9_]{0,63}$")]
 GuidanceStatus = Literal["available", "blocked", "insufficient_evidence", "no_matching_practice"]
+DataMode = Literal["real", "synthetic"]
+
+
+class AssessmentReference(Schema):
+    session_id: UUID
+    safety_decision_id: UUID
+    analysis_id: UUID | None
+    data_mode: DataMode
 
 
 class FindingCode(StrEnum):
@@ -39,8 +48,35 @@ class MovementAnalysis(Schema):
 
 
 class GuidanceRequest(Schema):
+    session_id: UUID | None = None
+    safety_decision_id: UUID | None = None
+    analysis_id: UUID | None = None
+    data_mode: DataMode | None = None
+    finding_id: UUID | None = None
+    goal: ShortText | None = None
+    language: Literal["en", "es"] = "en"
     analysis: MovementAnalysis | None = None
     safety_intake: SafetyIntake = SafetyIntake()
+
+    def assessment_reference(self) -> AssessmentReference | None:
+        if self.session_id is None:
+            return None
+        return AssessmentReference(
+            session_id=self.session_id, safety_decision_id=self.safety_decision_id,
+            analysis_id=self.analysis_id, data_mode=self.data_mode,
+        )
+
+    @model_validator(mode="after")
+    def validate_reference(self) -> Self:
+        fields = (self.safety_decision_id, self.data_mode)
+        if self.session_id is not None:
+            if None in fields:
+                raise ValueError("Supply session_id, safety_decision_id and data_mode together.")
+        elif any(value is not None for value in (*fields, self.analysis_id, self.finding_id)):
+            raise ValueError("An assessment reference requires session_id.")
+        if self.finding_id is not None and self.analysis_id is None:
+            raise ValueError("A finding reference requires analysis_id.")
+        return self
 
 
 class PracticeAmount(Schema):
@@ -140,6 +176,7 @@ class PracticeActivity(PracticeDetails):
 class PracticePlan(Schema):
     movement: Movement
     activities: tuple[PracticeActivity, ...]
+    recheck_before_practice: Literal[True] = True
 
 
 class GuidanceResponse(Schema):

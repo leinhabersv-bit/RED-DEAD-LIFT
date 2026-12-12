@@ -25,6 +25,7 @@ export interface LocalSessionSummary {
 
 export interface NormalizedProgressSession {
   sessionId: string;
+  reportId?: string;
   movementLabel: string;
   safetyStatus: string;
   detailLabel: string;
@@ -190,6 +191,7 @@ export function normalizeProgressPayload(raw: unknown): {
       const e = entry as {
         assessment?: {
           session_id?: string;
+          report_id?: string;
           completed_at?: string;
           safety_status?: string;
           movements?: Array<{ movement?: string; score?: number | null }>;
@@ -207,6 +209,7 @@ export function normalizeProgressPayload(raw: unknown): {
             : comp?.status || 'Recorded';
       return {
         sessionId: a?.session_id || 'session',
+        reportId: a?.report_id,
         movementLabel: mv?.movement || 'assessment',
         safetyStatus: a?.safety_status || 'eligible',
         detailLabel: scoreDiff,
@@ -306,18 +309,6 @@ export function normalizePainTrendsPayload(raw: unknown): NormalizedPainTrend[] 
   }));
 }
 
-export function toCoachFindingCode(code: string): string {
-  const lower = code.toLowerCase();
-  if (lower.includes('asym')) return 'bilateral_asymmetry';
-  if (lower.includes('instab') || lower.includes('wobble')) return 'movement_instability';
-  if (lower.includes('range') || lower.includes('depth') || lower.includes('flexion')) {
-    return 'limited_range_of_motion';
-  }
-  if (lower.includes('inconsist')) return 'repetition_inconsistency';
-  if (lower.includes('deterior')) return 'movement_deterioration';
-  return 'movement_control_deviation';
-}
-
 export function buildGuidanceRequest(params: {
   movement: Movement;
   reps?: number;
@@ -326,39 +317,9 @@ export function buildGuidanceRequest(params: {
   safetyIntake?: Record<string, unknown>;
   language?: 'en' | 'es';
 }) {
-  const confidence =
-    typeof params.qualityPct === 'number' && Number.isFinite(params.qualityPct)
-      ? Math.max(0, Math.min(1, Number((params.qualityPct / 100).toFixed(2))))
-      : 0.8;
-  const mappedFindings =
-    params.findings && params.findings.length > 0
-      ? params.findings.slice(0, 10).map((f) => ({
-          code: toCoachFindingCode(f.code),
-          confidence,
-        }))
-      : [{ code: 'movement_control_deviation', confidence }];
-
+  // Only a trusted server capture can establish movement findings.
   return {
-    analysis: {
-      movement: params.movement,
-      reps: typeof params.reps === 'number' ? Math.max(0, Math.round(params.reps)) : 1,
-      confidence,
-      status: 'measured',
-      findings: mappedFindings,
-    },
-    safety_intake: params.safetyIntake ?? {
-      injury_history_confirmed: true,
-      has_current_symptoms: false,
-      current_symptoms: [],
-      professional_clearance: { status: 'not_required' },
-      red_flags: {
-        chest_pain: false,
-        difficulty_breathing: false,
-        fainting_or_loss_of_consciousness: false,
-        new_numbness_or_weakness: false,
-        unable_to_bear_weight: false,
-      },
-    },
-    ...(params.language ? { language: params.language } : {}),
+    safety_intake: params.safetyIntake ?? {},
+    language: params.language ?? 'en',
   };
 }

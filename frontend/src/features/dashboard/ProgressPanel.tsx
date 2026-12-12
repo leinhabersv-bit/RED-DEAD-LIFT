@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Activity, Bell, Check, PlusCircle } from 'lucide-react';
 import type { Movement } from '../../types/contracts.ts';
-import { toAssessmentUuid, type TokenProvider } from '../assessment/p3Api.ts';
+import { downloadAssessmentPdf, toAssessmentUuid, type TokenProvider } from '../assessment/p3Api.ts';
 import {
   buildLocalSessionSummary,
   normalizeAlertsPayload,
@@ -237,6 +237,10 @@ export function ProgressPanel({
                       <strong>{entry.movementLabel}</strong> · {entry.safetyStatus} · {entry.detailLabel}
                     </span>
                     <span className="p3-mono">{entry.dateLabel}</span>
+                    {entry.reportId && <button type="button" className="p3-btn" onClick={async () => {
+                      const outcome = await downloadAssessmentPdf(entry.reportId!, getToken);
+                      setStatusNote(outcome.message);
+                    }}>Download PDF</button>}
                   </li>
                 ))}
               </ul>

@@ -33,6 +33,7 @@ class SafetyIntake(Schema):
 
 
 SafetyStatus = Literal["eligible", "caution", "consult", "urgent"]
+STATUS_ORDER: tuple[SafetyStatus, ...] = ("eligible", "caution", "consult", "urgent")
 
 
 class SafetyDecision(Schema):

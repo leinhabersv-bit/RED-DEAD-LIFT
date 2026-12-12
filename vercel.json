@@ -84,6 +84,26 @@
     {
       "source": "/api/movement/(.*)",
       "destination": "/api/index"
+    },
+    {
+      "source": "/api/assessment/complete",
+      "destination": "/api/index"
+    },
+    {
+      "source": "/api/plan/generate",
+      "destination": "/api/index"
+    },
+    {
+      "source": "/api/pain/trends",
+      "destination": "/api/index"
+    },
+    {
+      "source": "/api/alerts/(.*)/acknowledge",
+      "destination": "/api/index"
+    },
+    {
+      "source": "/api/injury-history/(.*)",
+      "destination": "/api/index"
     }
   ],
   "headers": [
