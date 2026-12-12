@@ -432,7 +432,7 @@ html.frontier-pull-active { overflow-x: clip; }
   .frontier-home .hero-copy { max-width: none; width: 100%; padding: 0; align-self: start; }
   .frontier-home .hero .eyebrow { font-size: .65rem; letter-spacing: .12em; }
   .frontier-home .hero h1 { font-size: clamp(3.1rem,13.6vw,5.8rem); line-height: .88; margin: 9px 0 0; text-shadow: 0 2px 14px #100e0d80; }
-  .frontier-home .hero-visual { position: absolute; inset: 34px 0 auto; width: 100%; height: clamp(285px,91vw,440px); max-height: none; margin: 0; aspect-ratio: auto; z-index: 0; }
+  .frontier-home .hero-visual { position: absolute; grid-area: auto; inset: 34px 0 auto; width: 100%; height: clamp(285px,91vw,440px); max-height: none; margin: 0; aspect-ratio: auto; z-index: 0; }
   .frontier-home .hero-visual img { height: 100%; width: 100%; object-fit: cover; object-position: 24% 49%; aspect-ratio: auto; mask-image: none; -webkit-mask-image: none; }
   .frontier-home .hero-visual::after { background: linear-gradient(180deg,#100e0d 0%,#100e0d55 8%,transparent 23%,transparent 64%,#100e0d65 79%,#100e0d 100%),linear-gradient(112deg,#100e0dcc 0%,#100e0d44 22%,transparent 49%); }
   .frontier-home .hero-details { align-self: end; display: grid; gap: 12px; padding: 0; }
