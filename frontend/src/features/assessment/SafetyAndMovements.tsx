@@ -13,7 +13,7 @@ interface SafetyAndMovementsProps {
   stage: 'safety' | 'movement';
   safety: SafetyDecision;
   sourceMode: AssessmentBundle['sourceMode'];
-  selectedMovement: Movement;
+  selectedMovement: Movement | null;
   selectedView: LocalView;
   screeningStep?: ScreeningStep;
   onSelectMovement: (m: Movement, defaultView: LocalView) => void;
@@ -138,7 +138,8 @@ export function SafetyAndMovements({
           })}
         </div>
 
-        <div className="p3-orientation">
+        {!selectedMovement && <p className="p3-selection-prompt" role="status">Select a permitted exercise above to reveal its camera orientation.</p>}
+        {selectedMovement && <div className="p3-orientation">
           <div>
             <h2>Camera orientation</h2>
             <p>
@@ -163,7 +164,7 @@ export function SafetyAndMovements({
               Front View
             </button>
           </div>
-        </div>
+        </div>}
 
         {screeningStep && !blocked && <div className="p3-callout">
           <strong>Screening instructions</strong>
@@ -178,7 +179,7 @@ export function SafetyAndMovements({
           <button
             type="button"
             className="p3-btn primary"
-            disabled={blocked || !isMovementAllowed(safety, selectedMovement)}
+            disabled={blocked || !selectedMovement || !isMovementAllowed(safety, selectedMovement)}
             onClick={onProceed}
           >
             Open camera lab →
