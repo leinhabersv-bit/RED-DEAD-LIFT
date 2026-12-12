@@ -41,6 +41,7 @@ const INITIAL_DRAFT: OnboardingDraft = {
   restrictions: '',
   worsening: false,
   urgentSymptoms: false,
+  redFlagsReviewed: false,
   painRegions: [],
   painLevel: 0,
   consent: false,
