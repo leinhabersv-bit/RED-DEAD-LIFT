@@ -534,3 +534,102 @@
   .p3-root .p3-poster .p3-poster-title { font-size: 2.15rem; }
   .p3-root .p3-poster-secondary .p3-camera-link { font-size: .71rem; }
 }
+
+/* V10: mobile overview uses a single optical center and one shared content measure.
+   Artwork stays full bleed; all text and controls sit outside the image. */
+@media (max-width: 780px) {
+  .p3-root .p3-topbar { height: auto; min-height: 58px; padding-block: 6px; }
+  .p3-root .p3-topbar-inner { min-height: 44px; }
+  .p3-root .p3-brand-text { font-size: clamp(1.15rem, 4.5vw, 1.45rem); white-space: nowrap; }
+  .p3-root .p3-home-link { min-height: 44px; padding: 0 4px 0 8px; }
+  .p3-root .p3-disclaimer .p3-wrap { font-size: .72rem; line-height: 1.45; gap: 3px; }
+  .p3-root .p3-poster {
+    --overview-measure: 420px;
+    --overview-gutter: clamp(16px, 5vw, 28px);
+    grid-template: 'heading' auto 'artwork' auto 'details' auto / minmax(0,1fr);
+    min-height: 0; padding: 24px var(--overview-gutter) 12px;
+    gap: 0; background: #100e0d;
+  }
+  .p3-root .p3-poster-heading {
+    width: 100%; max-width: var(--overview-measure); margin: 0 auto;
+    text-align: center; padding: 0; align-self: center;
+  }
+  .p3-root .p3-poster .p3-poster-kicker {
+    justify-content: center; gap: 6px; font-size: .62rem;
+    letter-spacing: .13em; line-height: 1.4; margin: 0 0 9px;
+  }
+  .p3-root .p3-poster-kicker svg { width: 14px; height: 14px; flex: none; }
+  .p3-root .p3-poster .p3-poster-title {
+    font-size: clamp(1.75rem, 7.4vw, 3rem);
+    line-height: 1.04; letter-spacing: .015em; margin: 0; text-wrap: balance;
+  }
+  .p3-root .p3-poster-title span { display: inline; }
+  .p3-root .p3-poster-art {
+    position: relative; grid-area: artwork; inset: auto;
+    width: calc(100% + 2 * var(--overview-gutter));
+    max-width: none; height: auto; aspect-ratio: 3/2;
+    margin: 4px calc(-1 * var(--overview-gutter)) 0;
+  }
+  .p3-root .p3-poster-art img { width: 100%; height: 100%; object-fit: contain; object-position: center; }
+  .p3-root .p3-poster-art::after {
+    background: linear-gradient(180deg,#100e0d 0%,#100e0d66 7%,transparent 20%,transparent 72%,#100e0d80 89%,#100e0d 100%);
+  }
+  .p3-root .p3-poster-details {
+    width: 100%; max-width: var(--overview-measure); margin: 0 auto;
+    padding: 0; align-self: start; display: grid; gap: 11px;
+    text-align: center; grid-template-columns: minmax(0,1fr);
+  }
+  .p3-root .p3-poster-details > p {
+    width: 100%; max-width: 29ch; margin: 0 auto 2px;
+    font-size: .91rem; line-height: 1.5; color: #deceba;
+    text-wrap: balance; text-shadow: none;
+  }
+  .p3-root .p3-poster-details .p3-actions { display: grid; margin: 0; width: 100%; max-width: none; }
+  .p3-root .p3-poster-details .p3-actions .p3-btn {
+    width: 100%; min-height: 48px; justify-content: center; gap: 9px;
+    padding: 10px 12px; font-size: .78rem; line-height: 1.3; letter-spacing: .02em;
+    box-shadow: none;
+  }
+  .p3-root .p3-poster-details .p3-actions .p3-btn svg { flex: none; }
+  .p3-root .p3-poster-details .p3-poster-secondary {
+    display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); grid-auto-rows: 1fr;
+    align-items: stretch; gap: 8px; margin: 0; width: 100%;
+  }
+  /* Explicitly override V8's last-child negative margin, including its higher specificity. */
+  .p3-root .p3-poster-details .p3-poster-secondary .p3-camera-link,
+  .p3-root .p3-poster-details .p3-poster-secondary .p3-camera-link:last-child {
+    display: flex; justify-content: center; align-items: center; align-self: stretch;
+    width: 100%; min-width: 0; height: 100%; min-height: 44px;
+    margin: 0; padding: 8px 7px; gap: 6px;
+    font-size: .73rem; line-height: 1.2; font-weight: 650;
+    text-align: center; text-decoration: none; border: 1px solid #5a4031;
+    background: #191410;
+  }
+  .p3-root .p3-poster-secondary .p3-camera-link svg { width: 15px; height: 15px; flex: none; }
+  .p3-root .p3-stage-main[data-chapter='0'] .p3-protocol {
+    width: min(calc(100% - 2 * clamp(16px,5vw,28px)),420px);
+    margin: 22px auto 0; padding: 0 0 28px;
+  }
+  .p3-root .p3-protocol h2 {
+    font-size: clamp(1.5rem,6vw,2rem); line-height: 1.15;
+    margin: 0 0 14px; text-align: center; text-wrap: balance;
+  }
+  .p3-root .p3-protocol-strip li {
+    grid-template: auto auto auto / 34px minmax(0,1fr);
+    align-items: start; gap: 5px 12px; padding: 15px 0;
+  }
+  .p3-root .p3-protocol-strip .protocol-icon {
+    width: 34px; height: 34px; padding: 7px; align-self: start;
+  }
+  .p3-root .p3-protocol-strip h3 {
+    font: 700 1.08rem/1.25 var(--rdl-display); letter-spacing: .04em;
+  }
+  .p3-root .p3-protocol-strip p {
+    font-size: .86rem; line-height: 1.5; max-width: 38ch; color: #d3c0a8;
+  }
+  .p3-root .p3-protocol-strip .guide-action { min-height: 44px; font-size: .78rem; line-height: 1.25; }
+}
+@media(max-width:360px) {
+  .p3-root .p3-poster .p3-poster-title { font-size: 1.8rem; }
+  .p3-root .p3-poster-details .p3-poster-secondary .p3-camera-link { font-size: .69rem; }
+}
