@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Activity, Bell, Check, PlusCircle } from 'lucide-react';
+import { LiveProgressChart } from './components/LiveProgressChart.tsx';
+import { parseLiveProgress, type LiveProgressTrend } from './liveProgress.ts';
 import type { Movement } from '../../types/contracts.ts';
 import { downloadAssessmentPdf, toAssessmentUuid, type TokenProvider } from '../assessment/p3Api.ts';
 import {
@@ -19,9 +21,9 @@ interface AssessmentCompleteDetail {
 }
 
 export interface ProgressPanelProps {
-  assessmentId: string;
-  sessionId: string;
-  movement: Movement;
+  assessmentId?: string;
+  sessionId?: string;
+  movement?: Movement;
   reps?: number;
   qualityPct?: number | null;
   getToken?: TokenProvider;
@@ -41,6 +43,7 @@ export function ProgressPanel({
     movement: Movement;
   } | null>(null);
   const activeIds = eventIds ?? { assessmentId, sessionId, movement };
+  const [trends, setTrends] = useState<LiveProgressTrend[]>([]);
   const [sessions, setSessions] = useState<NormalizedProgressSession[]>([]);
   const [practiceSummary, setPracticeSummary] = useState<string | null>(null);
   const [interpretation, setInterpretation] = useState<string | null>(null);
@@ -54,7 +57,7 @@ export function ProgressPanel({
   useEffect(() => {
     function onComplete(event: Event) {
       const detail = (event as CustomEvent<AssessmentCompleteDetail>).detail;
-      if (!detail) return;
+      if (!detail || !assessmentId || !sessionId || !movement) return;
       setEventIds({
         assessmentId: detail.assessment_id || assessmentId,
         sessionId: detail.session_id || sessionId,
@@ -72,6 +75,7 @@ export function ProgressPanel({
     setSyncedToken(null);
     if (!currentToken) {
       setSessions([]);
+    setTrends([]);
       setAlerts([]);
       setPainTrends([]);
       setPracticeSummary(null);
@@ -82,6 +86,7 @@ export function ProgressPanel({
 
     setLoading(true);
     setSessions([]);
+    setTrends([]);
     setAlerts([]);
     setPainTrends([]);
     setPracticeSummary(null);
@@ -101,7 +106,10 @@ export function ProgressPanel({
 
       if (signal?.aborted || getToken?.() !== currentToken) return;
       if (progressRes.ok) {
-        const parsed = normalizeProgressPayload(await progressRes.json());
+        const raw: unknown = await progressRes.json();
+        if (signal?.aborted || getToken?.() !== currentToken) return;
+        const parsed = normalizeProgressPayload(raw);
+        setTrends(parseLiveProgress(raw));
         setSessions(parsed.sessions);
         setPracticeSummary(parsed.practiceSummary);
         setInterpretation(parsed.interpretation);
@@ -175,7 +183,7 @@ export function ProgressPanel({
 
   async function handleLogPractice() {
     const currentToken = getToken?.();
-    if (!currentToken) return;
+    if (!currentToken || !activeIds.movement || alerts.some(alert => alert.severity === 'urgent' || alert.severity === 'consult')) return;
     setActionBusy(true);
     setStatusNote('');
     try {
@@ -211,13 +219,13 @@ export function ProgressPanel({
     }
   }
 
-  const localSummary = buildLocalSessionSummary({
+  const localSummary = activeIds.assessmentId && activeIds.sessionId && activeIds.movement ? buildLocalSessionSummary({
     assessmentId: activeIds.assessmentId,
     sessionId: activeIds.sessionId,
     movement: activeIds.movement,
     reps,
     qualityPct,
-  });
+  }) : null;
 
   return (
     <div className="p3-panel p3-paper" aria-label="Progress and Alerts">
@@ -226,7 +234,7 @@ export function ProgressPanel({
         <span className="p3-pill">{!token ? 'LOCAL SUMMARY' : loading ? 'LOADING' : syncedToken === token ? 'ACCOUNT DATA LOADED' : 'NOT SYNCED'}</span>
       </div>
 
-      <div className="p3-metrics-grid">
+      {localSummary && <div className="p3-metrics-grid">
         <div className="p3-metric-box">
           <span>Active Session</span>
           <strong>{localSummary.movement}</strong>
@@ -239,15 +247,16 @@ export function ProgressPanel({
           <span>Capture Quality</span>
           <strong>{localSummary.qualityLabel}</strong>
         </div>
-      </div>
+      </div>}
 
       {!token ? (
-        <p>This session is available on this device. Sign in to track cross-session progress, pain trends, and safety alerts.</p>
+        <p>Sign in to view recorded progress, pain trends and safety alerts.</p>
       ) : (
         <div>
           {loading && <p role="status">Loading progress, pain trends, and safety alerts…</p>}
           {statusNote && <p className="p3-callout" role="status">{statusNote}</p>}
 
+          {!loading && syncedToken === token && <LiveProgressChart trends={trends} />}
           {sessions.length > 0 ? (
             <div style={{ marginTop: 10 }}>
               <span className="p3-cap">Recent sessions</span>
@@ -325,14 +334,14 @@ export function ProgressPanel({
             >
               Refresh progress
             </button>
-            <button
+            {localSummary && <button
               type="button"
               className="p3-btn primary"
-              disabled={loading || actionBusy}
+              disabled={loading || actionBusy || alerts.some(alert => alert.severity === 'urgent' || alert.severity === 'consult')}
               onClick={() => { void handleLogPractice(); }}
             >
               <PlusCircle size={15} aria-hidden="true" /> Log Practice
-            </button>
+            </button>}
           </div>
         </div>
       )}
