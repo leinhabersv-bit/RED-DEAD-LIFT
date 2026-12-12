@@ -14,6 +14,7 @@ import {
   type NormalizedProgressSession,
 } from '../coaching/p4Logic.ts';
 
+const AccountSymptomCheckIn = lazy(() => import('./components/AccountSymptomCheckIn.tsx').then(module => ({ default: module.AccountSymptomCheckIn })));
 const LiveProgressChart = lazy(() => import('./components/LiveProgressChart.tsx').then(module => ({ default: module.LiveProgressChart })));
 
 type PracticeReceipt = { id: string; movement: Movement; completion_percent: number; notes: string; recorded_at: string };
@@ -230,6 +231,7 @@ export function ProgressPanel({
           <div className="p4-actions">
             <button type="button" className="p3-btn" disabled={loading || actionBusy} onClick={() => { void fetchDashboard(); }}>Refresh progress</button>
           </div>
+          {!localSummary && <Suspense fallback={<p className="p4-note">Loading symptom check-in…</p>}><AccountSymptomCheckIn getToken={getToken} onStart={() => { requestRef.current?.abort(); setSyncedToken(null); setLoading(false); }} onRefresh={fetchDashboard} /></Suspense>}
           {localSummary && <section className="p4-section"><h3>Log past practice</h3><p className="p4-note">Self-report the portion actually completed. This is not a recommendation or medical clearance.</p>
             {safetyHold && <p className="p4-note">Logging is paused until current safety information is available and any active hold is reviewed.</p>}
             <label className="p3-field">Completion (%)<input type="number" min={0} max={100} step={1} value={practicePercent} disabled={Boolean(pendingPractice) || actionBusy || safetyHold} onChange={event => setPracticePercent(event.target.value)} /></label>
