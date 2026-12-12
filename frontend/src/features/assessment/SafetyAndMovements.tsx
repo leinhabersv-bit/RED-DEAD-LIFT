@@ -13,6 +13,7 @@ interface SafetyAndMovementsProps {
   stage: 'safety' | 'movement';
   safety: SafetyDecision;
   sourceMode: AssessmentBundle['sourceMode'];
+  reportingNote?: string;
   selectedMovement: Movement | null;
   selectedView: LocalView;
   screeningStep?: ScreeningStep;
@@ -34,6 +35,7 @@ export function SafetyAndMovements({
   stage,
   safety,
   sourceMode,
+  reportingNote,
   selectedMovement,
   selectedView,
   screeningStep,
@@ -72,6 +74,7 @@ export function SafetyAndMovements({
             </div>
           </div>
           <div className="p3-safety-notes">
+            {reportingNote && <p className="p3-callout" role="status">{reportingNote}</p>}
             {safety.reasons.length > 0 && <p>{safety.reasons.join(' ')}</p>}
             {safety.referral && <p><strong>Next step:</strong> {safety.referral.message}</p>}
             {safety.alert && safety.alert.action !== safety.referral?.message && <p>{safety.alert.action}</p>}
