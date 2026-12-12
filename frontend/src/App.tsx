@@ -1,7 +1,8 @@
-import { Component, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
-import { BrowserRouter, Link, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
-import { ArrowRight, ArrowUpRight, Check, Crosshair, Dumbbell, ScanLine, X } from 'lucide-react'
+import { Component, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { createBrowserRouter, Link, Outlet, RouterProvider, useLocation, useNavigate } from 'react-router-dom'
+import { ArrowRight, ArrowUpRight, Check, Crosshair, Dumbbell, Menu, ScanLine, X } from 'lucide-react'
 import hingeArt from './features/assessment/art/movement-hinge.webp'
+import deadliftArt from './features/assessment/art/movement-deadlift.webp'
 import squatArt from './features/assessment/art/movement-squat.webp'
 import lungeArt from './features/assessment/art/movement-lunge.webp'
 import runArt from './features/assessment/art/movement-run.webp'
@@ -9,17 +10,18 @@ import landArt from './features/assessment/art/movement-land.webp'
 import './App.css'
 import './frontier.css'
 
-const Assessment = lazy(async () => {
-  const { RedDeadLiftApp } = await import('./features/assessment/RedDeadLiftApp')
-  return { default: RedDeadLiftApp }
-})
+const loadAssessment = () => import('./features/assessment/RedDeadLiftApp')
+function warmAssessment() {
+  void loadAssessment().catch(() => { /* Navigation retains its normal error handling. */ })
+}
 
+// Catalog illustrations are editorial; the deadlift screening remains unloaded.
 const movements = [
-  { name: 'Deadlift', id: 'deadlift', art: hingeArt, detail: 'Unloaded hip hinge & knee-angle preview', setup: 'Keep the movement unloaded. Set up sideways to the camera with your entire body in frame.' },
+  { name: 'Deadlift', id: 'deadlift', art: deadliftArt, detail: 'Unloaded hip hinge & knee-angle preview', setup: 'Keep the movement unloaded. Set up sideways to the camera with your entire body in frame.' },
   { name: 'Squat', id: 'squat', art: squatArt, detail: 'Depth & lower-body alignment', setup: 'Leave enough room in the frame to stay visible at the top and bottom of the squat.' },
-  { name: 'Lunge', id: 'lunge', art: lungeArt, detail: 'Balance & single-leg control', setup: 'Keep both feet in frame and leave space to take a full step.' },
+  { name: 'Lunge', id: 'lunge', art: lungeArt, detail: 'Balance & single-leg control', setup: 'Face the lens. Keep both feet and your full stance in frame, with a clear step-length space.' },
   { name: 'Running', id: 'running', art: runArt, detail: 'Side-view knee bend & stride replay', setup: 'Choose a clear side view with room to capture several strides.' },
-  { name: 'Jump', id: 'jump', art: landArt, detail: 'Hip travel & landing replay', setup: 'Leave headroom above your standing position and keep the landing area in frame.' },
+  { name: 'Jump', id: 'jump', art: landArt, detail: 'Hip travel & landing replay', setup: 'Face the lens. Leave headroom above your standing position and keep both feet and the landing area in frame.' },
 ] as const
 
 type Movement = (typeof movements)[number]
@@ -29,10 +31,20 @@ function App() {
   const dialog = useRef<HTMLDialogElement>(null)
   const guideTrigger = useRef<HTMLElement | null>(null)
   const movementHeading = useRef<HTMLHeadingElement>(null)
-  const [movement, setMovement] = useState<Movement>(movements[0])
+  const [movement, setMovement] = useState<Movement | null>(null)
   const [ready, setReady] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const menuToggle = useRef<HTMLButtonElement>(null)
   const [catalog, setCatalog] = useState<Movement[]>([...movements])
   const [catalogStatus, setCatalogStatus] = useState<'loading' | 'live' | 'offline'>('loading')
+
+  useEffect(() => {
+    // Warm the lazy route without competing with the initial artwork on slow mobile data.
+    const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection
+    if (connection?.saveData || /2g|3g/.test(connection?.effectiveType ?? '')) return
+    const timer = window.setTimeout(warmAssessment, 1600)
+    return () => window.clearTimeout(timer)
+  }, [])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -69,8 +81,13 @@ function App() {
     }
   }, [])
 
-  function openSetup(selected: Movement) {
+  useEffect(() => {
+    if (movement && !catalog.includes(movement)) { setMovement(null); setReady(false) }
+  }, [catalog, movement])
+
+  function openSetup(selected: Movement | null = null) {
     guideTrigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    warmAssessment()
     setMovement(selected)
     setReady(false)
     dialog.current?.showModal()
@@ -79,17 +96,22 @@ function App() {
   return (
     <div className="frontier-home">
       <a className="skip-link" href="#site-content">Skip to content</a>
-      <header className="site-header">
+      <header className="site-header" onKeyDown={event => {
+        if (event.key === 'Escape' && menuOpen) { setMenuOpen(false); menuToggle.current?.focus() }
+      }}>
         <div className="shell header-inner">
           <a className="brand" href="#site-content" aria-label="Red Dead Lift home">
             <span className="brand-mark"><Dumbbell size={21} /></span> Red Dead <span>Lift</span>
           </a>
-          <nav aria-label="Main navigation">
+          <button ref={menuToggle} className="mobile-menu-toggle" type="button" aria-label={menuOpen ? 'Close menu' : 'Open menu'} aria-expanded={menuOpen} aria-controls="main-navigation" onClick={() => setMenuOpen(open => !open)}>
+            {menuOpen ? <X size={22} aria-hidden="true" /> : <Menu size={22} aria-hidden="true" />}
+          </button>
+          <nav id="main-navigation" aria-label="Main navigation" data-open={menuOpen} onClick={() => setMenuOpen(false)}>
             <a href="#movements">Movements</a>
             <a href="#how-it-works">Field guide</a>
-            <Link className="assessment-nav-link" to="/assessment">Assessment <ArrowUpRight size={13} aria-hidden="true" /></Link>
+            <Link className="assessment-nav-link" to="/assessment" viewTransition onPointerEnter={warmAssessment} onFocus={warmAssessment}>Assessment <ArrowUpRight size={13} aria-hidden="true" /></Link>
           </nav>
-          <button className="button button-outline" onClick={() => openSetup(catalog.includes(movement) ? movement : catalog[0])}>
+          <button className="button button-outline" onClick={() => openSetup()}>
             View setup guide <ArrowUpRight size={16} />
           </button>
         </div>
@@ -103,18 +125,15 @@ function App() {
               <h1>Red Dead<br /><em>Lift.</em></h1>
             </div>
             <figure className="hero-visual">
-              <img src="/frontier-deadlift.webp" srcSet="/frontier-deadlift-480.webp 480w, /frontier-deadlift-768.webp 768w, /frontier-deadlift-1152.webp 1152w, /frontier-deadlift.webp 1500w" sizes="(max-width: 780px) 100vw, 65vw" alt="Illustration of a frontier lifter gripping a barbell at sundown" width="1500" height="1000" fetchPriority="high" />
-              <span className="frame-corner top-right" />
-              <span className="frame-corner bottom-right" />
-              <figcaption><ScanLine size={17} /> Deadlift <span>Side view</span></figcaption>
+              <img src="/frontier-deadlift.webp" srcSet="/frontier-deadlift-480.webp 480w, /frontier-deadlift-768.webp 768w, /frontier-deadlift-1152.webp 1152w, /frontier-deadlift.webp 1500w" sizes="(max-width: 780px) 100vw, 74vw" alt="Western illustration of a lifter gripping a barbell at sundown" width="1500" height="1000" fetchPriority="high" />
             </figure>
             <div className="hero-copy hero-details">
-              <p className="intro">Train with intention. Screen your movement, capture your form and review your evidence, one exercise at a time.</p>
+              <p className="intro"><span className="hero-intro-full">Understand how you move. Capture your form, review the measurements and build awareness of your technique.</span><span className="hero-intro-compact">Capture your form. Understand your movement.</span></p>
               <div className="hero-actions">
-                <Link className="button button-accent" to="/assessment">
+                <Link className="button button-accent" to="/assessment" viewTransition onPointerEnter={warmAssessment} onFocus={warmAssessment}>
                   Open assessment <ArrowRight size={18} aria-hidden="true" />
                 </Link>
-                <button className="button button-outline" onClick={() => openSetup(catalog.includes(movement) ? movement : catalog[0])}>
+                <button className="button button-outline" onClick={() => openSetup()}>
                   View setup guide
                 </button>
               </div>
@@ -125,8 +144,8 @@ function App() {
 
         <section className="shell movements" id="movements">
           <p className="eyebrow section-label"><Crosshair size={16} /> Movement library</p>
-          <h2 ref={movementHeading} tabIndex={-1}>The movement library.</h2>
-          <p>Pick an exercise to see its camera setup.</p>
+          <h2 ref={movementHeading} tabIndex={-1}>Choose your movement.</h2>
+          <p>Five movement guides. Find the right camera angle before you begin.</p>
           <p className="catalog-status" role="status">
             {catalogStatus === 'loading' && 'Loading the movement catalog…'}
             {catalogStatus === 'live' && `${catalog.length} ${catalog.length === 1 ? 'movement' : 'movements'} from the live catalog`}
@@ -156,7 +175,7 @@ function App() {
             <ol>
               <li><strong>Choose an exercise</strong><span>Open the setup guide for the movement you plan to record.</span></li>
               <li><strong>Check your framing</strong><span>Use the movement-specific cue and leave room for the full range of motion.</span></li>
-              <li><strong>Review your setup</strong><span>Try the framing checklist without recording or scoring.</span><button className="guide-action" onClick={() => openSetup(catalog.includes(movement) ? movement : catalog[0])}>Open setup guide <ArrowRight size={16} aria-hidden="true" /></button></li>
+              <li><strong>Review your setup</strong><span>Try the framing checklist without recording or scoring.</span><button className="guide-action" onClick={() => openSetup()}>Open setup guide <ArrowRight size={16} aria-hidden="true" /></button></li>
             </ol>
           </div>
         </section>
@@ -170,29 +189,54 @@ function App() {
       </footer>
 
       <dialog ref={dialog} aria-labelledby="setup-title" onClose={() => {
-        if (guideTrigger.current?.isConnected) guideTrigger.current.focus();
-        else movementHeading.current?.focus();
+        if (guideTrigger.current?.isConnected) guideTrigger.current.focus({ preventScroll: true });
+        else movementHeading.current?.focus({ preventScroll: true });
       }}>
         <form method="dialog" className="dialog-close">
           <button className="icon-button" aria-label="Close setup"><X size={21} /></button>
         </form>
         <div className="setup-heading">
-          <img src={movement.art} alt="" width="360" height="584" />
+          {movement && <img src={movement.id === 'deadlift' ? hingeArt : movement.art} alt="" width="360" height="584" />}
           <div>
-            <p className="eyebrow section-label"><ScanLine size={16} /> Setup guide</p>
-            <h2 id="setup-title">{movement.name} setup</h2>
+            <p className="eyebrow section-label"><ScanLine size={16} /> Field manual</p>
+            <h2 id="setup-title">{movement ? `${movement.name} setup` : 'Choose your exercise'}</h2>
+            <p>{movement ? 'Prepare your space before recording.' : 'Select a movement for its recommended camera angle and framing instructions.'}</p>
           </div>
         </div>
-        <p>{movement.setup}</p>
-        <label className="check-row">
-          <input type="checkbox" checked={ready} onChange={(event) => setReady(event.target.checked)} />
-          I’ve reviewed the camera framing.
-        </label>
+        <div className="setup-select">
+          <label htmlFor="guide-movement">Exercise</label>
+          <select id="guide-movement" value={movement?.id ?? ''} onChange={event => {
+            setMovement(catalog.find(item => item.id === event.target.value) ?? null)
+            setReady(false)
+          }}>
+            <option value="">Select an exercise</option>
+            {catalog.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+          </select>
+        </div>
+        {movement && <>
+          <div className="setup-instructions">
+            <p className="setup-angle">{movement.id === 'lunge' || movement.id === 'jump' ? 'Front view' : 'Side view'} · Recommended angle</p>
+            <p>{movement.setup}</p>
+            <ol>
+              <li>Place your device on a stable surface around hip height.</li>
+              <li>Use even lighting and keep your head, feet and full movement area visible.</li>
+              <li>Clear the floor around you. Do not perform the movement until safety screening is complete.</li>
+            </ol>
+          </div>
+          <label className="check-row">
+            <input type="checkbox" checked={ready} onChange={(event) => setReady(event.target.checked)} />
+            I’ve reviewed the camera angle and framing instructions.
+          </label>
+        </>}
         <p className="setup-status" role="status">
-          {ready ? <><Check size={18} /> Framing checklist complete.</> : 'Review the framing cue before you open the camera assessment.'}
+          {!movement ? 'Select an exercise to reveal its setup guide.' : ready ? <><Check size={18} /> Ready for safety screening.</> : 'Review the instructions before continuing.'}
         </p>
-        <button type="button" className="button button-accent" disabled={!ready} onClick={() => { dialog.current?.close(); navigate(`/assessment?movement=${movement.id}`) }}>
-          Begin camera assessment <ArrowRight size={16} aria-hidden="true" />
+        <button type="button" className="button button-accent" disabled={!movement || !ready} onClick={() => {
+          if (!movement || !ready) return
+          dialog.current?.close()
+          void navigate(`/assessment?movement=${movement.id}`, { viewTransition: true })
+        }}>
+          Continue to safety screening <ArrowRight size={16} aria-hidden="true" />
         </button>
       </dialog>
     </div>
@@ -208,39 +252,72 @@ class RouteErrorBoundary extends Component<{ children: ReactNode }, { failed: bo
   }
 }
 
-function RouteScroll() {
+function RouteEffects() {
   const { pathname, hash, search } = useLocation()
-  useEffect(() => {
-    if (!hash) window.scrollTo(0, 0)
+  const previousPath = useRef(pathname)
+
+  useLayoutEffect(() => {
+    const changed = previousPath.current !== pathname
+    previousPath.current = pathname
+    if (!hash) window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
+    if (!changed) return
+
+    const main = document.querySelector<HTMLElement>('#site-content, #assessment-content')
+    main?.focus({ preventScroll: true })
+
+    // Native view transitions animate both route snapshots. Older browsers
+    // get a single compositor-friendly entrance, without keeping a second
+    // assessment mounted or starting a second camera.
+    const supportsNativeTransition = typeof (document as Document & { startViewTransition?: unknown }).startViewTransition === 'function'
+    if (supportsNativeTransition || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const page = document.querySelector<HTMLElement>('.frontier-home, .p3-root')
+    if (!page || typeof page.animate !== 'function') return
+    const root = document.documentElement
+    root.classList.add('frontier-pull-active')
+    const animation = page.animate(
+      [{ transform: pathname === '/assessment' ? 'translateX(100%)' : 'translateX(-100%)' }, { transform: 'translateX(0)' }],
+      { duration: 520, easing: 'cubic-bezier(.22,.82,.22,1)' },
+    )
+    const clear = () => root.classList.remove('frontier-pull-active')
+    animation.onfinish = clear
+    animation.oncancel = clear
+    return () => { animation.cancel(); clear() }
   }, [pathname, search, hash])
   return null
 }
 
-function AssessmentRoute() {
-  const navigate = useNavigate()
-  const { search } = useLocation()
-  return (
-    <Suspense fallback={<main className="route-fallback"><p role="status">Opening the assessment field guide…</p></main>}>
-      <Assessment key={search} onGoHome={() => navigate('/')} />
-    </Suspense>
-  )
-}
-
-function SiteRoutes() {
+function SiteLayout() {
   const { pathname, search } = useLocation()
   return (
     <>
-      <RouteScroll />
       <RouteErrorBoundary key={`${pathname}${search}`}>
-      <Routes>
-        <Route path="/assessment" element={<AssessmentRoute />} />
-        <Route path="*" element={<App />} />
-      </Routes>
+        <Outlet />
       </RouteErrorBoundary>
+      <RouteEffects />
     </>
   )
 }
 
+const router = createBrowserRouter([{
+  element: <SiteLayout />,
+  hydrateFallbackElement: <main className="route-fallback"><p role="status">Opening the field guide…</p></main>,
+  errorElement: <main className="route-fallback"><h2>Unable to open this screen.</h2><p>Reload to retry the request.</p><a className="button button-accent" href="/">Return home</a></main>,
+  children: [
+    {
+      path: '/assessment',
+      lazy: async () => {
+        const { RedDeadLiftApp } = await loadAssessment()
+        return { Component: function AssessmentRoute() {
+          const navigate = useNavigate()
+          const { search } = useLocation()
+          return <RedDeadLiftApp key={search} onGoHome={() => { void navigate('/', { viewTransition: true }) }} />
+        } }
+      },
+    },
+    { path: '*', element: <App /> },
+  ],
+}])
+
 export default function Site() {
-  return <BrowserRouter><SiteRoutes /></BrowserRouter>
+  return <RouterProvider router={router} />
 }

@@ -27,7 +27,6 @@ import './frontier-assessment.css';
 import highPass from './art/high-pass.webp';
 import redMoon from './art/red-moon.webp';
 import frontier from './art/frontier.webp';
-import squatPoster from './art/movement-squat.webp';
 import rider from './art/rider.webp';
 import riderSmall from './art/rider-480.webp';
 import riderMedium from './art/rider-768.webp';
@@ -61,7 +60,7 @@ export function RedDeadLiftApp({
   getToken?: TokenProvider;
   onGoHome?: () => void;
 } = {}) {
-  const [preferredMovement] = useState(() => {
+  const [preferredMovement, setPreferredMovement] = useState(() => {
     const requested = new URLSearchParams(window.location.search).get('movement');
     return MOVEMENTS_META.find(item => item.id === requested);
   });
@@ -133,6 +132,8 @@ export function RedDeadLiftApp({
   }, []);
   const [accountOpen, setAccountOpen] = useState(false);
   const [cameraCheck, setCameraCheck] = useState(false);
+  const [diagnosticMovement, setDiagnosticMovement] = useState<Movement | null>(null);
+  const [movementChosen, setMovementChosen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [submitError, setSubmitError] = useState('');
 
@@ -148,7 +149,7 @@ export function RedDeadLiftApp({
   const selectedSession = bundle?.screening?.status === 'ready' ? bundle.screening.sessions.find(s => s.movement === movement && s.data_mode === 'real') : undefined;
   const selectedStep = bundle?.screening?.status === 'ready' ? bundle.screening.steps.find(step => step.movement === movement) : undefined;
   const sessionId = selectedSession?.id ?? `${localId}-${movement}`;
-  const canEnterLab = isMovementAllowed(bundle?.safety ?? null, movement);
+  const canEnterLab = movementChosen && isMovementAllowed(bundle?.safety ?? null, movement);
   const requiresSession = bundle?.sourceMode === 'api';
   const hasToken = Boolean(getToken ? getToken() : authToken);
   const allowLive = draft.consent && (bundle?.sourceMode === 'local' || (requiresSession && !!selectedSession && hasToken));
@@ -176,9 +177,15 @@ export function RedDeadLiftApp({
     screeningRequest.current = null;
     if (nextDraft) { draftEdited.current = true; setDraft(nextDraft); }
     setBundle(null);
+    setMovementChosen(false);
     setCompleted(null);
     setUnlocked(1);
     setBusy(false);
+  }
+
+  function openCameraCheck() {
+    setDiagnosticMovement(null);
+    setCameraCheck(true);
   }
 
   function navigate(next: Screen) {
@@ -206,7 +213,8 @@ export function RedDeadLiftApp({
       if (version !== requestVersion.current) return;
       setBundle(res);
       const preferred = preferredMovement && isMovementAllowed(res.safety, preferredMovement.id)
-        ? preferredMovement : MOVEMENTS_META.find(item => isMovementAllowed(res.safety, item.id));
+        ? preferredMovement : undefined;
+      setMovementChosen(Boolean(preferred));
       setMovement(preferred?.id ?? 'squat');
       setView(preferred?.defaultView ?? 'side');
       setUnlocked(2);
@@ -304,7 +312,7 @@ export function RedDeadLiftApp({
                 <img
                   src={rider}
                   srcSet={`${riderSmall} 480w, ${riderMedium} 768w, ${riderLaptop} 1152w, ${rider} 1536w`}
-                  sizes="(max-width: 780px) 100vw, (max-width: 1540px) 64vw, 940px"
+                  sizes="(max-width: 780px) 100vw, 74vw"
                   width={1536}
                   height={1024}
                   alt="Illustration of a rider against a red canyon sunset"
@@ -312,16 +320,20 @@ export function RedDeadLiftApp({
                 />
               </figure>
               <div className="p3-poster-details">
-                <p>Choose an exercise, capture it with your camera, and review measurements calculated by RED DEAD Lift.</p>
+                <p><span className="p3-intro-full">Choose your exercise, check your camera and review the movement measurements. Safety screening comes first.</span><span className="p3-intro-mobile">Screen safely. Capture your form and review your movement.</span></p>
                 <div className="p3-actions">
                   <button type="button" className="p3-btn primary" onClick={() => navigate(1)}>
                     Begin camera assessment <ArrowRight size={16} aria-hidden="true" />
                   </button>
                 </div>
-                <button type="button" className="p3-camera-link" onClick={() => setCameraCheck(true)}>
-                  Check camera setup
-                </button>
-                <button type="button" className="p3-camera-link" onClick={() => setAccountOpen(true)}>Account safety and coaching</button>
+                <div className="p3-poster-secondary">
+                  <button type="button" className="p3-camera-link" onClick={openCameraCheck}>
+                    <ScanLine size={16} aria-hidden="true" /> Camera setup
+                  </button>
+                  <button type="button" className="p3-camera-link" onClick={() => setAccountOpen(true)}>
+                    <ClipboardCheck size={16} aria-hidden="true" /> Account &amp; coaching
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -340,13 +352,10 @@ export function RedDeadLiftApp({
                   <ScanLine className="protocol-icon" size={24} aria-hidden="true" />
                   <h3>Check your framing</h3>
                   <p>Check lighting, camera angle, and whether your whole body is in view.</p>
-                  <button type="button" className="guide-action" onClick={() => setCameraCheck(true)}>Open camera check <ArrowRight size={15} aria-hidden="true" /></button>
+                  <button type="button" className="guide-action" onClick={openCameraCheck}>Open camera check <ArrowRight size={15} aria-hidden="true" /></button>
                 </li>
                 <li>
-                  <picture className="protocol-picture">
-                    <source media="(min-width: 781px)" srcSet={frontier} />
-                    <img className="protocol-art" src={squatPoster} alt="" loading="lazy" decoding="async" />
-                  </picture>
+                  <img className="protocol-art" src={frontier} alt="" loading="lazy" decoding="async" />
                   <Film className="protocol-icon" size={24} aria-hidden="true" />
                   <h3>Review the evidence</h3>
                   <p>Review server-calculated angles and landmarks from your capture.</p>
@@ -356,9 +365,33 @@ export function RedDeadLiftApp({
           </section>
         )}
 
-        {cameraCheck && (
-          <CameraLab allowLive={false} diagnostic movement="squat" view="side"
+        {cameraCheck && !diagnosticMovement && (
+          <section className="p3-screen p3-diagnostic-picker" aria-label="Choose camera setup">
+            <div className="p3-screen-head"><div>
+              <span className="p3-cap p3-gold">Camera field manual</span>
+              <h1>Choose your setup</h1>
+              <p>Select the exercise you intend to assess. This check only previews framing and tracking; do not perform repetitions yet.</p>
+            </div></div>
+            <div className="p3-panel p3-paper">
+              <h2>Recommended camera angle</h2>
+              <div className="p3-diagnostic-options">
+                {MOVEMENTS_META.map(item => <button type="button" key={item.id} onClick={() => setDiagnosticMovement(item.id)}>
+                  <span className="p3-cap">{item.defaultView} view</span>
+                  <strong>{item.title}</strong>
+                  <span>{item.preparation}</span>
+                  <ArrowRight size={18} aria-hidden="true" />
+                </button>)}
+              </div>
+              <button type="button" className="p3-btn" onClick={() => navigate(0)}>← Back to overview</button>
+            </div>
+          </section>
+        )}
+        {cameraCheck && diagnosticMovement && (
+          <CameraLab key={diagnosticMovement} allowLive={false} diagnostic movement={diagnosticMovement}
+            view={MOVEMENTS_META.find(item => item.id === diagnosticMovement)?.defaultView ?? 'side'}
+            onChangeMovement={() => setDiagnosticMovement(null)}
             onPainStop={() => setCameraCheck(false)} onContinueToScreening={() => {
+              setPreferredMovement(MOVEMENTS_META.find(item => item.id === diagnosticMovement));
               navigate(1);
               setDraft(previous => ({ ...previous, consent: false }));
             }} onComplete={() => {}} />
@@ -383,13 +416,14 @@ export function RedDeadLiftApp({
             stage={screen === 2 ? 'safety' : 'movement'}
             safety={bundle.safety}
             sourceMode={bundle.sourceMode}
-            selectedMovement={movement}
+            selectedMovement={movementChosen ? movement : null}
             selectedView={view}
-            screeningStep={selectedStep}
+            screeningStep={movementChosen ? selectedStep : undefined}
             onSelectMovement={(m, defaultView) => {
               setCompleted(null);
               setUnlocked(3);
               setMovement(m);
+              setMovementChosen(true);
               setView(defaultView);
             }}
             onSelectView={(next) => { setCompleted(null); setUnlocked(3); setView(next); }}
