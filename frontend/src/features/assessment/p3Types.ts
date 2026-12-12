@@ -28,6 +28,8 @@ export interface OnboardingDraft {
   age?: number;
   sport: string;
   experienceMonths: number;
+  trainingExperience?: 'none' | 'beginner' | 'intermediate' | 'advanced';
+  activityLevel?: 'sedentary' | 'light' | 'moderate' | 'high' | 'very_high';
   sessionsPerWeek: number;
   fitnessGoals?: string[];
   injuryHistory: string;
@@ -43,6 +45,7 @@ export interface OnboardingDraft {
   painRegions: string[];
   painLevel: number;
   painDurationMinutes?: number;
+  saveDetailedHistory?: boolean;
   consent: boolean;
 }
 
