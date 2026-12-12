@@ -194,11 +194,13 @@ function SignedInSafety({ owner, onSafetyDecision }: { owner: string; onSafetyDe
       if (wantsCoaching) {
         const result = await accountRequest<CoachingResponse>(owner, controller.signal, '/api/coach/session', 'POST', { safety_intake: intake });
         if (!adaptServerSafety(result?.safety) || !result?.decision || typeof result.decision.status !== 'string') throw new Error('Incomplete server safety response.');
+        if (controller.signal.aborted) return;
         setDecision(result.safety);
         setCoaching(result);
       } else {
         const result = await accountRequest<AccountSafetyDecision>(owner, controller.signal, '/api/safety/check', 'POST', intake);
         if (!adaptServerSafety(result)) throw new Error('Incomplete server safety response.');
+        if (controller.signal.aborted) return;
         setDecision(result);
       }
     } catch (error) {
@@ -224,7 +226,7 @@ function SignedInSafety({ owner, onSafetyDecision }: { owner: string; onSafetyDe
           <button type="submit" className="p3-btn" disabled={busy}>Save profile</button>
         </form>
       </details>
-      <form className="p3-panel p3-paper p3-account-form" onSubmit={submitSafety} onChange={event => { setDecision(null); setCoaching(null); const data = new FormData(event.currentTarget); setUrgent(Object.keys(warningSigns).some(key => data.has(key))); }}>
+      <form className="p3-panel p3-paper p3-account-form" onSubmit={submitSafety} onChange={event => { active.current?.abort(); active.current = null; setBusy(false); setDecision(null); setCoaching(null); const data = new FormData(event.currentTarget); setUrgent(Object.keys(warningSigns).some(key => data.has(key))); }}>
         <h2>Server safety screening</h2>
         <label className="p3-field">Is your saved injury history complete?<select name="history" defaultValue="" required><option value="" disabled>Choose an answer</option><option value="yes">Yes, including if I have no injuries to report</option><option value="no">No or unsure</option></select></label>
         <label className="p3-field">Are you experiencing symptoms now?<select name="symptoms" defaultValue="" required><option value="" disabled>Choose an answer</option><option value="no">No</option><option value="yes">Yes</option></select></label>
