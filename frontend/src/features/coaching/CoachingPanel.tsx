@@ -82,7 +82,7 @@ export function CoachingPanel({
   function applySafety(data: BackendCoachResponse) {
     const safe = data.safety?.status === 'eligible' || data.safety?.status === 'caution';
     const permitted = Array.isArray(data.safety?.allowed_movements) && data.safety.allowed_movements.includes(movement);
-    const blocked = data.decision?.status === 'blocked';
+    const blocked = data.decision?.status !== 'available';
     const status = safe && permitted && !blocked ? 'available' : data.safety?.status ? 'hold' : 'unknown';
     setServerSafety(status);
     setGuidanceStatus(data.decision?.status ?? 'unknown');
@@ -110,7 +110,9 @@ export function CoachingPanel({
     };
     window.addEventListener('safemove:voice-cue', urgent);
     window.addEventListener('safemove:voice-stop', stopVoice);
-    return () => { window.removeEventListener('safemove:voice-cue', urgent); window.removeEventListener('safemove:voice-stop', stopVoice); };
+    const onHide = () => { if (document.hidden) stopVoice(); };
+    document.addEventListener('visibilitychange', onHide);
+    return () => { window.removeEventListener('safemove:voice-cue', urgent); window.removeEventListener('safemove:voice-stop', stopVoice); document.removeEventListener('visibilitychange', onHide); };
   }, [stopVoice]);
 
   const fetchCoaching = useCallback(async () => {
@@ -128,6 +130,7 @@ export function CoachingPanel({
     setLoading(true);
     setServerSafety('unknown');
     setGuidanceStatus('');
+    setChatSessionId(null);
     setCoaching(null);
     setStatusNote('');
     const headers = {
@@ -155,11 +158,11 @@ export function CoachingPanel({
         if (!current()) return;
         const safe = data.safety?.status === 'eligible' || data.safety?.status === 'caution';
         const permitted = Array.isArray(data.safety?.allowed_movements) && data.safety.allowed_movements.includes(activeIds.movement);
-        const available = safe && permitted && data.decision?.status !== 'blocked';
+        const available = safe && permitted && data.decision?.status === 'available';
         setServerSafety(available ? 'available' : data.safety?.status ? 'hold' : 'unknown');
         setGuidanceStatus(data.decision?.status ?? 'unknown');
         setResponseToken(currentToken);
-        const trustedGuidance = available && data.decision?.status !== 'insufficient_evidence' && data.decision?.status !== undefined;
+        const trustedGuidance = available && data.source !== 'mock';
         setCoaching({
           title:
             data.source === 'adaption_ai' && trustedGuidance ? 'Adaption AI coaching' : data.source === 'deterministic_fallback' ? 'Rule-based guidance' : data.source === 'mock' ? 'Synthetic provider response' : 'Safety and evidence guidance',
@@ -211,7 +214,12 @@ export function CoachingPanel({
     if (!currentToken) {
       if ('speechSynthesis' in window) {
         window.speechSynthesis.cancel();
-        window.speechSynthesis.speak(new SpeechSynthesisUtterance(fallbackText));
+        const utterance = new SpeechSynthesisUtterance(fallbackText);
+        utterance.lang = 'en';
+        setVoiceBusy(true);
+        const finish = () => { if (voiceRequest.current === controller) setVoiceBusy(false); };
+        utterance.onend = finish; utterance.onerror = finish;
+        window.speechSynthesis.speak(utterance);
       }
       setVoiceText(fallbackText);
       return;
@@ -262,7 +270,9 @@ export function CoachingPanel({
         }
         if ('speechSynthesis' in window) {
           window.speechSynthesis.cancel();
-          window.speechSynthesis.speak(new SpeechSynthesisUtterance(spoken));
+          const utterance = new SpeechSynthesisUtterance(spoken);
+          utterance.lang = language === 'es' ? 'es' : 'en';
+          window.speechSynthesis.speak(utterance);
         } else { setStatusNote('Audio playback is unavailable on this device. The summary is shown as text.'); }
       } else { setStatusNote('Voice service is unavailable. You can still read the summary.'); }
     } catch {
