@@ -320,16 +320,20 @@ export function RedDeadLiftApp({
                 />
               </figure>
               <div className="p3-poster-details">
-                <p>Choose your exercise, check your camera and review the movement measurements. Safety screening comes first.</p>
+                <p><span className="p3-intro-full">Choose your exercise, check your camera and review the movement measurements. Safety screening comes first.</span><span className="p3-intro-mobile">Screen safely. Capture your movement. Review the evidence.</span></p>
                 <div className="p3-actions">
                   <button type="button" className="p3-btn primary" onClick={() => navigate(1)}>
                     Begin camera assessment <ArrowRight size={16} aria-hidden="true" />
                   </button>
                 </div>
-                <button type="button" className="p3-camera-link" onClick={openCameraCheck}>
-                  Check camera setup
-                </button>
-                <button type="button" className="p3-camera-link" onClick={() => setAccountOpen(true)}>Account safety and coaching</button>
+                <div className="p3-poster-secondary">
+                  <button type="button" className="p3-camera-link" onClick={openCameraCheck}>
+                    <ScanLine size={16} aria-hidden="true" /> Camera setup
+                  </button>
+                  <button type="button" className="p3-camera-link" onClick={() => setAccountOpen(true)}>
+                    <ClipboardCheck size={16} aria-hidden="true" /> Account &amp; coaching
+                  </button>
+                </div>
               </div>
             </div>
 
