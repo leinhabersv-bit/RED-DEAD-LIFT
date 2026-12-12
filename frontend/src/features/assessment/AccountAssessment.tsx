@@ -1,9 +1,9 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { getConfiguredAuthService, type AuthState } from '../../services/auth.ts';
 import { ProgressPanel } from '../dashboard/ProgressPanel.tsx';
-import type { TokenProvider } from './p3Api.ts';
+import { adaptServerSafety, type TokenProvider } from './p3Api.ts';
 import type { SafetyDecision } from '../../types/contracts.ts';
-import { toContractSafetyDecision, type AccountSafetyDecision } from '../coaching/p4Logic.ts';
+import type { AccountSafetyDecision } from '../coaching/p4Logic.ts';
 
 const auth = getConfiguredAuthService;
 const warningSigns = {
@@ -19,16 +19,23 @@ interface CoachingResponse {
   safety: AccountSafetyDecision;
 }
 
-async function accountRequest<T>(path: string, method: string, payload?: unknown): Promise<T> {
+async function accountRequest<T>(owner: string, signal: AbortSignal, path: string, method: string, payload?: unknown): Promise<T> {
+  const assertOwner = async () => {
+    const state = await auth().getSession();
+    if (signal.aborted || state.status !== 'authenticated' || state.userId !== owner) throw new Error('Account session changed. Sign in again.');
+  };
+  await assertOwner();
   const token = await auth().getAccessToken();
+  await assertOwner();
   if (!token) throw new Error('Sign in again to continue.');
   const options = {
     method,
     headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
     body: payload === undefined ? undefined : JSON.stringify(payload),
-    signal: AbortSignal.timeout(12000),
+    signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]),
   };
   let response = await fetch(path, options);
+  await assertOwner();
   if (path === '/api/profile' && method === 'POST' && response.status === 409) {
     // Updating training fields must not clear saved goals from another screen.
     const patch = { ...(payload as Record<string, unknown>) };
@@ -45,7 +52,9 @@ async function accountRequest<T>(path: string, method: string, payload?: unknown
     }[response.status] ?? 'The account service could not complete the request.';
     throw new Error(message);
   }
-  return response.json() as Promise<T>;
+  const result = await response.json() as T;
+  await assertOwner();
+  return result;
 }
 
 export function AccountAssessment({
@@ -113,7 +122,7 @@ export function AccountAssessment({
               <button type="button" className="p3-choice-btn" aria-pressed={tab === 'safety'} onClick={() => setTab('safety')}>Profile &amp; safety</button>
               <button type="button" className="p3-choice-btn" aria-pressed={tab === 'progress'} onClick={() => setTab('progress')}>Progress &amp; recovery</button>
             </div><button type="button" className="p3-btn p4-signout" onClick={() => { setNote(''); void auth().logout(); }}>Sign out</button></div>
-            {tab === 'safety' ? <SignedInSafety key={account.userId} onSafetyDecision={onSafetyDecision} /> : <ProgressPanel key={account.userId} getToken={getToken} />}
+            {tab === 'safety' ? <SignedInSafety key={account.userId} owner={account.userId} onSafetyDecision={onSafetyDecision} /> : <ProgressPanel key={account.userId} getToken={getToken} />}
           </>
         ) : (
           <form className="p3-panel p3-paper p3-account-form" onSubmit={signIn}>
@@ -130,20 +139,26 @@ export function AccountAssessment({
   );
 }
 
-function SignedInSafety({ onSafetyDecision }: { onSafetyDecision?: (decision: SafetyDecision) => void }) {
+function SignedInSafety({ owner, onSafetyDecision }: { owner: string; onSafetyDecision?: (decision: SafetyDecision) => void }) {
   const [decision, setDecision] = useState<AccountSafetyDecision | null>(null);
   const [coaching, setCoaching] = useState<CoachingResponse | null>(null);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
+  const [urgent, setUrgent] = useState(false);
+  const active = useRef<AbortController | null>(null);
+  useEffect(() => () => { active.current?.abort(); active.current = null; }, []);
+  function begin() { if (active.current) return null; const controller = new AbortController(); active.current = controller; setBusy(true); return controller; }
+  function finish(controller: AbortController) { if (active.current === controller) { active.current = null; setBusy(false); } }
 
   async function saveProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    setBusy(true);
+    const controller = begin();
+    if (!controller) return;
     setDecision(null);
     setCoaching(null);
     try {
-      await accountRequest('/api/profile', 'POST', {
+      await accountRequest(owner, controller.signal, '/api/profile', 'POST', {
         age: Number(form.get('age')),
         classification: form.get('classification'),
         activity_level: form.get('activity'),
@@ -154,9 +169,9 @@ function SignedInSafety({ onSafetyDecision }: { onSafetyDecision?: (decision: Sa
       });
       setNote('Profile saved.');
     } catch (error) {
-      setNote((error as Error).message);
+      if (!controller.signal.aborted) setNote((error as Error).message);
     } finally {
-      setBusy(false);
+      finish(controller);
     }
   }
 
@@ -164,7 +179,8 @@ function SignedInSafety({ onSafetyDecision }: { onSafetyDecision?: (decision: Sa
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const wantsCoaching = (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'coaching';
-    setBusy(true);
+    const controller = begin();
+    if (!controller) return;
     setNote('');
     setDecision(null);
     setCoaching(null);
@@ -176,20 +192,19 @@ function SignedInSafety({ onSafetyDecision }: { onSafetyDecision?: (decision: Sa
     };
     try {
       if (wantsCoaching) {
-        const result = await accountRequest<CoachingResponse>('/api/coach/session', 'POST', { safety_intake: intake });
+        const result = await accountRequest<CoachingResponse>(owner, controller.signal, '/api/coach/session', 'POST', { safety_intake: intake });
+        if (!adaptServerSafety(result?.safety) || !result?.decision || typeof result.decision.status !== 'string') throw new Error('Incomplete server safety response.');
         setDecision(result.safety);
         setCoaching(result);
       } else {
-        const result = await accountRequest<AccountSafetyDecision>('/api/safety/check', 'POST', intake);
+        const result = await accountRequest<AccountSafetyDecision>(owner, controller.signal, '/api/safety/check', 'POST', intake);
+        if (!adaptServerSafety(result)) throw new Error('Incomplete server safety response.');
         setDecision(result);
-        if ((result.status === 'eligible' || result.status === 'caution') && onSafetyDecision) {
-          onSafetyDecision(toContractSafetyDecision(result));
-        }
       }
     } catch (error) {
-      setNote((error as Error).message);
+      if (!controller.signal.aborted) setNote((error as Error).message);
     } finally {
-      setBusy(false);
+      finish(controller);
     }
   }
 
@@ -209,7 +224,7 @@ function SignedInSafety({ onSafetyDecision }: { onSafetyDecision?: (decision: Sa
           <button type="submit" className="p3-btn" disabled={busy}>Save profile</button>
         </form>
       </details>
-      <form className="p3-panel p3-paper p3-account-form" onSubmit={submitSafety}>
+      <form className="p3-panel p3-paper p3-account-form" onSubmit={submitSafety} onChange={event => { setDecision(null); setCoaching(null); const data = new FormData(event.currentTarget); setUrgent(Object.keys(warningSigns).some(key => data.has(key))); }}>
         <h2>Server safety screening</h2>
         <label className="p3-field">Is your saved injury history complete?<select name="history" defaultValue="" required><option value="" disabled>Choose an answer</option><option value="yes">Yes, including if I have no injuries to report</option><option value="no">No or unsure</option></select></label>
         <label className="p3-field">Are you experiencing symptoms now?<select name="symptoms" defaultValue="" required><option value="" disabled>Choose an answer</option><option value="no">No</option><option value="yes">Yes</option></select></label>
@@ -219,6 +234,7 @@ function SignedInSafety({ onSafetyDecision }: { onSafetyDecision?: (decision: Sa
           {Object.entries(warningSigns).map(([key, label]) => <label className="p3-check" key={key}><input name={key} type="checkbox" />{label}</label>)}
           <label className="p3-check"><input type="checkbox" required />I reviewed every warning sign above.</label>
         </fieldset>
+        {urgent && <p role="alert" className="p3-callout danger">Stop physical testing and seek immediate medical evaluation. Do not wait for a server response.</p>}
         <div className="p3-actions">
           <button type="submit" className="p3-btn primary" disabled={busy}>Run server safety check</button>
           <button type="submit" className="p3-btn" value="coaching" disabled={busy}>Check coaching availability</button>
@@ -230,14 +246,14 @@ function SignedInSafety({ onSafetyDecision }: { onSafetyDecision?: (decision: Sa
         <h2>{decision.status === 'urgent' ? 'Stop the assessment' : decision.status === 'consult' ? 'Consult before continuing' : 'Screening result'}</h2>
         <p>{decision.explanation}</p>
         {decision.escalation_message && <p>{decision.escalation_message}</p>}
-        {decision.allowed_movements.length > 0 && <p>Permitted movements · {decision.allowed_movements.join(', ')}</p>}
+        {(adaptServerSafety(decision)?.permitted_movements.length ?? 0) > 0 && <p>Permitted movements · {adaptServerSafety(decision)?.permitted_movements.join(', ')}</p>}
         {coaching && <p>{coaching.decision.status === 'insufficient_evidence' ? 'Personalized coaching needs movement findings from a connected analysis service.' : coaching.decision.message}</p>}
-        {onSafetyDecision && (decision.status === 'eligible' || decision.status === 'caution') && (
+        {onSafetyDecision && !urgent && (adaptServerSafety(decision)?.permitted_movements.length ?? 0) > 0 && (
           <div className="p3-actions">
             <button
               type="button"
               className="p3-btn primary"
-              onClick={() => onSafetyDecision(toContractSafetyDecision(decision))}
+              onClick={() => { const adapted = adaptServerSafety(decision); if (adapted?.permitted_movements.length) onSafetyDecision(adapted); }}
             >
               Continue to assessment and camera consent →
             </button>
