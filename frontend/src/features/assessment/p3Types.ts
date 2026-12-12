@@ -42,6 +42,7 @@ export interface OnboardingDraft {
   worsening: boolean;
   urgentSymptoms: boolean;
   redFlags?: RedFlagChecks;
+  redFlagsReviewed?: boolean;
   painRegions: string[];
   painLevel: number;
   painDurationMinutes?: number;
