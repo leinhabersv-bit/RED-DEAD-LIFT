@@ -70,6 +70,9 @@ export function RedDeadLiftApp({
   const [draft, setDraft] = useState<OnboardingDraft>(INITIAL_DRAFT);
   const draftEdited = useRef(false);
   const [authToken, setAuthToken] = useState<string | null>(null);
+  const [authReady, setAuthReady] = useState(Boolean(getToken));
+  const [authIssue, setAuthIssue] = useState('');
+  const authReadyRef = useRef(Boolean(getToken));
   const authTokenRef = useRef<string | null>(null);
   const accountOwner = useRef<string | null>(null);
   const readAuthToken = useCallback(() => authTokenRef.current, []);
@@ -87,6 +90,12 @@ export function RedDeadLiftApp({
         const revision = ++authRevision;
         clearTimeout(pendingAuth);
         const nextOwner = state.status === 'authenticated' ? state.userId : null;
+        if (!getToken) {
+          const ready = state.status === 'anonymous' || state.status === 'disabled';
+          authReadyRef.current = ready;
+          setAuthReady(ready);
+          setAuthIssue(ready || state.status === 'authenticated' ? '' : 'Account status could not be verified. Reopen Account & coaching to reconnect.');
+        }
         if (accountOwner.current !== nextOwner) {
           accountOwner.current = nextOwner;
           authTokenRef.current = null;
@@ -118,6 +127,7 @@ export function RedDeadLiftApp({
           void auth.getAccessToken().then((token) => {
             if (!mounted || revision !== authRevision) return;
             authTokenRef.current = token;
+            if (!getToken) { authReadyRef.current = Boolean(token); setAuthReady(Boolean(token)); setAuthIssue(token ? '' : 'Your account session could not be verified. Sign in again before screening.'); }
             if (mounted) {
               setAuthToken(token);
               if (token) {
@@ -129,7 +139,7 @@ export function RedDeadLiftApp({
                     classification: profile.classification,
                     sport: profile.primary_sport ?? prev.sport,
                     sessionsPerWeek: profile.training_days_per_week,
-                    fitnessGoals: profile.fitness_goals.length ? profile.fitness_goals : prev.fitnessGoals,
+                    fitnessGoals: profile.fitness_goals,
                   }));
                 });
               }
@@ -138,12 +148,14 @@ export function RedDeadLiftApp({
             if (mounted && revision === authRevision) {
               authTokenRef.current = null;
               setAuthToken(null);
+              if (!getToken) { authReadyRef.current = false; setAuthReady(false); setAuthIssue('Unable to verify your account session. Sign in again.'); }
             }
           });
         }, 0);
       });
     } catch {
-      // Auth service disabled in local/mock mode
+      // An unexpected account initialization failure is not an anonymous session.
+      if (!getToken) { authReadyRef.current = false; setAuthReady(false); setAuthIssue('Account initialization failed. Reopen Account & coaching to reconnect.'); }
     }
     return () => {
       mounted = false;
@@ -175,7 +187,7 @@ export function RedDeadLiftApp({
   const canEnterLab = movementChosen && isMovementAllowed(bundle?.safety ?? null, movement);
   const requiresSession = bundle?.sourceMode === 'api';
   const hasToken = Boolean(getToken ? getToken() : authToken);
-  const allowLive = draft.consent && (bundle?.sourceMode === 'local' || (requiresSession && !!selectedSession && hasToken));
+  const allowLive = authReady && draft.consent && (bundle?.sourceMode === 'local' ? !hasToken : requiresSession && !!selectedSession && hasToken);
 
   const reviewSafetyIntake = useMemo(() => toBackendSafetyIntake(draft), [draft]);
   const mainRef = useRef<HTMLElement>(null);
@@ -219,7 +231,7 @@ export function RedDeadLiftApp({
       invalidateAssessment();
       setSubmitError('');
     }
-    if (next === 4 && !canEnterLab) return;
+    if (next === 4 && (!canEnterLab || !allowLive)) return;
     if (next === 4 && screen !== 4) { setCompleted(null); setUnlocked(4); }
     setScreen(next);
   }
@@ -239,6 +251,13 @@ export function RedDeadLiftApp({
       setScreen(2);
     }
     try {
+      if (!getToken && !authReadyRef.current) {
+        if (immediate.status === 'urgent' || immediate.status === 'consult') {
+          setBundle({ safety: immediate, screening: null, sourceMode: 'local', reportingNote: 'Safety stop applied. Account reporting is unavailable until your session is verified.' });
+          setUnlocked(2); setScreen(2); return;
+        }
+        throw new Error('Account session is not verified. Reconnect through Account & coaching before screening.');
+      }
       const res = await submitOnboardingAndSafety(nextDraft, effectiveGetToken, request.signal);
       if (version !== requestVersion.current) return;
       setBundle(res);
@@ -429,11 +448,11 @@ export function RedDeadLiftApp({
         )}
 
         {screen === 1 && preferredMovement && <p className="p3-intake-target">Selected exercise · <strong>{preferredMovement.title}</strong></p>}
-        {screen === 1 && (
+        {screen === 1 && !accountOpen && !cameraCheck && (
           <OnboardingFlow
             draft={draft}
             busy={busy}
-            error={submitError}
+            error={submitError || authIssue}
             substep={onboardingStep}
             onSubstepChange={setOnboardingStep}
             onChange={invalidateAssessment}
@@ -442,7 +461,7 @@ export function RedDeadLiftApp({
           />
         )}
 
-        {(screen === 2 || screen === 3) && bundle && (
+        {(screen === 2 || screen === 3) && !accountOpen && !cameraCheck && bundle && (
           <SafetyAndMovements
             stage={screen === 2 ? 'safety' : 'movement'}
             safety={bundle.safety}
@@ -461,10 +480,11 @@ export function RedDeadLiftApp({
             onSelectView={(next) => { setCompleted(null); setUnlocked(3); setView(next); }}
             onBack={() => navigate(screen === 2 ? 1 : 2)}
             onProceed={() => {
+              if (!authReady) return;
               if (screen === 2) {
                 setUnlocked(prev => prev < 3 ? 3 : prev);
                 setScreen(3);
-              } else if (canEnterLab) {
+              } else if (canEnterLab && allowLive) {
                 setUnlocked(prev => prev < 4 ? 4 : prev);
                 setScreen(4);
               }
@@ -472,8 +492,9 @@ export function RedDeadLiftApp({
           />
         )}
 
-        {screen === 4 && bundle && canEnterLab && (
+        {screen === 4 && !accountOpen && !cameraCheck && bundle && canEnterLab && (
           <CameraLab
+            key={`${sessionId}-${view}`}
             allowLive={allowLive}
             requiresSession={requiresSession}
             getToken={effectiveGetToken}
@@ -533,7 +554,7 @@ export function RedDeadLiftApp({
           />
         )}
 
-        {screen === 5 && completed && (
+        {screen === 5 && !accountOpen && !cameraCheck && completed && (
           <EvidenceReport
             assessmentId={completed.assessmentId}
             sessionId={completed.sessionId}
