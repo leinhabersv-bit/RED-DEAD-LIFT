@@ -13,9 +13,9 @@ export function BodyPainMap({ selectedRegion, selectedRegions, onSelectRegion }:
     const visibleRegions = BODY_REGIONS.filter(item => item.view === "both" || item.view === view);
 
     return (
-        <div className="sm-bodymap-wrap" aria-label="Interactive anatomical pain map">
+        <div className="sm-bodymap-wrap p4-anatomy" aria-label="Interactive anatomical pain map">
             <div className="sm-bodymap-stage">
-                <div className="sm-pill-group" style={{ width: "100%", justifyContent: "center" }}>
+                <div className="sm-pill-group p4-map-toggle">
                     <button
                         type="button"
                         className={`sm-chip ${view === "front" ? "sm-chip--active" : ""}`}
@@ -38,29 +38,18 @@ export function BodyPainMap({ selectedRegion, selectedRegions, onSelectRegion }:
                     viewBox="0 0 140 206"
                     width="136"
                     height="200"
-                    role="img"
+                    role="group"
                     aria-label={`${view} anatomical body map`}
                 >
-                    {/* Frontier parchment silhouette */}
-                    <circle cx="70" cy="18" r="12" fill="#e8d4b4" stroke="#8c6239" strokeWidth="1.5" />
-                    <path
-                        d="M50 42 L90 42 L96 98 L88 190 L76 190 L72 118 L68 118 L64 190 L52 190 L44 98 Z"
-                        fill="#e8d4b4"
-                        stroke="#8c6239"
-                        strokeWidth="1.5"
-                    />
-                    <path
-                        d="M46 44 L28 96 L36 100 L50 62"
-                        fill="#e8d4b4"
-                        stroke="#8c6239"
-                        strokeWidth="1.4"
-                    />
-                    <path
-                        d="M94 44 L112 96 L104 100 L90 62"
-                        fill="#e8d4b4"
-                        stroke="#8c6239"
-                        strokeWidth="1.4"
-                    />
+                    {/* Stylized anatomical outline. Markers retain the original region coordinates. */}
+                    <g fill="#c7aa83" stroke="#5f4431" strokeWidth="1.25" strokeLinejoin="round">
+                        <ellipse cx="70" cy="18" rx="11" ry="13" />
+                        <path d="M64 30 63 37 49 42 Q43 44 40 52 L29 77 21 101 Q19 106 24 108 L30 105 39 82 49 64 48 84 51 103 47 138 47 151 50 184 47 196 Q47 200 57 199 L63 195 65 165 65 145 70 118 75 145 75 165 77 195 83 199 Q93 200 93 196 L90 184 93 151 93 138 89 103 92 84 91 64 101 82 110 105 116 108 Q121 106 119 101 L111 77 100 52 Q97 44 91 42 L77 37 76 30Z" />
+                    </g>
+                    <g fill="none" stroke="#806345" strokeWidth="1" opacity=".8" pointerEvents="none">
+                        {view === "front" ? <path d="M70 44V83 M52 54Q60 48 70 53Q80 48 88 54 M52 77Q60 83 70 79Q80 83 88 77 M54 97Q62 104 70 104Q78 104 86 97 M54 114 56 138 M86 114 84 138 M55 154 57 180 M85 154 83 180" /> :
+                            <path d="M70 41V106 M52 49 60 68 70 72 80 68 88 49 M52 91Q70 83 88 91 M55 111 56 139 M85 111 84 139 M55 154 57 180 M85 154 83 180" />}
+                    </g>
 
                     {/* Clickable anatomical markers */}
                     {visibleRegions.map(item => {
@@ -82,11 +71,12 @@ export function BodyPainMap({ selectedRegion, selectedRegions, onSelectRegion }:
                                     }
                                 }}
                             >
+                                <circle cx={view === "front" ? 140 - item.cx : item.cx} cy={item.cy} r={10} fill="transparent" />
                                 <circle
-                                    cx={item.cx}
+                                    cx={view === "front" ? 140 - item.cx : item.cx}
                                     cy={item.cy}
-                                    r={isSelected ? 8 : 6}
-                                    fill={isSelected ? "#922c20" : "#fff8e7"}
+                                    r={isSelected ? 7 : 5}
+                                    fill={isSelected ? "#a91e20" : "#f4e8d0"}
                                     stroke={isSelected ? "#2e1912" : "#922c20"}
                                     strokeWidth="2"
                                 />
@@ -98,7 +88,7 @@ export function BodyPainMap({ selectedRegion, selectedRegions, onSelectRegion }:
             </div>
 
             <div className="sm-subsection">
-                <span className="sm-kpi-label">PAIN-MAP · Where does it hurt?</span>
+                <span className="sm-kpi-label">Select discomfort locations</span>
                 <div className="sm-chip-grid">
                     {visibleRegions.map(item => {
                         const isSelected =
@@ -111,7 +101,7 @@ export function BodyPainMap({ selectedRegion, selectedRegions, onSelectRegion }:
                                 aria-pressed={isSelected}
                                 onClick={() => onSelectRegion(item.region, item.side)}
                             >
-                                {item.label}
+                                {item.region}
                             </button>
                         );
                     })}
