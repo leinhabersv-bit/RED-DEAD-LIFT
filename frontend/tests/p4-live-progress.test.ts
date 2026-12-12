@@ -20,3 +20,15 @@ test('new body-map regions retain the existing backend region vocabulary', () =>
   assert.equal(mapBodyRegion('Right shoulder'), 'shoulder');
   assert.equal(mapBodyRegion('Lower back'), 'lower_back');
 });
+
+
+test('measurement date and comparison limitations are retained', () => {
+  const data = { movement_trends: [{ movement: 'squat', latest_comparison: { limitations: ['Different camera view'] }, points: [
+    { session_id: 'a', completed_at: '2026-12-12T10:00:00Z', measured_at: '2026-12-01T10:00:00Z', comparable_score: 70, comparison_status: 'baseline' },
+    { session_id: 'b', completed_at: '2026-12-04T10:00:00Z', comparable_score: null, comparison_status: 'incompatible' },
+  ] }] };
+  const [trend] = parseLiveProgress(data);
+  assert.equal(trend.points[0].date, '2026-12-01T10:00:00Z');
+  assert.equal(trend.points[1].score, null);
+  assert.deepEqual(trend.limitations, ['Different camera view']);
+});
