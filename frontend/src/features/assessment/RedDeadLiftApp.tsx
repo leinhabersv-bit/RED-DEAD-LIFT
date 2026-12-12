@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, ClipboardCheck, Dumbbell, Film, ScanLine } from 'lucide-react';
 import type { Movement } from '../../types/contracts.ts';
 import { getConfiguredAuthService } from '../../services/auth.ts';
@@ -71,6 +71,7 @@ export function RedDeadLiftApp({
   const draftEdited = useRef(false);
   const [authToken, setAuthToken] = useState<string | null>(null);
   const authTokenRef = useRef<string | null>(null);
+  const accountOwner = useRef<string | null>(null);
   const readAuthToken = useCallback(() => authTokenRef.current, []);
   const effectiveGetToken: TokenProvider = getToken ?? readAuthToken;
 
@@ -85,6 +86,28 @@ export function RedDeadLiftApp({
       unsubAuth = auth.onAuthStateChange((state) => {
         const revision = ++authRevision;
         clearTimeout(pendingAuth);
+        const nextOwner = state.status === 'authenticated' ? state.userId : null;
+        if (accountOwner.current !== nextOwner) {
+          accountOwner.current = nextOwner;
+          authTokenRef.current = null;
+          setAuthToken(null);
+          requestVersion.current += 1;
+          screeningRequest.current?.abort();
+          screeningRequest.current = null;
+          draftEdited.current = false;
+          setDraft({ ...INITIAL_DRAFT, painRegions: [] });
+          setBundle(null);
+          setCompleted(null);
+          setMovementChosen(false);
+          setCameraCheck(false);
+          setDiagnosticMovement(null);
+          setBusy(false);
+          setSubmitError('');
+          setOnboardingStep(1);
+          setLocalId(makeLocalId());
+          setUnlocked(0);
+          setScreen(0);
+        }
         if (state.status !== 'authenticated') {
           authTokenRef.current = null;
           if (mounted) setAuthToken(null);
@@ -154,6 +177,7 @@ export function RedDeadLiftApp({
   const hasToken = Boolean(getToken ? getToken() : authToken);
   const allowLive = draft.consent && (bundle?.sourceMode === 'local' || (requiresSession && !!selectedSession && hasToken));
 
+  const reviewSafetyIntake = useMemo(() => toBackendSafetyIntake(draft), [draft]);
   const mainRef = useRef<HTMLElement>(null);
   const chapter = accountOpen ? 'account' : cameraCheck ? 'camera' : screen;
   const previousChapter = useRef(chapter);
@@ -259,7 +283,7 @@ export function RedDeadLiftApp({
             <strong className="p3-gold">Movement screening prototype.</strong>{' '}
             No diagnosis or return-to-sport clearance.
           </span>
-          <span>Camera video stays on your device.</span>
+          <span>Video stays on-device; selected joint coordinates are sent for measurement.</span>
         </div>
       </div>
 
@@ -417,6 +441,7 @@ export function RedDeadLiftApp({
             stage={screen === 2 ? 'safety' : 'movement'}
             safety={bundle.safety}
             sourceMode={bundle.sourceMode}
+            reportingNote={bundle.reportingNote}
             selectedMovement={movementChosen ? movement : null}
             selectedView={view}
             screeningStep={movementChosen ? selectedStep : undefined}
@@ -450,7 +475,13 @@ export function RedDeadLiftApp({
             view={view}
             onChangeMovement={() => navigate(3)}
             onPainStop={() => {
-              void persistDiscomfortStop(effectiveGetToken);
+              const owner = accountOwner.current;
+              const version = ++requestVersion.current;
+              void persistDiscomfortStop(effectiveGetToken).then(status => {
+                if (accountOwner.current !== owner || requestVersion.current !== version) return;
+                const note = status === 'accepted' ? 'Server safety hold received; persistent alert storage is not independently confirmed.' : status === 'local' ? 'Safety stop applied locally; no signed-in account.' : 'Server safety hold not confirmed. Do not resume until a fresh safety check.';
+                setBundle(previous => previous?.safety.id === 'local-pain-stop' ? { ...previous, reportingNote: note } : previous);
+              });
               setCompleted(null);
               draftEdited.current = true;
               setDraft(prev => ({ ...prev, consent: false, clearanceStatus: 'unknown' }));
@@ -483,6 +514,7 @@ export function RedDeadLiftApp({
                 },
                 screening: null,
                 sourceMode: 'local',
+                reportingNote: 'Local safety stop applied. Checking server acknowledgement…',
               });
               setUnlocked(2);
               setScreen(2);
@@ -500,10 +532,10 @@ export function RedDeadLiftApp({
             assessmentId={completed.assessmentId}
             sessionId={completed.sessionId}
             result={completed}
-            safetyIntake={toBackendSafetyIntake(draft)}
+            safetyIntake={reviewSafetyIntake}
             getToken={effectiveGetToken}
             onChangeMovement={() => navigate(3)}
-            onReassess={() => { setCompleted(null); setUnlocked(4); setScreen(4); }}
+            onReassess={() => { setPreferredMovement(MOVEMENTS_META.find(item => item.id === movement)); invalidateAssessment({ ...draft, consent: false }); setOnboardingStep(1); setScreen(1); }}
           />
         )}
       </main>
