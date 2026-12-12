@@ -25,7 +25,7 @@ interface BackendCoachResponse {
   explanations?: Array<{ finding_code: string; practice_id: string; text: string }>;
   recommendations?: BackendCoachRecommendation[];
   decision?: { message?: string; status?: string; reason_code?: string };
-  safety?: { status?: string; allowed_movements?: string[]; escalation_message?: string | null };
+  safety?: { status?: string; allowed_movements?: string[]; restricted_movements?: string[]; escalation_message?: string | null };
   provider?: { state?: string; reason?: string };
 }
 
@@ -71,6 +71,7 @@ export function CoachingPanel({
   const [transcript, setTranscript] = useState<VoiceTranscriptEntry[]>([]);
   const [voiceOptIn, setVoiceOptIn] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const speechRef = useRef<SpeechSynthesisUtterance | null>(null);
   const voiceRequest = useRef<AbortController | null>(null);
   const chatRequest = useRef<AbortController | null>(null);
   const [chatSessionId, setChatSessionId] = useState<string | null>(null);
@@ -81,7 +82,7 @@ export function CoachingPanel({
   const hold = responseToken !== token || serverSafety !== 'available';
   function applySafety(data: BackendCoachResponse) {
     const safe = data.safety?.status === 'eligible' || data.safety?.status === 'caution';
-    const permitted = Array.isArray(data.safety?.allowed_movements) && data.safety.allowed_movements.includes(movement);
+    const permitted = Array.isArray(data.safety?.allowed_movements) && data.safety.allowed_movements.includes(movement) && !data.safety.restricted_movements?.includes(movement);
     const blocked = data.decision?.status !== 'available';
     const status = safe && permitted && !blocked ? 'available' : data.safety?.status ? 'hold' : 'unknown';
     setServerSafety(status);
@@ -93,6 +94,7 @@ export function CoachingPanel({
     voiceRequest.current?.abort();
     audioRef.current?.pause();
     audioRef.current = null;
+    speechRef.current = null;
     if ('speechSynthesis' in window) window.speechSynthesis.cancel();
     setVoiceBusy(false);
   }, []);
@@ -106,7 +108,7 @@ export function CoachingPanel({
   useEffect(() => {
     const urgent = (event: Event) => {
       if ((event as CustomEvent<{ priority?: string }>).detail?.priority !== 'urgent') return;
-      voiceRequest.current?.abort(); audioRef.current?.pause(); audioRef.current = null; setVoiceBusy(false);
+      voiceRequest.current?.abort(); audioRef.current?.pause(); audioRef.current = null; speechRef.current = null; setVoiceBusy(false);
     };
     window.addEventListener('safemove:voice-cue', urgent);
     window.addEventListener('safemove:voice-stop', stopVoice);
@@ -157,7 +159,7 @@ export function CoachingPanel({
         const data = (await res.json()) as BackendCoachResponse;
         if (!current()) return;
         const safe = data.safety?.status === 'eligible' || data.safety?.status === 'caution';
-        const permitted = Array.isArray(data.safety?.allowed_movements) && data.safety.allowed_movements.includes(activeIds.movement);
+        const permitted = Array.isArray(data.safety?.allowed_movements) && data.safety.allowed_movements.includes(activeIds.movement) && !data.safety.restricted_movements?.includes(activeIds.movement);
         const available = safe && permitted && data.decision?.status === 'available';
         setServerSafety(available ? 'available' : data.safety?.status ? 'hold' : 'unknown');
         setGuidanceStatus(data.decision?.status ?? 'unknown');
@@ -217,7 +219,8 @@ export function CoachingPanel({
         const utterance = new SpeechSynthesisUtterance(fallbackText);
         utterance.lang = 'en';
         setVoiceBusy(true);
-        const finish = () => { if (voiceRequest.current === controller) setVoiceBusy(false); };
+        speechRef.current = utterance;
+        const finish = () => { if (speechRef.current === utterance) { speechRef.current = null; setVoiceBusy(false); } };
         utterance.onend = finish; utterance.onerror = finish;
         window.speechSynthesis.speak(utterance);
       }
@@ -272,13 +275,16 @@ export function CoachingPanel({
           window.speechSynthesis.cancel();
           const utterance = new SpeechSynthesisUtterance(spoken);
           utterance.lang = language === 'es' ? 'es' : 'en';
+          speechRef.current = utterance;
+          const finish = () => { if (speechRef.current === utterance) { speechRef.current = null; setVoiceBusy(false); } };
+          utterance.onend = finish; utterance.onerror = finish;
           window.speechSynthesis.speak(utterance);
         } else { setStatusNote('Audio playback is unavailable on this device. The summary is shown as text.'); }
       } else { setStatusNote('Voice service is unavailable. You can still read the summary.'); }
     } catch {
       if (!controller.signal.aborted) { audioRef.current?.pause(); audioRef.current = null; setStatusNote('Voice playback could not start. You can still read the summary.'); }
     } finally {
-      if (voiceRequest.current === controller && !audioRef.current) setVoiceBusy(false);
+      if (voiceRequest.current === controller && !audioRef.current && !speechRef.current) setVoiceBusy(false);
     }
   }
 
@@ -327,7 +333,7 @@ export function CoachingPanel({
         else setTranscript(prev => [...prev, entry('system', res.status === 401 ? 'Sign in again to continue.' : 'Coach chat is temporarily unavailable.', 'Service status')]);
       }
     } catch {
-      if (!controller.signal.aborted) setTranscript(prev => [...prev, entry('system', 'Unable to reach coach chat.', 'Service status')]);
+      if (!controller.signal.aborted && getToken?.() === currentToken) setTranscript(prev => [...prev, entry('system', 'Unable to reach coach chat.', 'Service status')]);
     } finally {
       if (chatRequest.current === controller) setChatBusy(false);
     }
