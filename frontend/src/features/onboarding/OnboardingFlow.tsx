@@ -196,15 +196,13 @@ export function OnboardingFlow({
                 />
               </div>
               <div className="p3-field">
-                <label htmlFor="p3-freq">Weekly Sessions</label>
+                <label htmlFor="p3-freq">Training days per week</label>
                 <select
                   id="p3-freq"
                   value={draft.sessionsPerWeek}
                   onChange={(e) => patch('sessionsPerWeek', Number(e.target.value))}
                 >
-                  <option value={1}>Occasional (0–1 days/week)</option>
-                  <option value={2}>Moderate (2–3 days/week)</option>
-                  <option value={5}>High (4+ days/week)</option>
+                  {Array.from({ length: 8 }, (_, days) => <option key={days} value={days}>{days} {days === 1 ? 'day' : 'days'} per week</option>)}
                 </select>
               </div>
             </div>
