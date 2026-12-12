@@ -20,12 +20,19 @@ interface CoachingResponse {
 async function accountRequest<T>(path: string, method: string, payload?: unknown): Promise<T> {
   const token = await auth().getAccessToken();
   if (!token) throw new Error('Sign in again to continue.');
-  const response = await fetch(path, {
+  const options = {
     method,
     headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
     body: payload === undefined ? undefined : JSON.stringify(payload),
     signal: AbortSignal.timeout(12000),
-  });
+  };
+  let response = await fetch(path, options);
+  if (path === '/api/profile' && method === 'POST' && response.status === 409) {
+    // Updating training fields must not clear saved goals from another screen.
+    const patch = { ...(payload as Record<string, unknown>) };
+    delete patch.fitness_goals;
+    response = await fetch(path, { ...options, method: 'PATCH', body: JSON.stringify(patch) });
+  }
   if (!response.ok) {
     const message = {
       401: 'Your sign-in expired. Sign in again to continue.',
@@ -62,7 +69,9 @@ export function AccountAssessment({
       .then((status: { configured?: boolean } | null) => { if (mounted) setConfigured(status?.configured === true); })
       .catch(() => { if (mounted) setConfigured(false); })
       .finally(() => window.clearTimeout(timeout));
-    const unsubscribe = auth().onAuthStateChange(setAccount);
+    let unsubscribe = () => {};
+    try { unsubscribe = auth().onAuthStateChange(state => { if (mounted) setAccount(state); }); }
+    catch { request.abort(); setConfigured(false); }
     return () => { mounted = false; window.clearTimeout(timeout); request.abort(); unsubscribe(); };
   }, []);
 
@@ -73,18 +82,21 @@ export function AccountAssessment({
     const data = new FormData(event.currentTarget);
     const email = String(data.get('email')).trim();
     const password = String(data.get('password'));
-    const result = (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'register'
-      ? await auth().register(email, password)
-      : await auth().login(email, password);
-    if (result.status === 'confirmation-required') setNote('Check your email to confirm your account, then sign in.');
-    else if (result.status !== 'authenticated') setNote('Sign-in could not be completed. Check your email and password or try again later.');
-    setBusy(false);
+    try {
+      const result = (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'register'
+        ? await auth().register(email, password)
+        : await auth().login(email, password);
+      if (result.status === 'confirmation-required') setNote('Check your email to confirm your account, then sign in.');
+      else if (result.status !== 'authenticated') setNote('Sign-in could not be completed. Check your email and password or try again later.');
+    } catch {
+      setNote('Unable to reach the account service. Please try again.');
+    } finally { setBusy(false); }
   }
 
   return (
     <section className="p3-screen p3-intake" aria-label="Account safety and coaching">
       <button type="button" className="p3-btn" onClick={onBack}>← Assessment overview</button>
-      <div className="p3-screen-head"><div><h1>Account safety and coaching</h1>
+      <div className="p3-screen-head p3-account-heading"><div><h1>Account safety and coaching</h1>
         <p>Sign in to review your safety answers against your saved profile and request guidance from RED DEAD Lift.</p>
       </div></div>
       {configured === null || (configured && account === null) ? <p role="status">Checking account availability…</p>
@@ -101,7 +113,7 @@ export function AccountAssessment({
             <label className="p3-field">Password<input name="password" type="password" autoComplete="current-password" required /></label>
             {note && <p role="status">{note}</p>}
             <div className="p3-actions">
-              <button type="submit" className="p3-btn primary" disabled={busy}>Sign in</button>
+              <button type="submit" className="p3-btn primary" disabled={busy}>{busy ? 'Working…' : 'Sign in'}</button>
               <button type="submit" className="p3-btn" value="register" disabled={busy}>Create account</button>
             </div>
           </form>
@@ -176,7 +188,7 @@ function SignedInSafety({ onSafetyDecision }: { onSafetyDecision?: (decision: Sa
   return (
     <div className="p3-account-form">
       <details className="p3-panel p3-paper">
-        <summary>Create a training profile</summary>
+        <summary>Create or update a training profile</summary>
         <form onSubmit={saveProfile} className="p3-account-form">
           <div className="p3-row2">
             <label className="p3-field">Age<input name="age" type="number" min="1" max="120" required /></label>
@@ -186,7 +198,7 @@ function SignedInSafety({ onSafetyDecision }: { onSafetyDecision?: (decision: Sa
           <label className="p3-field">Usual activity<select name="activity"><option value="sedentary">Sedentary</option><option value="light">Light</option><option value="moderate">Moderate</option><option value="high">High</option><option value="very_high">Very high</option></select></label>
           <label className="p3-field">Training experience<select name="experience"><option value="none">None</option><option value="beginner">Beginner</option><option value="intermediate">Intermediate</option><option value="advanced">Advanced</option></select></label>
           <label className="p3-field">Primary sport<input name="sport" maxLength={120} /></label>
-          <button type="submit" className="p3-btn" disabled={busy}>Create profile</button>
+          <button type="submit" className="p3-btn" disabled={busy}>Save profile</button>
         </form>
       </details>
       <form className="p3-panel p3-paper p3-account-form" onSubmit={submitSafety}>
@@ -219,7 +231,7 @@ function SignedInSafety({ onSafetyDecision }: { onSafetyDecision?: (decision: Sa
               className="p3-btn primary"
               onClick={() => onSafetyDecision(toContractSafetyDecision(decision))}
             >
-              Continue to movement selection →
+              Continue to assessment and camera consent →
             </button>
           </div>
         )}
