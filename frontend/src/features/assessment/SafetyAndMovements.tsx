@@ -44,7 +44,7 @@ export function SafetyAndMovements({
   onBack,
   onProceed,
 }: SafetyAndMovementsProps) {
-  const blocked = !safety.critical_information_complete || (safety.status !== 'eligible' && safety.status !== 'caution');
+  const blocked = !safety.critical_information_complete || safety.permitted_movements.length === 0 || (safety.status !== 'eligible' && safety.status !== 'caution');
 
   if (stage === 'safety') {
     const DecisionIcon = blocked || safety.status === 'caution' ? ShieldAlert : ShieldCheck;
@@ -70,7 +70,7 @@ export function SafetyAndMovements({
             <span className="p3-decision-icon"><DecisionIcon size={25} aria-hidden="true" /></span>
             <div>
               <p className="p3-decision-mode">{safety.status} · {modeText}</p>
-              <h2>{statusLabel}</h2>
+              <h2>{blocked && (safety.status === 'eligible' || safety.status === 'caution') ? 'No permitted movements' : statusLabel}</h2>
             </div>
           </div>
           <div className="p3-safety-notes">
