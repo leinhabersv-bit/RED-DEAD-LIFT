@@ -20,6 +20,8 @@ import {
 import type { OnboardingDraft } from '../src/features/assessment/p3Types.ts';
 
 import {
+  adaptServerSafety,
+  reconcileServerSafety,
   fetchSignedInProfile,
   mapBodyRegion,
   measureCapturedBatch,
@@ -401,7 +403,9 @@ test('a newer server hold blocks capture even after an eligible first check', as
     });
   };
   try {
-    await assert.rejects(submitOnboardingAndSafety(baseDraft, () => 'test-jwt'), /screening stopped/i);
+    const result = await submitOnboardingAndSafety(baseDraft, () => 'test-jwt');
+    assert.equal(result.safety.status, 'consult');
+    assert.equal(result.screening, null);
   } finally {
     globalThis.fetch = original;
   }
@@ -553,4 +557,23 @@ test('profile payload preserves saved categories and exact training days', () =>
   assert.equal(profile.training_experience, 'advanced');
   assert.equal(profile.activity_level, 'very_high');
   assert.equal(profile.training_days_per_week, 6);
+});
+
+
+test('server screening reconciles stricter decisions and conflicting permissions', () => {
+  const first = adaptServerSafety({status:'eligible',allowed_movements:['squat','lunge'],restricted_movements:['lunge']})!;
+  const latest = adaptServerSafety({status:'urgent',allowed_movements:['squat'],explanation:'Urgent warning',escalation_message:'Stop physical testing'})!;
+  assert.deepEqual(first.permitted_movements,['squat']);
+  const result = reconcileServerSafety(first,latest);
+  assert.equal(result.status,'urgent');
+  assert.deepEqual(result.permitted_movements,[]);
+  assert.equal(result.referral?.message,'Stop physical testing');
+  assert.equal(adaptServerSafety({status:'invalid'}),null);
+});
+
+test('unreviewed symptoms remain unknown rather than false', () => {
+  const intake = toBackendSafetyIntake({...baseDraft,redFlagsReviewed:false});
+  assert.equal(intake.red_flags.chest_pain,null);
+  assert.equal(evaluateLocalSafety({...baseDraft,redFlagsReviewed:false}).status,'consult');
+  assert.ok(validateDiscomfort({...baseDraft,redFlagsReviewed:false}));
 });
