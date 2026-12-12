@@ -103,6 +103,16 @@ export function CoachingPanel({
     return () => { chatRequest.current?.abort(); voiceRequest.current?.abort(); audioRef.current?.pause(); if ('speechSynthesis' in window) window.speechSynthesis.cancel(); };
   }, [token, language, sessionId, stopVoice]);
 
+  useEffect(() => {
+    const urgent = (event: Event) => {
+      if ((event as CustomEvent<{ priority?: string }>).detail?.priority !== 'urgent') return;
+      voiceRequest.current?.abort(); audioRef.current?.pause(); audioRef.current = null; setVoiceBusy(false);
+    };
+    window.addEventListener('safemove:voice-cue', urgent);
+    window.addEventListener('safemove:voice-stop', stopVoice);
+    return () => { window.removeEventListener('safemove:voice-cue', urgent); window.removeEventListener('safemove:voice-stop', stopVoice); };
+  }, [stopVoice]);
+
   const fetchCoaching = useCallback(async () => {
     const currentToken = getToken?.();
     coachingRequest.current?.abort();
@@ -255,7 +265,7 @@ export function CoachingPanel({
         } else { setStatusNote('Audio playback is unavailable on this device. The summary is shown as text.'); }
       } else { setStatusNote('Voice service is unavailable. You can still read the summary.'); }
     } catch {
-      if (!controller.signal.aborted) setStatusNote('Voice playback could not start. You can still read the summary.');
+      if (!controller.signal.aborted) { audioRef.current?.pause(); audioRef.current = null; setStatusNote('Voice playback could not start. You can still read the summary.'); }
     } finally {
       if (voiceRequest.current === controller && !audioRef.current) setVoiceBusy(false);
     }
