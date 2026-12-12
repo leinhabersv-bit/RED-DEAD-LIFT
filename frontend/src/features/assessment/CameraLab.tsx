@@ -357,6 +357,9 @@ export function CameraLab({
       let dim = false;
       let overlayPoints: NormalizedPoint[] = [];
       let overlayTime = -Infinity;
+      let lastInferenceAt = -Infinity;
+      // Bound stationary inference work; running and landing retain the full available cadence.
+      const minInferenceInterval = movement === 'running' || movement === 'jump' ? 0 : 1000 / 24;
 
       const tick = (now: number) => {
         if (tok !== tokenRef.current) return;
@@ -379,7 +382,8 @@ export function CameraLab({
           return;
         }
         const frameId = hasVideoFrameCallback ? presentedFrames : v.currentTime;
-        if (v.readyState >= 2 && frameId !== processedFrame) {
+        if (v.readyState >= 2 && frameId !== processedFrame && now - lastInferenceAt >= minInferenceInterval) {
+          lastInferenceAt = now;
           processedFrame = frameId;
           const res = (() => {
             try {
@@ -466,7 +470,7 @@ export function CameraLab({
     setStatusMsg('Sending the captured joint coordinates to calculate your measurements.');
     try {
       const measurements = await measureCapturedBatch(movement, view, captured, request.signal);
-      if (request.signal.aborted) return;
+      if (request.signal.aborted || (requiresSession && !getToken?.())) return;
       onComplete({
         movement,
         view,
