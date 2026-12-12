@@ -7,7 +7,7 @@ import squatArt from './art/movement-squat.webp';
 import lungeArt from './art/movement-lunge.webp';
 import runningArt from './art/movement-run.webp';
 import jumpArt from './art/movement-land.webp';
-import hingeArt from './art/movement-hinge.webp';
+import deadliftArt from './art/movement-deadlift.webp';
 
 interface SafetyAndMovementsProps {
   stage: 'safety' | 'movement';
@@ -27,7 +27,7 @@ const movementArt: Record<Movement, string> = {
   lunge: lungeArt,
   running: runningArt,
   jump: jumpArt,
-  deadlift: hingeArt,
+  deadlift: deadliftArt,
 };
 
 export function SafetyAndMovements({
@@ -128,6 +128,7 @@ export function SafetyAndMovements({
                   <h3>{m.title}</h3>
                   <p>{m.desc}</p>
                   <p>{m.preparation}</p>
+                  {m.id === 'deadlift' && <p className="p3-art-note">Barbell shown for illustration only; screen without weights.</p>}
                   <div className="p3-movement-meta">
                     <span>VIEW: {m.defaultView.toUpperCase()}</span>
                     <span>{active ? 'SELECTED' : allowed ? 'SELECT' : 'LOCKED'}</span>
