@@ -363,3 +363,11 @@
   .p3-root .p3-poster .p3-poster-title { font-size: 2.15rem; }
   .p3-root .p3-brand-text { font-size: 1.15rem; }
 }
+
+.p3-root .p3-setup-check { margin-bottom: 18px; }
+.p3-root .p3-setup-check ol { padding-inline-start: 21px; margin-block: 12px; color: #52382a; }
+.p3-root .p3-setup-check li + li { margin-top: 5px; }
+.p3-root .p3-setup-check .p3-camera-consent { margin: 14px 0 0; }
+@supports not (mask-composite: intersect) {
+  .p3-root .p3-poster-art::after { display: block; background: linear-gradient(90deg,#100e0d,transparent 16%,transparent 88%,#100e0d),linear-gradient(0deg,#100e0d,transparent 14%,transparent 91%,#100e0d); pointer-events: none; }
+}
