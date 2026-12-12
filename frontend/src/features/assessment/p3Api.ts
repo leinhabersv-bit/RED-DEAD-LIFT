@@ -181,9 +181,10 @@ async function tryPersonalizationSafety(
       }),
     );
   }
-  if (recordRequests.length > 0) {
-    if ((await Promise.all(recordRequests)).some(response => !response.ok)) return null;
-  }
+  // A failed history write must not prevent the safety check for a held user.
+  const recordResults = await Promise.allSettled(recordRequests);
+  const recordsComplete = recordResults.every(result => result.status === 'fulfilled' && result.value.ok);
+  if (!recordsComplete && allowScreening) return null;
 
   const safetyResp = await fetch('/api/safety/check', {
     method: 'POST',
@@ -318,7 +319,7 @@ async function tryPersonalizationSafety(
     if (!screening) return null;
   }
 
-  return { safety: decision, screening, sourceMode: 'api' };
+  return { safety: decision, screening, sourceMode: 'api', ...(recordsComplete ? {} : { reportingNote: 'One or more detailed history records were not confirmed.' }) };
 }
 
 export async function submitOnboardingAndSafety(
@@ -341,7 +342,7 @@ export async function submitOnboardingAndSafety(
     try {
       const reported = await tryPersonalizationSafety(draft, token, signal, false);
       if (getToken?.() !== token || signal?.aborted) return localBundle;
-      const note = reported ? 'Account safety check received. The local safety stop remains in force.' : 'Account reporting was incomplete. The local safety stop remains in force.';
+      const note = reported ? 'Account safety check received. The local safety stop remains in force.' + (reported.reportingNote ? ' ' + reported.reportingNote : '') : 'Account reporting was incomplete. The local safety stop remains in force.';
       return { ...localBundle, reportingNote: note + (draft.painRegions.length && draft.painDurationMinutes === undefined ? ' Detailed pain history was not saved because duration is unknown.' : '') };
     } catch {
       return { ...localBundle, reportingNote: 'Account reporting could not be confirmed. The local safety stop remains in force.' };
