@@ -31,6 +31,7 @@ export interface OnboardingDraft {
   sessionsPerWeek: number;
   fitnessGoals?: string[];
   injuryHistory: string;
+  injuryDate?: string;
   injuryRegion?: string;
   injurySide?: 'left' | 'right' | 'bilateral' | 'unknown';
   injuryRecovery?: 'recovering' | 'recovered' | 'ongoing' | 'unknown';
