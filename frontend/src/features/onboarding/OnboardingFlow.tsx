@@ -57,6 +57,9 @@ export function OnboardingFlow({
   }, [substep]);
 
   const [localError, setLocalError] = useState('');
+  const [goalsText, setGoalsText] = useState((draft.fitnessGoals ?? []).join(', '));
+  const goalsEditing = useRef(false);
+  useEffect(() => { if (!goalsEditing.current) setGoalsText((draft.fitnessGoals ?? []).join(', ')); }, [draft.fitnessGoals]);
 
   function patch<K extends keyof OnboardingDraft>(key: K, value: OnboardingDraft[K]) {
     setLocalError('');
@@ -94,6 +97,7 @@ export function OnboardingFlow({
       ...draft,
       redFlags: nextFlags,
       urgentSymptoms: anyFlag,
+      redFlagsReviewed: false,
     });
   }
 
@@ -211,19 +215,12 @@ export function OnboardingFlow({
               <label htmlFor="p3-goals">Movement Goals (optional, comma-separated)</label>
               <input
                 id="p3-goals"
-                value={(draft.fitnessGoals ?? []).join(', ')}
+                value={goalsText}
+                onFocus={() => { goalsEditing.current = true; }}
+                onBlur={() => { goalsEditing.current = false; }}
                 maxLength={160}
                 placeholder="e.g. Squat depth, Knee stability"
-                onChange={(e) =>
-                  patch(
-                    'fitnessGoals',
-                    e.target.value
-                      .split(',')
-                      .map((g) => g.trim())
-                      .filter(Boolean)
-                      .slice(0, 10),
-                  )
-                }
+                onChange={(e) => { setGoalsText(e.target.value); patch('fitnessGoals', e.target.value.split(',').map(g => g.trim()).filter(Boolean).slice(0,10)); }}
               />
             </div>
 
@@ -301,7 +298,7 @@ export function OnboardingFlow({
                   checked={draft.worsening}
                   onChange={(e) => patch('worsening', e.target.checked)}
                 />
-                <span>Current discomfort is persistent or worsening.</span>
+                <span>Current discomfort is worsening.</span>
               </label>
               <fieldset className="p3-field" style={{ border: 0, padding: 0, margin: '12px 0' }}>
                 <legend style={{ fontWeight: 600, fontSize: 13, marginBottom: 6 }}>
@@ -317,6 +314,7 @@ export function OnboardingFlow({
                     <span>{label}</span>
                   </label>
                 ))}
+                <label className="p3-check"><input type="checkbox" checked={Boolean(draft.redFlagsReviewed)} onChange={e => patch('redFlagsReviewed', e.target.checked)} /> I reviewed every urgent symptom question above.</label>
               </fieldset>
               {hasAnyRedFlag(draft) && (
                 <div className="p3-urgent-notice">
