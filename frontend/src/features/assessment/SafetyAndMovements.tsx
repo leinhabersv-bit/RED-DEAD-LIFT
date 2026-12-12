@@ -13,6 +13,8 @@ interface SafetyAndMovementsProps {
   stage: 'safety' | 'movement';
   safety: SafetyDecision;
   sourceMode: AssessmentBundle['sourceMode'];
+  reportingNote?: string;
+  movementNotes?: AssessmentBundle['movementNotes'];
   selectedMovement: Movement | null;
   selectedView: LocalView;
   screeningStep?: ScreeningStep;
@@ -34,6 +36,8 @@ export function SafetyAndMovements({
   stage,
   safety,
   sourceMode,
+  reportingNote,
+  movementNotes,
   selectedMovement,
   selectedView,
   screeningStep,
@@ -42,7 +46,7 @@ export function SafetyAndMovements({
   onBack,
   onProceed,
 }: SafetyAndMovementsProps) {
-  const blocked = !safety.critical_information_complete || (safety.status !== 'eligible' && safety.status !== 'caution');
+  const blocked = !safety.critical_information_complete || safety.permitted_movements.length === 0 || (safety.status !== 'eligible' && safety.status !== 'caution');
 
   if (stage === 'safety') {
     const DecisionIcon = blocked || safety.status === 'caution' ? ShieldAlert : ShieldCheck;
@@ -68,10 +72,11 @@ export function SafetyAndMovements({
             <span className="p3-decision-icon"><DecisionIcon size={25} aria-hidden="true" /></span>
             <div>
               <p className="p3-decision-mode">{safety.status} · {modeText}</p>
-              <h2>{statusLabel}</h2>
+              <h2>{blocked && (safety.status === 'eligible' || safety.status === 'caution') ? 'No permitted movements' : statusLabel}</h2>
             </div>
           </div>
           <div className="p3-safety-notes">
+            {reportingNote && <p className="p3-callout" role="status">{reportingNote}</p>}
             {safety.reasons.length > 0 && <p>{safety.reasons.join(' ')}</p>}
             {safety.referral && <p><strong>Next step:</strong> {safety.referral.message}</p>}
             {safety.alert && safety.alert.action !== safety.referral?.message && <p>{safety.alert.action}</p>}
@@ -127,7 +132,7 @@ export function SafetyAndMovements({
                   <span className="p3-cap p3-gold">{m.badge}</span>
                   <h3>{m.title}</h3>
                   <p>{m.desc}</p>
-                  <p>{m.preparation}</p>
+                  <p>{allowed ? m.preparation : movementNotes?.[m.id] ?? 'Unavailable under the current screening decision.'}</p>
                   {m.id === 'deadlift' && <p className="p3-art-note">Barbell shown for illustration only; screen without weights.</p>}
                   <div className="p3-movement-meta">
                     <span>VIEW: {m.defaultView.toUpperCase()}</span>

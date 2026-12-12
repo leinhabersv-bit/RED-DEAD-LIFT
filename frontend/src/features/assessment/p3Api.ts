@@ -33,8 +33,8 @@ export function toBackendProfilePayload(draft: OnboardingDraft) {
   return {
     age: draft.age,
     classification: draft.classification,
-    activity_level: activity,
-    training_experience: experience,
+    activity_level: draft.activityLevel ?? activity,
+    training_experience: draft.trainingExperience ?? experience,
     training_days_per_week: Math.max(0, Math.min(7, draft.sessionsPerWeek)),
     primary_sport: draft.sport.trim() || null,
     fitness_goals: (draft.fitnessGoals ?? []).filter(Boolean).slice(0, 10),
@@ -60,23 +60,33 @@ const REGION_MAP: Record<string, string> = {
 };
 
 export function mapBodyRegion(label: string): string {
-  return REGION_MAP[label.trim().toLowerCase().replace(/^(left|right) /, '')] ?? 'other';
+  const region = label.trim().toLowerCase().replace(/^(left|right) /, '');
+  const canonical = region.replace(/ /g, '_');
+  return REGION_MAP[region] ?? (['head','neck','shoulder','upper_arm','elbow','forearm','wrist','hand','chest','abdomen','upper_back','lower_back','hip','groin','thigh','knee','lower_leg','ankle','foot','other'].includes(canonical) ? canonical : 'other');
+}
+
+export function mapBodySide(label: string): 'left' | 'right' | 'midline' | 'unknown' {
+  const value = label.trim().toLowerCase();
+  if (value.startsWith('left ')) return 'left';
+  if (value.startsWith('right ')) return 'right';
+  if (['neck', 'lower back', 'chest and core', 'chest & abdomen'].includes(value)) return 'midline';
+  return 'unknown';
 }
 
 export function toBackendSafetyIntake(draft: OnboardingDraft) {
-  const progression = draft.worsening ? 'worsening' : 'unchanged';
+  const progression = draft.worsening ? 'worsening' : 'unknown';
   const flags = draft.redFlags ?? {
     chest_pain: false,
     difficulty_breathing: false,
-    fainting_or_loss_of_consciousness: draft.urgentSymptoms,
+    fainting_or_loss_of_consciousness: false,
     new_numbness_or_weakness: false,
-    unable_to_bear_weight: draft.urgentSymptoms,
+    unable_to_bear_weight: false,
   };
   const clearance =
     draft.clearanceStatus ??
-    (draft.restrictions.trim() ? 'cleared_with_restrictions' : 'not_required');
+    (draft.restrictions.trim() ? 'unknown' : 'not_required');
   return {
-    injury_history_confirmed: true,
+    injury_history_confirmed: draft.consent && !(draft.injuryHistory.trim() && draft.saveDetailedHistory !== true),
     has_current_symptoms:
       draft.painLevel > 0 || draft.painRegions.length > 0 || draft.worsening,
     current_symptoms:
@@ -91,49 +101,89 @@ export function toBackendSafetyIntake(draft: OnboardingDraft) {
       status: clearance,
     },
     red_flags: {
-      chest_pain: Boolean(flags.chest_pain),
-      difficulty_breathing: Boolean(flags.difficulty_breathing),
-      fainting_or_loss_of_consciousness: Boolean(
-        flags.fainting_or_loss_of_consciousness || draft.urgentSymptoms,
-      ),
-      new_numbness_or_weakness: Boolean(flags.new_numbness_or_weakness),
-      unable_to_bear_weight: Boolean(
-        flags.unable_to_bear_weight || draft.urgentSymptoms,
-      ),
+      chest_pain: flags.chest_pain ? true : draft.redFlagsReviewed === false ? null : false,
+      difficulty_breathing: flags.difficulty_breathing ? true : draft.redFlagsReviewed === false ? null : false,
+      fainting_or_loss_of_consciousness: flags.fainting_or_loss_of_consciousness ? true : draft.redFlagsReviewed === false ? null : false,
+      new_numbness_or_weakness: flags.new_numbness_or_weakness ? true : draft.redFlagsReviewed === false ? null : false,
+      unable_to_bear_weight: flags.unable_to_bear_weight ? true : draft.redFlagsReviewed === false ? null : false,
     },
   };
+}
+
+const ALL_MOVEMENTS: Movement[] = ['squat','lunge','running','jump','deadlift'];
+const safetyRank = { eligible: 0, caution: 1, consult: 2, urgent: 3 } as const;
+
+// Display-only adapter; these keys are not trusted authorization identifiers.
+export function adaptServerSafety(value: unknown): SafetyDecision | null {
+  if (!value || typeof value !== 'object') return null;
+  const raw = value as Record<string, unknown>;
+  if (typeof raw.status !== 'string' || !Object.hasOwn(safetyRank, raw.status)) return null;
+  const status = raw.status as SafetyDecision['status'];
+  const blocked = status === 'consult' || status === 'urgent';
+  const explicitRestricted = Array.isArray(raw.restricted_movements) ? raw.restricted_movements : [];
+  const allowed = Array.isArray(raw.allowed_movements) ? raw.allowed_movements : [];
+  const permitted = blocked ? [] : ALL_MOVEMENTS.filter(m => allowed.includes(m) && !explicitRestricted.includes(m));
+  const restricted = ALL_MOVEMENTS.filter(m => !permitted.includes(m));
+  const reasonMap = raw.movement_restriction_reasons && typeof raw.movement_restriction_reasons === 'object' ? raw.movement_restriction_reasons as Record<string, unknown> : {};
+  const explanation = typeof raw.explanation === 'string' && raw.explanation.trim() ? raw.explanation : blocked ? 'Physical screening is stopped pending professional review.' : 'Review the server screening decision.';
+  const escalation = typeof raw.escalation_message === 'string' && raw.escalation_message.trim() ? raw.escalation_message : status === 'urgent' ? 'Stop physical testing and seek immediate medical evaluation.' : status === 'consult' ? 'Consult a qualified clinician before continuing.' : null;
+  const now = new Date().toISOString();
+  if (!blocked && (!Array.isArray(raw.allowed_movements) ||
+      (raw.restricted_movements !== undefined && !Array.isArray(raw.restricted_movements)))) return null;
+  const common = {
+    id: 'api-' + status, assessed_at: now, session_id: null,
+    permitted_movements: permitted, restricted_movements: restricted,
+    restrictions: restricted.flatMap(m => Array.isArray(reasonMap[m]) ? (reasonMap[m] as unknown[]).filter((reason): reason is string => typeof reason === 'string').map(reason => ({ movement: m, kind: 'avoid' as const, reason: reason.replace(/_/g,' ') })) : []),
+    reasons: [explanation], critical_information_complete: true as const, data_mode: 'real' as const,
+  };
+  if (status === 'urgent') {
+    const message = escalation ?? 'Stop physical testing and seek immediate medical evaluation.';
+    return { ...common, status, referral: { urgency: 'immediate', message },
+      alert: { id: 'api-urgent-alert', created_at: now, severity: 'urgent', message: explanation, action: message, session_id: null, data_mode: 'real' } };
+  }
+  if (status === 'consult') return { ...common, status, referral: { urgency: 'routine', message: escalation ?? 'Consult a qualified clinician before continuing.' }, alert: null };
+  if (status === 'caution') return { ...common, status, referral: escalation ? { urgency: 'routine', message: escalation } : null, alert: null };
+  return { ...common, status: 'eligible', referral: escalation ? { urgency: 'routine', message: escalation } : null, alert: null };
+}
+
+export function reconcileServerSafety(first: SafetyDecision, latest: SafetyDecision): SafetyDecision {
+  const stronger = safetyRank[latest.status] >= safetyRank[first.status] ? latest : first;
+  const permitted = first.permitted_movements.filter(m => latest.permitted_movements.includes(m));
+  return { ...stronger, permitted_movements: permitted, restricted_movements: ALL_MOVEMENTS.filter(m => !permitted.includes(m)),
+    reasons: [...new Set([...first.reasons, ...latest.reasons])],
+    restrictions: [...first.restrictions, ...latest.restrictions] };
 }
 
 async function tryPersonalizationSafety(
   draft: OnboardingDraft,
   token: string,
   signal?: AbortSignal,
+  allowScreening = true,
 ): Promise<AssessmentBundle | null> {
   const headers = {
     Authorization: `Bearer ${token}`,
     'Content-Type': 'application/json',
   };
   const timeout = signal ? AbortSignal.any([signal, AbortSignal.timeout(15000)]) : AbortSignal.timeout(15000);
-  if (draft.injuryHistory.trim() && (!draft.injuryDate || !/^\d{4}-\d{2}-\d{2}$/.test(draft.injuryDate) || draft.injuryDate > new Date().toISOString().slice(0, 10))) {
+  if (draft.saveDetailedHistory === true && draft.injuryHistory.trim() && (!draft.injuryDate || !/^\d{4}-\d{2}-\d{2}$/.test(draft.injuryDate) || draft.injuryDate > new Date().toISOString().slice(0, 10))) {
     throw new Error('Enter the actual injury date before saving your account assessment.');
   }
   const profileBody = JSON.stringify(toBackendProfilePayload(draft));
   let profileResp = await fetch('/api/profile', { method: 'POST', headers, body: profileBody, signal: timeout });
   if (profileResp.status === 409) {
-    profileResp = await fetch('/api/profile', { method: 'PATCH', headers, body: profileBody, signal: timeout });
+    const patch = toBackendProfilePayload(draft);
+    const { fitness_goals: _goals, ...training } = patch;
+    void _goals;
+    profileResp = await fetch('/api/profile', { method: 'PATCH', headers, body: JSON.stringify(draft.fitnessGoals === undefined ? training : patch), signal: timeout });
   }
   if (!profileResp.ok) {
     return null;
   }
 
   const recordRequests: Array<Promise<Response>> = [];
-  if (draft.injuryHistory.trim()) {
-    recordRequests.push(
-      fetch('/api/injury-history', {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-          region: mapBodyRegion(draft.injuryRegion || draft.painRegions[0] || 'other'),
+  if (draft.saveDetailedHistory === true && draft.injuryHistory.trim()) {
+    const injury = {
+          region: mapBodyRegion(draft.injuryRegion || 'other'),
           injury_type: draft.injuryHistory.trim().slice(0, 120),
           side: draft.injurySide || 'unknown',
           injury_date: draft.injuryDate,
@@ -142,27 +192,35 @@ async function tryPersonalizationSafety(
             draft.clearanceStatus && draft.clearanceStatus !== 'not_required'
               ? draft.clearanceStatus
               : 'not_assessed',
-        }),
-        signal: timeout,
-      }),
-    );
+    };
+    // Do not create a duplicate injury or overwrite a previously recorded clinical status.
+    recordRequests.push((async () => {
+      const existing = await fetch('/api/injury-history', { headers, signal: timeout });
+      if (!existing.ok) return existing;
+      const records: unknown = await existing.json();
+      if (!Array.isArray(records)) return new Response(null, { status: 502 });
+      const matches = records.filter(record => record && record.region === injury.region && record.side === injury.side && record.injury_type === injury.injury_type && record.injury_date === injury.injury_date);
+      if (matches.some(record => record.recovery_status === injury.recovery_status && record.professional_clearance_status === injury.professional_clearance_status)) return new Response(null, { status: 204 });
+      if (matches.length) return new Response(null, { status: 409 });
+      return fetch('/api/injury-history', { method: 'POST', headers, body: JSON.stringify(injury), signal: timeout });
+    })());
   }
-  if (draft.painLevel > 0 || draft.painRegions.length > 0 || draft.worsening) {
-    recordRequests.push(
+  if (draft.saveDetailedHistory === true && typeof draft.painDurationMinutes === 'number' && Number.isSafeInteger(draft.painDurationMinutes) && draft.painDurationMinutes >= 0 && draft.painRegions.length > 0) {
+    for (const region of new Set(draft.painRegions)) recordRequests.push(
       fetch('/api/pain', {
         method: 'POST',
         headers,
         body: JSON.stringify({
-          region: mapBodyRegion(draft.painRegions[0] || 'other'),
-          side: 'unknown',
-          location_details: draft.painRegions.join(', ').slice(0, 120) || null,
+          region: mapBodyRegion(region),
+          side: mapBodySide(region),
+          location_details: region.slice(0, 120),
           intensity: draft.painLevel,
-          pain_type: 'other',
-          duration_minutes: 0,
+          pain_type: 'unknown',
+          duration_minutes: draft.painDurationMinutes,
           onset: 'unknown',
-          progression: draft.worsening ? 'worsening' : 'unchanged',
+          progression: draft.worsening ? 'worsening' : 'unknown',
           activity_related_symptoms: {
-            timing: 'unrelated',
+            timing: 'unknown',
             activity: draft.sport.trim().slice(0, 120) || null,
             symptoms: null,
           },
@@ -172,9 +230,10 @@ async function tryPersonalizationSafety(
       }),
     );
   }
-  if (recordRequests.length > 0) {
-    if ((await Promise.all(recordRequests)).some(response => !response.ok)) return null;
-  }
+  // A failed history write must not prevent the safety check for a held user.
+  const recordResults = await Promise.allSettled(recordRequests);
+  const recordsComplete = recordResults.every(result => result.status === 'fulfilled' && result.value.ok);
+  if (!recordsComplete && allowScreening) throw new Error("History update unconfirmed. Review saved injury and symptom records before resubmitting.");
 
   const safetyResp = await fetch('/api/safety/check', {
     method: 'POST',
@@ -184,74 +243,13 @@ async function tryPersonalizationSafety(
   });
   if (!safetyResp.ok) return null;
 
-  const raw = (await safetyResp.json()) as {
-    status: SafetyDecision['status'];
-    explanation?: string;
-    escalation_message?: string | null;
-    allowed_movements?: Movement[];
-  };
-  if (!["eligible", "caution", "consult", "urgent"].includes(raw.status)) return null;
-  const allMovements: Movement[] = ['squat', 'lunge', 'running', 'jump', 'deadlift'];
-  const permitted = Array.isArray(raw.allowed_movements) ? raw.allowed_movements : [];
-  const restricted = allMovements.filter((m) => !permitted.includes(m));
-  const now = new Date().toISOString();
-
-  const decision: SafetyDecision =
-    raw.status === 'urgent'
-      ? {
-          id: 'api-urgent',
-          status: 'urgent',
-          assessed_at: now,
-          session_id: null,
-          permitted_movements: [],
-          restricted_movements: allMovements,
-          restrictions: [],
-          reasons: [raw.explanation || 'Urgent safety flag reported.'],
-          referral: { urgency: 'immediate', message: raw.escalation_message || 'Seek urgent medical evaluation.' },
-          alert: {
-            id: 'api-urgent-alert',
-            created_at: now,
-            severity: 'urgent',
-            message: raw.explanation || 'Urgent safety flag reported.',
-            action: raw.escalation_message || 'Stop physical testing.',
-            session_id: null,
-            data_mode: 'real',
-          },
-          critical_information_complete: true,
-          data_mode: 'real',
-        }
-      : raw.status === 'consult'
-        ? {
-            id: 'api-consult',
-            status: 'consult',
-            assessed_at: now,
-            session_id: null,
-            permitted_movements: [],
-            restricted_movements: allMovements,
-            restrictions: [],
-            reasons: [raw.explanation || 'Consult a qualified clinician before continuing.'],
-            referral: { urgency: 'routine', message: raw.escalation_message || 'Seek professional review.' },
-            alert: null,
-            critical_information_complete: true,
-            data_mode: 'real',
-          }
-        : {
-            id: 'api-eligible',
-            status: raw.status === 'caution' ? 'caution' : 'eligible',
-            assessed_at: now,
-            session_id: null,
-            permitted_movements: permitted,
-            restricted_movements: restricted,
-            restrictions: [],
-            reasons: [raw.explanation || 'Server safety screening passed.'],
-            referral: raw.escalation_message ? { urgency: 'routine', message: raw.escalation_message } : null,
-            alert: null,
-            critical_information_complete: true,
-            data_mode: 'real',
-          };
-
+  const raw: unknown = await safetyResp.json();
+  let decision = adaptServerSafety(raw);
+  if (!decision) return null;
+  const now = decision.assessed_at;
   let screening: ScreeningResponse | null = null;
-  if (decision.status === 'eligible' || decision.status === 'caution') {
+  const movementNotes: Partial<Record<Movement, string>> = {};
+  if (allowScreening && decision.permitted_movements.length > 0 && (decision.status === 'eligible' || decision.status === 'caution')) {
     const screenResp = await fetch('/api/screening/generate', {
       method: 'POST',
       headers,
@@ -260,7 +258,7 @@ async function tryPersonalizationSafety(
     });
     if (screenResp.ok) {
       const screenRaw = (await screenResp.json()) as {
-        safety: typeof raw;
+        safety: unknown;
         movements?: Array<{
           movement: Movement;
           variant?: string | null;
@@ -268,18 +266,26 @@ async function tryPersonalizationSafety(
           explanation: string;
         }>;
       };
+      const latest = adaptServerSafety(screenRaw?.safety);
+      if (!latest) return null;
+      decision = reconcileServerSafety(decision, latest);
+      if (decision.status === 'urgent' || decision.status === 'consult' || !decision.critical_information_complete || decision.permitted_movements.length === 0) {
+        return { safety: decision, screening: null, sourceMode: 'api' };
+      }
       if (Array.isArray(screenRaw.movements)) {
-        const latest = screenRaw.safety;
-        if (!latest || !["eligible", "caution"].includes(latest.status) || !Array.isArray(latest.allowed_movements)) {
-          throw new Error("Screening stopped. Review your safety answers before continuing.");
+        const allowed = decision.permitted_movements;
+        for (const item of screenRaw.movements) {
+          if (item && item.selected === false && ALL_MOVEMENTS.includes(item.movement) &&
+              typeof item.explanation === 'string' && item.explanation.trim()) {
+            movementNotes[item.movement] = item.explanation;
+          }
         }
-        const selected = screenRaw.movements.filter(m => m.selected === true && permitted.includes(m.movement) && latest.allowed_movements?.includes(m.movement));
+        const selected = screenRaw.movements.filter((m, index, entries) => m && m.selected === true && allowed.includes(m.movement) && entries.findIndex(entry => entry?.selected === true && entry.movement === m.movement) === index);
         if (!selected.length) {
-          throw new Error('No exercises matched this screening. Review your answers and primary activity. Supported activities include general fitness, football, basketball, badminton, running, cricket and weightlifting.');
+          return { safety: { ...decision, permitted_movements: [], restricted_movements: ALL_MOVEMENTS, reasons: [...decision.reasons, 'No exercises matched the current screening. Review your answers and primary activity.'] }, screening: null, sourceMode: 'api' };
         }
-        if (latest.status === "caution") decision.status = "caution";
         decision.permitted_movements = selected.map(m => m.movement);
-        decision.restricted_movements = allMovements.filter(m => !decision.permitted_movements.includes(m));
+        decision.restricted_movements = ALL_MOVEMENTS.filter(m => !allowed.includes(m) || !selected.some(entry => entry.movement === m));
         const screeningId = `scr-${Date.now()}`;
         screening = {
           status: 'ready',
@@ -294,7 +300,7 @@ async function tryPersonalizationSafety(
           })),
           steps: selected.map((m) => ({
             movement: m.movement,
-            rationale: m.explanation,
+            rationale: typeof m.explanation === 'string' ? m.explanation : 'Selected by your screening.',
             instructions: [
               m.variant === 'unloaded'
                 ? 'Perform unloaded within a comfortable range.'
@@ -309,7 +315,7 @@ async function tryPersonalizationSafety(
     if (!screening) return null;
   }
 
-  return { safety: decision, screening, sourceMode: 'api' };
+  return { safety: decision, screening, movementNotes, sourceMode: 'api', ...(recordsComplete ? {} : { reportingNote: 'One or more detailed history records were not confirmed.' }) };
 }
 
 export async function submitOnboardingAndSafety(
@@ -319,13 +325,29 @@ export async function submitOnboardingAndSafety(
 ): Promise<AssessmentBundle> {
   const local = evaluateLocalSafety(draft);
   const localBundle: AssessmentBundle = { safety: local, screening: null, sourceMode: 'local' };
-  if (local.status === 'urgent') return localBundle;
+  const token = getToken?.();
+  const held = local.status === 'urgent' || local.status === 'consult';
+  if (local.status === 'urgent' && !draft.consent) return { ...localBundle, reportingNote: 'Safety stop applied locally. Account reporting was not submitted.' };
   const invalid = validateOnboarding(draft);
   if (invalid) throw new Error(invalid);
-  const token = getToken?.();
-  if (!token || (local.status !== 'eligible' && local.status !== 'caution')) return localBundle;
+  if (!token) return localBundle;
+  if (held) {
+    if (draft.urgentSymptoms && !draft.redFlags) return { ...localBundle, reportingNote: 'Safety stop applied locally. Specific urgent symptoms were not recorded; no symptom answers were invented.' };
+    // Reporting a hold must never grant authorization or weaken the immediate local stop.
+    if (draft.saveDetailedHistory !== false && draft.injuryHistory.trim() && !draft.injuryDate) return { ...localBundle, reportingNote: 'Safety stop applied. Add the actual injury date to submit the account record.' };
+    try {
+      const reported = await tryPersonalizationSafety(draft, token, signal, false);
+      if (getToken?.() !== token || signal?.aborted) return localBundle;
+      const note = reported ? 'Account safety check received. The local safety stop remains in force.' + (reported.reportingNote ? ' ' + reported.reportingNote : '') : 'Account reporting was incomplete. The local safety stop remains in force.';
+      const safety = reported?.safety.status === 'urgent' ? reported.safety : localBundle.safety;
+      return { ...localBundle, safety, reportingNote: note + (draft.saveDetailedHistory !== true ? ' No new detailed history record was requested.' : draft.painRegions.length && draft.painDurationMinutes === undefined ? ' Detailed pain history was not saved because duration is unknown.' : '') };
+    } catch {
+      return { ...localBundle, reportingNote: 'Account reporting could not be confirmed. The local safety stop remains in force.' };
+    }
+  }
 
   const bundle = await tryPersonalizationSafety(draft, token, signal);
+  if (getToken?.() !== token || signal?.aborted) throw new Error('Account changed. Start a new safety check.');
   if (bundle) return bundle;
   throw new Error('Server screening is unavailable. Please retry.');
 }
@@ -401,15 +423,15 @@ export function emitAssessmentComplete(
 
 export async function persistDiscomfortStop(
   getToken?: TokenProvider,
-): Promise<void> {
+): Promise<'local' | 'accepted' | 'unconfirmed'> {
   const token = getToken?.();
-  if (!token) return;
+  if (!token) return 'local';
   const headers = {
     Authorization: `Bearer ${token}`,
     'Content-Type': 'application/json',
   };
   try {
-    await fetch('/api/safety/check', {
+    const response = await fetch('/api/safety/check', {
       method: 'POST',
       headers,
       body: JSON.stringify({
@@ -421,8 +443,11 @@ export async function persistDiscomfortStop(
       }),
       signal: AbortSignal.timeout(4000),
     });
+    if (!response.ok || getToken?.() !== token) return 'unconfirmed';
+    const decision = await response.json() as { status?: string };
+    return decision.status === 'consult' || decision.status === 'urgent' ? 'accepted' : 'unconfirmed';
   } catch {
-    // Discomfort stop must still halt local capture immediately even if offline.
+    return 'unconfirmed';
   }
 }
 
@@ -451,6 +476,8 @@ export interface SignedInProfileSummary {
   classification: 'athlete' | 'non_athlete';
   primary_sport: string | null;
   training_days_per_week: number;
+  training_experience?: OnboardingDraft['trainingExperience'];
+  activity_level?: OnboardingDraft['activityLevel'];
   fitness_goals: string[];
   sport_dna?: {
     status: string;
@@ -471,8 +498,10 @@ export async function fetchSignedInProfile(
       headers: { Authorization: `Bearer ${token}` },
       signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(5000)]) : AbortSignal.timeout(5000),
     });
-    if (!response.ok) return null;
-    return (await response.json()) as SignedInProfileSummary;
+    if (!response.ok || getToken?.() !== token || signal?.aborted) return null;
+    const profile = await response.json() as SignedInProfileSummary;
+    if (!profile || !Number.isInteger(profile.age) || profile.age < 1 || profile.age > 120 || !['athlete','non_athlete'].includes(profile.classification) || !Number.isInteger(profile.training_days_per_week) || profile.training_days_per_week < 0 || profile.training_days_per_week > 7 || !Array.isArray(profile.fitness_goals) || !profile.fitness_goals.every(goal => typeof goal === 'string')) return null;
+    return getToken?.() === token && !signal?.aborted ? profile : null;
   } catch {
     return null;
   }
@@ -530,7 +559,12 @@ export async function downloadAssessmentPdf(
       return { ok: false, message: detail };
     }
 
+    if (getToken?.() !== token) return { ok: false, message: 'Account changed before the report could be downloaded.' };
+    if (response.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/pdf') return { ok: false, message: 'The report service did not return a PDF.' };
     const blob = await response.blob();
+    const signature = new Uint8Array(await blob.slice(0, 4).arrayBuffer());
+    if (signature.length !== 4 || signature[0] !== 37 || signature[1] !== 80 || signature[2] !== 68 || signature[3] !== 70) return { ok: false, message: 'The report file is not a valid PDF response.' };
+    if (getToken?.() !== token) return { ok: false, message: 'Account changed before the report could be downloaded.' };
     const filename = `safemove-report-${reportId}.pdf`;
     if (typeof document !== 'undefined' && typeof URL.createObjectURL === 'function') {
       const url = URL.createObjectURL(blob);

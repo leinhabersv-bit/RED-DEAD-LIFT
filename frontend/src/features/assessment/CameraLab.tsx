@@ -23,7 +23,6 @@ import type {
   LocalView,
   NormalizedPoint,
 } from './p3Types.ts';
-import { drawPoseOverlay, loadPoseLandmarker } from './pose.ts';
 
 interface CameraLabProps {
   allowLive: boolean;
@@ -38,7 +37,18 @@ interface CameraLabProps {
   onComplete: (result: CompletedAssessment) => void;
 }
 
-export function CameraLab({
+export function CameraLab(props: CameraLabProps) {
+  // Unmount the capture and release its evidence as soon as permission is lost.
+  if (!props.diagnostic && !props.allowLive) {
+    return <section className="p3-panel p3-paper">
+      <p role="alert">Camera access ended. Return to screening or restore your signed-in session.</p>
+      <button type="button" className="p3-btn" onClick={props.onChangeMovement}>Return to exercises</button>
+    </section>;
+  }
+  return <CameraCapture {...props} />;
+}
+
+function CameraCapture({
   allowLive,
   requiresSession = false,
   onChangeMovement,
@@ -153,19 +163,11 @@ export function CameraLab({
     document.addEventListener('visibilitychange', onHide);
     return () => {
       document.removeEventListener('visibilitychange', onHide);
-      stopAll();
-    };
-  }, [stopAll]);
-
-  useEffect(() => {
-    if (!diagnostic && !allowLive) {
-      // Never retain private evidence after the capture authorization disappears.
       framesRef.current = [];
       qualityRef.current = { observed: 0, accepted: 0 };
       stopAll();
-      setElapsedSec(0);
-    }
-  }, [allowLive, diagnostic, stopAll]);
+    };
+  }, [stopAll]);
 
   function resetCapture() {
     framesRef.current = [];
@@ -322,6 +324,8 @@ export function CameraLab({
       v.srcObject = stream;
       await v.play();
       if (tok !== tokenRef.current) return;
+      const { drawPoseOverlay, loadPoseLandmarker } = await import('./pose.ts');
+      if (tok !== tokenRef.current) return;
       const detector = await loadPoseLandmarker();
       if (tok !== tokenRef.current) {
         detector.close();
@@ -356,6 +360,9 @@ export function CameraLab({
       let dim = false;
       let overlayPoints: NormalizedPoint[] = [];
       let overlayTime = -Infinity;
+      let lastInferenceAt = -Infinity;
+      // Bound stationary inference work; running and landing retain the full available cadence.
+      const minInferenceInterval = movement === 'running' || movement === 'jump' ? 0 : 1000 / 24;
 
       const tick = (now: number) => {
         if (tok !== tokenRef.current) return;
@@ -378,7 +385,8 @@ export function CameraLab({
           return;
         }
         const frameId = hasVideoFrameCallback ? presentedFrames : v.currentTime;
-        if (v.readyState >= 2 && frameId !== processedFrame) {
+        if (v.readyState >= 2 && frameId !== processedFrame && now - lastInferenceAt >= minInferenceInterval) {
+          lastInferenceAt = now;
           processedFrame = frameId;
           const res = (() => {
             try {
@@ -465,7 +473,7 @@ export function CameraLab({
     setStatusMsg('Sending the captured joint coordinates to calculate your measurements.');
     try {
       const measurements = await measureCapturedBatch(movement, view, captured, request.signal);
-      if (request.signal.aborted) return;
+      if (request.signal.aborted || (requiresSession && !getToken?.())) return;
       onComplete({
         movement,
         view,

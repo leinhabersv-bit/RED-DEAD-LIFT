@@ -34,7 +34,7 @@ export function AssistantChatPanel({
                 <div><span className="p4-chat-kicker">Movement assistant</span><h3>Ask RED DEAD Lift</h3></div>
                 <MessageSquare size={20} aria-hidden="true" />
             </header>
-            {disabledForHold && <p className="p3-callout danger">Safety hold active. Questions will receive safety guidance only.</p>}
+            {disabledForHold && <p className="p3-callout danger">Normal coaching is restricted until current safety is confirmed. Questions can receive safety guidance only.</p>}
             <div className="p4-chat-prompts" aria-label="Suggested questions">
                 {QUICK_ASSISTANT_PROMPTS.map(prompt => (
                     <button key={prompt} type="button" className="sm-btn" disabled={sending} onClick={() => onSendPrompt(prompt)}>{prompt}</button>

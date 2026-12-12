@@ -4,7 +4,6 @@ import { Download, Film } from 'lucide-react';
 import { CoachingPanel } from '../coaching/CoachingPanel.tsx';
 import { ProgressPanel } from '../dashboard/ProgressPanel.tsx';
 import {
-  emitAssessmentComplete,
   reviewCapturedReplay,
   type TokenProvider,
 } from './p3Api.ts';
@@ -79,6 +78,12 @@ export function EvidenceReport({
   const frame = frames[Math.min(index, Math.max(0, frames.length - 1))];
 
   useEffect(() => {
+    const onHide = () => { if (document.hidden) setPlaying(false); };
+    document.addEventListener('visibilitychange', onHide);
+    return () => document.removeEventListener('visibilitychange', onHide);
+  }, []);
+
+  useEffect(() => {
     if (!playing) return;
     const current = frames[index];
     const next = frames[index + 1];
@@ -95,9 +100,7 @@ export function EvidenceReport({
   const minKnee = minKneeNumeric !== null ? `${minKneeNumeric}°` : '—';
 
   const chartStep = Math.max(1, Math.ceil(frames.length / 64));
-  const chartBars = frames
-    .map((f, i) => ({ f, i }))
-    .filter(({ i }) => i % chartStep === 0);
+  const chartBars = useMemo(() => frames.map((f, i) => ({ f, i })).filter(({ i }) => i % chartStep === 0), [frames, chartStep]);
 
   function jumpToTimestamp(ts: number) {
     if (!frames.length) return;
@@ -115,7 +118,8 @@ export function EvidenceReport({
       product: 'RED DEAD Lift',
       assessment_id: assessmentId,
       session_id: sessionId,
-      mode: 'live',
+      mode: 'local_replay',
+      account_saved: false,
       movement: result.movement,
       view: result.view,
       repetitions: movement === 'squat' && validAngles.length ? result.reps : null,
@@ -363,7 +367,7 @@ export function EvidenceReport({
 
           <div className="p3-panel p3-paper">
             <h2>Assessment record</h2>
-            <p>This replay stays on this device. Export it before leaving.</p>
+            <p>This is a temporary replay with server-calculated 2D measurements, not a saved account assessment. Trusted analysis and account report generation are not available in this capture flow. Export your record before leaving.</p>
             <div className="p3-actions">
               <button type="button" className="p3-btn primary" onClick={handleExport}>
                 <Download size={16} aria-hidden="true" /> Export Record (JSON)
@@ -372,15 +376,14 @@ export function EvidenceReport({
                 type="button"
                 className="p3-btn"
                 onClick={() => {
-                  emitAssessmentComplete(assessmentId, sessionId, movement);
-                  setHandoffNotice('Local replay shared with the coaching panel below. This does not save an assessment to your account.');
+                  setHandoffNotice('Opening account guidance. The local replay has not been saved or verified as trusted analysis.');
                   document.getElementById('p4-coaching')?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' });
                 }}
               >
                 View coaching guidance
               </button>
               <button type="button" className="p3-btn" onClick={onReassess}>
-                Repeat this exercise
+                New safety check & reassess
               </button>
               <button type="button" className="p3-btn" onClick={onChangeMovement}>Choose another exercise</button>
             </div>

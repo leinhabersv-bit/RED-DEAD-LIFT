@@ -30,6 +30,7 @@ export interface NormalizedProgressSession {
   safetyStatus: string;
   detailLabel: string;
   dateLabel: string;
+  limitations?: string[];
 }
 
 export interface NormalizedAlertItem {
@@ -46,6 +47,8 @@ export interface NormalizedPainTrend {
   status: string;
   change: number | null;
   spanDays: number;
+  side?: string;
+  reason?: string;
 }
 
 const VALID_MOVEMENTS: Movement[] = ['squat', 'lunge', 'running', 'jump', 'deadlift'];
@@ -114,8 +117,8 @@ export function toContractSafetyDecision(
     status: decision.status,
     assessed_at: now,
     session_id: sessionId,
-    permitted_movements: permitted.length > 0 ? permitted : VALID_MOVEMENTS,
-    restricted_movements: permitted.length > 0 ? restricted : [],
+    permitted_movements: permitted,
+    restricted_movements: restricted,
     restrictions: [],
     reasons,
     referral: decision.escalation_message
@@ -196,28 +199,29 @@ export function normalizeProgressPayload(raw: unknown): {
           safety_status?: string;
           movements?: Array<{ movement?: string; score?: number | null }>;
         };
-        comparisons?: Array<{ status?: string; score_difference?: number | null }>;
+        comparisons?: Array<{ movement?: string; status?: string; score_difference?: number | null; limitations?: string[] }>;
       };
       const a = e.assessment;
       const mv = a?.movements?.[0];
-      const comp = e.comparisons?.[0];
+      const comp = e.comparisons?.find(item => item.movement === mv?.movement || (!item.movement && e.comparisons?.length === 1));
       const scoreDiff =
-        typeof comp?.score_difference === 'number'
+        (comp?.status === 'comparable' || comp?.status === 'partial') && typeof comp.score_difference === 'number'
           ? `${comp.score_difference > 0 ? '+' : ''}${comp.score_difference.toFixed(1)} pts`
           : typeof mv?.score === 'number'
-            ? `Quality ${mv.score}%`
+            ? `Movement score ${mv.score}`
             : comp?.status || 'Recorded';
       return {
-        sessionId: a?.session_id || 'session',
+        sessionId: a?.session_id || '',
         reportId: a?.report_id,
         movementLabel: mv?.movement || 'assessment',
-        safetyStatus: a?.safety_status || 'eligible',
+        safetyStatus: a?.safety_status || 'Unknown',
         detailLabel: scoreDiff,
-        dateLabel: (a?.completed_at || '').slice(0, 10),
+        dateLabel: a?.completed_at || "",
+        limitations: comp?.limitations ?? [],
       };
-    });
+    }).filter(entry => entry.sessionId).sort((a,b) => Date.parse(b.dateLabel) - Date.parse(a.dateLabel));
 
-    const adherence = obj.practice_adherence as
+    const adherence = (obj.practice_activity ?? obj.practice_adherence) as
       | { logged_sessions?: number; mean_completion_percent?: number | null }
       | undefined;
     const practiceSummary =
@@ -299,10 +303,12 @@ export function normalizeAlertsPayload(raw: unknown): NormalizedAlertItem[] {
 
 export function normalizePainTrendsPayload(raw: unknown): NormalizedPainTrend[] {
   if (!raw || typeof raw !== 'object') return [];
-  const obj = raw as { trends?: Array<{ region?: string; status?: string; change?: number | null; span_days?: number }> };
+  const obj = raw as { trends?: Array<{ region?: string; side?: string; reason_code?: string; status?: string; change?: number | null; span_days?: number }> };
   if (!Array.isArray(obj.trends)) return [];
   return obj.trends.map((t) => ({
     region: (t.region || 'other').replace(/_/g, ' '),
+    side: t.side?.replace(/_/g, ' '),
+    reason: t.reason_code?.replace(/_/g, ' '),
     status: (t.status || 'insufficient_data').replace(/_/g, ' '),
     change: typeof t.change === 'number' ? t.change : null,
     spanDays: typeof t.span_days === 'number' ? t.span_days : 0,
@@ -322,4 +328,26 @@ export function buildGuidanceRequest(params: {
     safety_intake: params.safetyIntake ?? {},
     language: params.language ?? 'en',
   };
+}
+
+type GuidanceEnvelope = {
+  safety?: { status?: string; allowed_movements?: string[]; restricted_movements?: string[] };
+  decision?: { status?: string; movement?: string | null };
+};
+
+export function permitsGuidance(data: GuidanceEnvelope, movement: Movement): boolean {
+  const safety = data.safety;
+  return (safety?.status === 'eligible' || safety?.status === 'caution') &&
+    Array.isArray(safety.allowed_movements) && safety.allowed_movements.includes(movement) &&
+    Array.isArray(safety.restricted_movements) && !safety.restricted_movements.includes(movement) &&
+    data.decision?.status === 'available' && data.decision.movement === movement;
+}
+
+export function practiceCards(data: GuidanceEnvelope & { source?: string; recommendations?: unknown }, movement: Movement) {
+  if (!permitsGuidance(data, movement) || !['adaption_ai', 'deterministic_fallback', 'safe_gate'].includes(data.source ?? '') ||
+      !Array.isArray(data.recommendations)) return [];
+  return data.recommendations.flatMap(row => {
+    if (!row || ![row.practice_name, row.observation, row.focus, row.reason].every(text => typeof text === 'string' && text.trim())) return [];
+    return [{ name: String(row.practice_name), observation: String(row.observation), focus: String(row.focus), reason: String(row.reason) }];
+  });
 }

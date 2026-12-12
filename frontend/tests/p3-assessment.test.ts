@@ -20,6 +20,8 @@ import {
 import type { OnboardingDraft } from '../src/features/assessment/p3Types.ts';
 
 import {
+  adaptServerSafety,
+  reconcileServerSafety,
   fetchSignedInProfile,
   mapBodyRegion,
   measureCapturedBatch,
@@ -270,7 +272,7 @@ test('toBackendProfilePayload and toBackendSafetyIntake map P3 draft to P2 backe
   });
   assert.equal(intake.has_current_symptoms, true);
   assert.equal(intake.current_symptoms[0]?.region, 'knee');
-  assert.equal(intake.professional_clearance.status, 'cleared_with_restrictions');
+  assert.equal(intake.professional_clearance.status, 'unknown');
   assert.equal(intake.red_flags.fainting_or_loss_of_consciousness, false);
   assert.equal(mapBodyRegion('Ankles & feet'), 'ankle');
 });
@@ -401,7 +403,9 @@ test('a newer server hold blocks capture even after an eligible first check', as
     });
   };
   try {
-    await assert.rejects(submitOnboardingAndSafety(baseDraft, () => 'test-jwt'), /screening stopped/i);
+    const result = await submitOnboardingAndSafety(baseDraft, () => 'test-jwt');
+    assert.equal(result.safety.status, 'consult');
+    assert.equal(result.screening, null);
   } finally {
     globalThis.fetch = original;
   }
@@ -463,5 +467,129 @@ test('discomfort stop requests a safety hold without inventing a pain score or s
     assert.deepEqual(calls[0].body.red_flags, {});
     assert.equal('intensity' in calls[0].body, false);
     assert.equal(evaluateLocalSafety({ ...baseDraft, clearanceStatus: 'unknown' }).status, 'consult');
+  } finally { globalThis.fetch = original; }
+});
+
+
+test('consented account symptom reports retain the local hold and distinct body sides', async () => {
+  const original = globalThis.fetch;
+  const calls: Array<{ url: string; body: any }> = [];
+  try {
+    globalThis.fetch = async (input, init) => {
+      calls.push({ url: String(input), body: JSON.parse(String(init?.body)) });
+      return Response.json(String(input) === '/api/safety/check' ? { status: 'eligible', allowed_movements: ['squat'] } : {});
+    };
+    const result = await submitOnboardingAndSafety({ ...baseDraft, painRegions: ['Left knee', 'Right knee'], painLevel: 3, saveDetailedHistory: true, painDurationMinutes: 15 }, () => 'test-token');
+    assert.equal(result.safety.status, 'consult');
+    assert.equal(result.screening, null);
+    assert.equal(calls.some(call => call.url === '/api/screening/generate'), false);
+    const reports = calls.filter(call => call.url === '/api/pain').map(call => call.body);
+    assert.deepEqual(reports.map(report => [report.region, report.side, report.duration_minutes]), [['knee','left',15],['knee','right',15]]);
+    assert.ok(result.reportingNote);
+  } finally { globalThis.fetch = original; }
+});
+
+test('explicit urgent symptom flags do not manufacture other urgent symptoms', () => {
+  const intake = toBackendSafetyIntake({ ...baseDraft, urgentSymptoms: true, redFlags: {
+    chest_pain: true, difficulty_breathing: false, fainting_or_loss_of_consciousness: false, new_numbness_or_weakness: false, unable_to_bear_weight: false,
+  } });
+  assert.equal(intake.red_flags.chest_pain, true);
+  assert.equal(intake.red_flags.fainting_or_loss_of_consciousness, false);
+  assert.equal(intake.red_flags.unable_to_bear_weight, false);
+});
+
+test('discomfort stop reports failure instead of claiming a server hold', async () => {
+  const original = globalThis.fetch;
+  try {
+    globalThis.fetch = async () => new Response('{}', { status: 503 });
+    assert.equal(await persistDiscomfortStop(() => 'test-token'), 'unconfirmed');
+    globalThis.fetch = async () => Response.json({ status: 'consult' });
+    assert.equal(await persistDiscomfortStop(() => 'test-token'), 'accepted');
+  } finally { globalThis.fetch = original; }
+});
+
+
+test('an urgent server decision takes precedence over a local consult hold', async () => {
+  const original = globalThis.fetch;
+  try {
+    globalThis.fetch = async input => Response.json(String(input) === '/api/safety/check'
+      ? { status: 'urgent', allowed_movements: [], explanation: 'Urgent account safety history', escalation_message: 'Seek urgent review' }
+      : {});
+    const result = await submitOnboardingAndSafety({ ...baseDraft, painRegions: ['Left knee'], painLevel: 2 }, () => 'test-token');
+    assert.equal(result.safety.status, 'urgent');
+    assert.equal(result.screening, null);
+  } finally { globalThis.fetch = original; }
+});
+
+
+test('empty or invalid server permission cannot open a movement session', async () => {
+  const original = globalThis.fetch;
+  const calls: string[] = [];
+  try {
+    globalThis.fetch = async input => {
+      calls.push(String(input));
+      return Response.json(String(input) === '/api/safety/check' ? {status:'eligible', allowed_movements:['unknown_exercise']} : {});
+    };
+    const result = await submitOnboardingAndSafety(baseDraft, () => 'token');
+    assert.deepEqual(result.safety.permitted_movements, []);
+    assert.equal(result.screening, null);
+    assert.equal(calls.includes('/api/screening/generate'), false);
+  } finally {globalThis.fetch = original;}
+});
+
+test('reassessment without new history consent does not duplicate symptom records', async () => {
+  const original = globalThis.fetch;
+  const calls: string[] = [];
+  try {
+    globalThis.fetch = async input => {
+      calls.push(String(input));
+      return Response.json(String(input) === '/api/safety/check' ? {status:'consult', allowed_movements:[]} : {});
+    };
+    const result = await submitOnboardingAndSafety({...baseDraft,painRegions:['Left knee'],painLevel:3,painDurationMinutes:10,saveDetailedHistory:false}, () => 'token');
+    assert.equal(result.safety.status, 'consult');
+    assert.ok(calls.includes('/api/safety/check'));
+    assert.equal(calls.includes('/api/pain'), false);
+  } finally {globalThis.fetch = original;}
+});
+
+test('profile payload preserves saved categories and exact training days', () => {
+  const profile = toBackendProfilePayload({...baseDraft,trainingExperience:'advanced',activityLevel:'very_high',sessionsPerWeek:6});
+  assert.equal(profile.training_experience, 'advanced');
+  assert.equal(profile.activity_level, 'very_high');
+  assert.equal(profile.training_days_per_week, 6);
+});
+
+
+test('server screening reconciles stricter decisions and conflicting permissions', () => {
+  const first = adaptServerSafety({status:'eligible',allowed_movements:['squat','lunge'],restricted_movements:['lunge']})!;
+  const latest = adaptServerSafety({status:'urgent',allowed_movements:['squat'],explanation:'Urgent warning',escalation_message:'Stop physical testing'})!;
+  assert.deepEqual(first.permitted_movements,['squat']);
+  const result = reconcileServerSafety(first,latest);
+  assert.equal(result.status,'urgent');
+  assert.deepEqual(result.permitted_movements,[]);
+  assert.equal(result.referral?.message,'Stop physical testing');
+  assert.equal(adaptServerSafety({status:'invalid'}),null);
+});
+
+test('unreviewed symptoms remain unknown rather than false', () => {
+  const intake = toBackendSafetyIntake({...baseDraft,redFlagsReviewed:false});
+  assert.equal(intake.red_flags.chest_pain,null);
+  assert.equal(evaluateLocalSafety({...baseDraft,redFlagsReviewed:false}).status,'consult');
+  assert.ok(validateDiscomfort({...baseDraft,redFlagsReviewed:false}));
+});
+
+test('omitted history choice cannot save detailed injury or symptom records', async () => {
+  const original = globalThis.fetch;
+  const calls: string[] = [];
+  try {
+    globalThis.fetch = async input => {
+      calls.push(String(input));
+      return Response.json(String(input) === '/api/safety/check' ? {status:'consult', allowed_movements:[]} : {});
+    };
+    const draft = { ...baseDraft, injuryHistory: 'Old strain', injuryDate: '2024-04-01', painRegions: ['Left knee'],
+      painLevel: 3, painDurationMinutes: 10, saveDetailedHistory: undefined };
+    assert.equal(toBackendSafetyIntake(draft).injury_history_confirmed, false);
+    await submitOnboardingAndSafety(draft, () => 'test-token');
+    assert.deepEqual(calls, ['/api/profile', '/api/safety/check']);
   } finally { globalThis.fetch = original; }
 });

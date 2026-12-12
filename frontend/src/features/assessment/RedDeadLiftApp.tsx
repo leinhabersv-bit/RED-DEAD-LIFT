@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, ClipboardCheck, Dumbbell, Film, ScanLine } from 'lucide-react';
 import type { Movement } from '../../types/contracts.ts';
 import { getConfiguredAuthService } from '../../services/auth.ts';
@@ -14,7 +14,7 @@ import {
   toBackendSafetyIntake,
   type TokenProvider,
 } from './p3Api.ts';
-import { isMovementAllowed, MOVEMENTS_META } from './p3Logic.ts';
+import { evaluateLocalSafety, isMovementAllowed, MOVEMENTS_META, validateOnboarding } from './p3Logic.ts';
 import type {
   AssessmentBundle,
   CompletedAssessment,
@@ -41,9 +41,11 @@ const INITIAL_DRAFT: OnboardingDraft = {
   restrictions: '',
   worsening: false,
   urgentSymptoms: false,
+  redFlagsReviewed: false,
   painRegions: [],
   painLevel: 0,
   consent: false,
+  saveDetailedHistory: false,
 };
 
 function makeLocalId() {
@@ -70,66 +72,14 @@ export function RedDeadLiftApp({
   const [draft, setDraft] = useState<OnboardingDraft>(INITIAL_DRAFT);
   const draftEdited = useRef(false);
   const [authToken, setAuthToken] = useState<string | null>(null);
+  const [authReady, setAuthReady] = useState(Boolean(getToken));
+  const [authIssue, setAuthIssue] = useState('');
+  const authReadyRef = useRef(Boolean(getToken));
   const authTokenRef = useRef<string | null>(null);
+  const accountOwner = useRef<string | null>(null);
   const readAuthToken = useCallback(() => authTokenRef.current, []);
   const effectiveGetToken: TokenProvider = getToken ?? readAuthToken;
 
-  useEffect(() => {
-    const unlistenVoice = registerVoiceListener();
-    let mounted = true;
-    let authRevision = 0;
-    let pendingAuth: ReturnType<typeof setTimeout> | undefined;
-    let unsubAuth = () => {};
-    try {
-      const auth = getConfiguredAuthService();
-      unsubAuth = auth.onAuthStateChange((state) => {
-        const revision = ++authRevision;
-        clearTimeout(pendingAuth);
-        if (state.status !== 'authenticated') {
-          authTokenRef.current = null;
-          if (mounted) setAuthToken(null);
-          return;
-        }
-        // Defer Supabase calls until its auth-state callback has returned.
-        pendingAuth = setTimeout(() => {
-          void auth.getAccessToken().then((token) => {
-            if (!mounted || revision !== authRevision) return;
-            authTokenRef.current = token;
-            if (mounted) {
-              setAuthToken(token);
-              if (token) {
-                void fetchSignedInProfile(() => token).then((profile) => {
-                  if (!mounted || revision !== authRevision || !profile || draftEdited.current) return;
-                  setDraft((prev) => ({
-                    ...prev,
-                    age: profile.age,
-                    classification: profile.classification,
-                    sport: profile.primary_sport ?? prev.sport,
-                    sessionsPerWeek: profile.training_days_per_week,
-                    fitnessGoals: profile.fitness_goals.length ? profile.fitness_goals : prev.fitnessGoals,
-                  }));
-                });
-              }
-            }
-          }).catch(() => {
-            if (mounted && revision === authRevision) {
-              authTokenRef.current = null;
-              setAuthToken(null);
-            }
-          });
-        }, 0);
-      });
-    } catch {
-      // Auth service disabled in local/mock mode
-    }
-    return () => {
-      mounted = false;
-      ++authRevision;
-      clearTimeout(pendingAuth);
-      unsubAuth();
-      unlistenVoice();
-    };
-  }, []);
   const [accountOpen, setAccountOpen] = useState(false);
   const [cameraCheck, setCameraCheck] = useState(false);
   const [diagnosticMovement, setDiagnosticMovement] = useState<Movement | null>(null);
@@ -145,6 +95,100 @@ export function RedDeadLiftApp({
   const [localId, setLocalId] = useState(makeLocalId);
   const screeningRequest = useRef<AbortController | null>(null);
 
+  useEffect(() => {
+    const unlistenVoice = registerVoiceListener();
+    let mounted = true;
+    let authRevision = 0;
+    let pendingAuth: ReturnType<typeof setTimeout> | undefined;
+    let unsubAuth = () => {};
+    try {
+      const auth = getConfiguredAuthService();
+      unsubAuth = auth.onAuthStateChange((state) => {
+        const revision = ++authRevision;
+        clearTimeout(pendingAuth);
+        const nextOwner = state.status === 'authenticated' ? state.userId : null;
+        if (!getToken) {
+          const ready = state.status === 'anonymous' || state.status === 'disabled' || (state.status === 'authenticated' && accountOwner.current === nextOwner && Boolean(authTokenRef.current));
+          authReadyRef.current = ready;
+          setAuthReady(ready);
+          setAuthIssue(ready || state.status === 'authenticated' ? '' : 'Account status could not be verified. Reopen Account & coaching to reconnect.');
+        }
+        if (accountOwner.current !== nextOwner) {
+          accountOwner.current = nextOwner;
+          authTokenRef.current = null;
+          setAuthToken(null);
+          requestVersion.current += 1;
+          screeningRequest.current?.abort();
+          screeningRequest.current = null;
+          draftEdited.current = false;
+          setDraft({ ...INITIAL_DRAFT, painRegions: [] });
+          setBundle(null);
+          setCompleted(null);
+          setMovementChosen(false);
+          setCameraCheck(false);
+          setDiagnosticMovement(null);
+          setBusy(false);
+          setSubmitError('');
+          setOnboardingStep(1);
+          setLocalId(makeLocalId());
+          setUnlocked(0);
+          setScreen(0);
+        }
+        if (state.status !== 'authenticated') {
+          authTokenRef.current = null;
+          if (mounted) setAuthToken(null);
+          return;
+        }
+        // Defer Supabase calls until its auth-state callback has returned.
+        pendingAuth = setTimeout(() => {
+          void auth.getAccessToken().then((token) => {
+            if (!mounted || revision !== authRevision) return;
+            authTokenRef.current = token;
+            if (!getToken) { authReadyRef.current = Boolean(token); setAuthReady(Boolean(token)); setAuthIssue(token ? '' : 'Your account session could not be verified. Sign in again before screening.'); }
+            if (mounted) {
+              setAuthToken(token);
+              if (token) {
+                void fetchSignedInProfile(() => token).then((profile) => {
+                  if (!mounted || revision !== authRevision || !profile || draftEdited.current) return;
+                  setDraft((prev) => ({
+                    ...prev,
+                    age: profile.age,
+                    classification: profile.classification,
+                    sport: profile.primary_sport ?? '',
+                    sessionsPerWeek: profile.training_days_per_week,
+                    trainingExperience: profile.training_experience,
+                    activityLevel: profile.activity_level,
+                    fitnessGoals: profile.fitness_goals,
+                  }));
+                });
+              }
+            }
+          }).catch(() => {
+            if (mounted && revision === authRevision) {
+              authTokenRef.current = null;
+              setAuthToken(null);
+              if (!getToken) { authReadyRef.current = false; setAuthReady(false); setAuthIssue('Unable to verify your account session. Sign in again.'); }
+            }
+          });
+        }, 0);
+      });
+    } catch {
+      // An unexpected account initialization failure is not an anonymous session.
+      if (!getToken) {
+        authReadyRef.current = false;
+        queueMicrotask(() => {
+          if (mounted) { setAuthReady(false); setAuthIssue('Account initialization failed. Reopen Account & coaching to reconnect.'); }
+        });
+      }
+    }
+    return () => {
+      mounted = false;
+      ++authRevision;
+      clearTimeout(pendingAuth);
+      unsubAuth();
+      unlistenVoice();
+    };
+  }, [getToken]);
   const assessmentId = bundle?.screening?.status === 'ready' ? bundle.screening.id : localId;
   const selectedSession = bundle?.screening?.status === 'ready' ? bundle.screening.sessions.find(s => s.movement === movement && s.data_mode === 'real') : undefined;
   const selectedStep = bundle?.screening?.status === 'ready' ? bundle.screening.steps.find(step => step.movement === movement) : undefined;
@@ -152,8 +196,9 @@ export function RedDeadLiftApp({
   const canEnterLab = movementChosen && isMovementAllowed(bundle?.safety ?? null, movement);
   const requiresSession = bundle?.sourceMode === 'api';
   const hasToken = Boolean(getToken ? getToken() : authToken);
-  const allowLive = draft.consent && (bundle?.sourceMode === 'local' || (requiresSession && !!selectedSession && hasToken));
+  const allowLive = authReady && draft.consent && (bundle?.sourceMode === 'local' ? !hasToken : requiresSession && !!selectedSession && hasToken);
 
+  const reviewSafetyIntake = useMemo(() => toBackendSafetyIntake(draft), [draft]);
   const mainRef = useRef<HTMLElement>(null);
   const chapter = accountOpen ? 'account' : cameraCheck ? 'camera' : screen;
   const previousChapter = useRef(chapter);
@@ -195,7 +240,7 @@ export function RedDeadLiftApp({
       invalidateAssessment();
       setSubmitError('');
     }
-    if (next === 4 && !canEnterLab) return;
+    if (next === 4 && (!canEnterLab || !allowLive)) return;
     if (next === 4 && screen !== 4) { setCompleted(null); setUnlocked(4); }
     setScreen(next);
   }
@@ -208,10 +253,25 @@ export function RedDeadLiftApp({
     screeningRequest.current = request;
     setBusy(true);
     setSubmitError('');
+    const immediate = evaluateLocalSafety(nextDraft);
+    if (immediate.status === 'urgent' || (immediate.status === 'consult' && !validateOnboarding(nextDraft))) {
+      setBundle({ safety: immediate, screening: null, sourceMode: 'local', reportingNote: 'Local safety stop applied immediately. Account reporting, where consented, is checked separately.' });
+      setUnlocked(2);
+      setScreen(2);
+    }
     try {
+      if (!getToken && !authReadyRef.current) {
+        if (immediate.status === 'urgent' || immediate.status === 'consult') {
+          setBundle({ safety: immediate, screening: null, sourceMode: 'local', reportingNote: 'Safety stop applied. Account reporting is unavailable until your session is verified.' });
+          setUnlocked(2); setScreen(2); return;
+        }
+        throw new Error('Account session is not verified. Reconnect through Account & coaching before screening.');
+      }
       const res = await submitOnboardingAndSafety(nextDraft, effectiveGetToken, request.signal);
       if (version !== requestVersion.current) return;
       setBundle(res);
+      // Consuming the opt-in prevents a reassessment silently creating another history record.
+      setDraft(previous => previous.saveDetailedHistory ? { ...previous, saveDetailedHistory: false } : previous);
       const preferred = preferredMovement && isMovementAllowed(res.safety, preferredMovement.id)
         ? preferredMovement : undefined;
       setMovementChosen(Boolean(preferred));
@@ -220,7 +280,10 @@ export function RedDeadLiftApp({
       setUnlocked(2);
       setScreen(2);
     } catch (err) {
-      if (version === requestVersion.current) setSubmitError(err instanceof Error ? err.message : 'Safety screening failed.');
+      if (version === requestVersion.current) {
+        setDraft(previous => ({ ...previous, saveDetailedHistory: false }));
+        setSubmitError(err instanceof Error ? err.message : "Safety screening failed.");
+      }
     } finally {
       if (version === requestVersion.current) {
         screeningRequest.current = null;
@@ -259,7 +322,7 @@ export function RedDeadLiftApp({
             <strong className="p3-gold">Movement screening prototype.</strong>{' '}
             No diagnosis or return-to-sport clearance.
           </span>
-          <span>Camera video stays on your device.</span>
+          <span>Video stays on-device; selected joint coordinates are sent for measurement.</span>
         </div>
       </div>
 
@@ -291,12 +354,21 @@ export function RedDeadLiftApp({
         {accountOpen && (
           <AccountAssessment
             getToken={effectiveGetToken}
+            onProfileSaved={profile => {
+              invalidateAssessment({
+                ...draft, consent: false, saveDetailedHistory: false, age: profile.age,
+                classification: profile.classification, sport: profile.primary_sport ?? '',
+                sessionsPerWeek: profile.training_days_per_week, activityLevel: profile.activity_level,
+                trainingExperience: profile.training_experience, fitnessGoals: profile.fitness_goals,
+              });
+              setOnboardingStep(1);
+            }}
             onBack={() => navigate(0)}
             onContinue={() => navigate(1)}
             onSafetyDecision={() => {
               // Account screening is not camera consent. Re-run the full intake
               // before allowing capture, using the existing signed-in API path.
-              invalidateAssessment({ ...draft, consent: false });
+              invalidateAssessment({ ...draft, consent: false, saveDetailedHistory: false });
               setOnboardingStep(1);
               navigate(1);
             }}
@@ -399,11 +471,12 @@ export function RedDeadLiftApp({
         )}
 
         {screen === 1 && preferredMovement && <p className="p3-intake-target">Selected exercise · <strong>{preferredMovement.title}</strong></p>}
-        {screen === 1 && (
+        {screen === 1 && !accountOpen && !cameraCheck && (
           <OnboardingFlow
+            signedIn={hasToken}
             draft={draft}
             busy={busy}
-            error={submitError}
+            error={submitError || authIssue}
             substep={onboardingStep}
             onSubstepChange={setOnboardingStep}
             onChange={invalidateAssessment}
@@ -412,11 +485,13 @@ export function RedDeadLiftApp({
           />
         )}
 
-        {(screen === 2 || screen === 3) && bundle && (
+        {(screen === 2 || screen === 3) && !accountOpen && !cameraCheck && bundle && (
           <SafetyAndMovements
             stage={screen === 2 ? 'safety' : 'movement'}
             safety={bundle.safety}
             sourceMode={bundle.sourceMode}
+            reportingNote={bundle.reportingNote}
+            movementNotes={bundle.movementNotes}
             selectedMovement={movementChosen ? movement : null}
             selectedView={view}
             screeningStep={movementChosen ? selectedStep : undefined}
@@ -430,10 +505,11 @@ export function RedDeadLiftApp({
             onSelectView={(next) => { setCompleted(null); setUnlocked(3); setView(next); }}
             onBack={() => navigate(screen === 2 ? 1 : 2)}
             onProceed={() => {
+              if (!authReady) return;
               if (screen === 2) {
                 setUnlocked(prev => prev < 3 ? 3 : prev);
                 setScreen(3);
-              } else if (canEnterLab) {
+              } else if (canEnterLab && allowLive) {
                 setUnlocked(prev => prev < 4 ? 4 : prev);
                 setScreen(4);
               }
@@ -441,8 +517,9 @@ export function RedDeadLiftApp({
           />
         )}
 
-        {screen === 4 && bundle && canEnterLab && (
+        {screen === 4 && !accountOpen && !cameraCheck && bundle && canEnterLab && (
           <CameraLab
+            key={`${sessionId}-${view}`}
             allowLive={allowLive}
             requiresSession={requiresSession}
             getToken={effectiveGetToken}
@@ -450,7 +527,13 @@ export function RedDeadLiftApp({
             view={view}
             onChangeMovement={() => navigate(3)}
             onPainStop={() => {
-              void persistDiscomfortStop(effectiveGetToken);
+              const owner = accountOwner.current;
+              const version = ++requestVersion.current;
+              void persistDiscomfortStop(effectiveGetToken).then(status => {
+                if (accountOwner.current !== owner || requestVersion.current !== version) return;
+                const note = status === 'accepted' ? 'Server safety hold received; persistent alert storage is not independently confirmed.' : status === 'local' ? 'Safety stop applied locally; no signed-in account.' : 'Server safety hold not confirmed. Do not resume until a fresh safety check.';
+                setBundle(previous => previous?.safety.id === 'local-pain-stop' ? { ...previous, reportingNote: note } : previous);
+              });
               setCompleted(null);
               draftEdited.current = true;
               setDraft(prev => ({ ...prev, consent: false, clearanceStatus: 'unknown' }));
@@ -483,6 +566,7 @@ export function RedDeadLiftApp({
                 },
                 screening: null,
                 sourceMode: 'local',
+                reportingNote: 'Local safety stop applied. Checking server acknowledgement…',
               });
               setUnlocked(2);
               setScreen(2);
@@ -495,15 +579,15 @@ export function RedDeadLiftApp({
           />
         )}
 
-        {screen === 5 && completed && (
+        {screen === 5 && !accountOpen && !cameraCheck && completed && (
           <EvidenceReport
             assessmentId={completed.assessmentId}
             sessionId={completed.sessionId}
             result={completed}
-            safetyIntake={toBackendSafetyIntake(draft)}
+            safetyIntake={reviewSafetyIntake}
             getToken={effectiveGetToken}
             onChangeMovement={() => navigate(3)}
-            onReassess={() => { setCompleted(null); setUnlocked(4); setScreen(4); }}
+            onReassess={() => { setPreferredMovement(MOVEMENTS_META.find(item => item.id === movement)); invalidateAssessment({ ...draft, consent: false, saveDetailedHistory: false }); setOnboardingStep(1); setScreen(1); }}
           />
         )}
       </main>

@@ -5,6 +5,7 @@ import {
 } from '../src/features/assessment/p3Api.ts';
 import {
   buildGuidanceRequest,
+  practiceCards,
   buildLocalSessionSummary,
   formatProgressDelta,
   normalizeAlertsPayload,
@@ -247,4 +248,61 @@ test('coaching leaves unknown safety answers and unverified findings out', () =>
   assert.deepEqual(req.safety_intake, {});
   assert.equal('analysis' in req, false);
   assert.equal(req.language, 'es');
+});
+
+
+test('empty server permission is never converted into all movements permitted', () => {
+  const result = toContractSafetyDecision({ status: 'eligible', allowed_movements: [], explanation: 'No available movement', escalation_message: null });
+  assert.deepEqual(result.permitted_movements, []);
+  assert.equal(result.restricted_movements.length, 5);
+});
+
+test('standalone practice activity takes precedence and unknown safety is not eligible', () => {
+  const result = normalizeProgressPayload({
+    assessments: [{ assessment: { session_id: 's1', movements: [{ movement: 'squat', score: 76 }] } }],
+    practice_activity: { logged_sessions: 2, mean_completion_percent: 50 },
+    practice_adherence: { logged_sessions: 0 },
+  });
+  assert.match(result.practiceSummary ?? '', /2 practice logs/);
+  assert.equal(result.sessions[0].safetyStatus, 'Unknown');
+  assert.match(result.sessions[0].detailLabel, /Movement score/);
+});
+
+
+test('PDF downloads reject non-PDF responses and an account switch', async () => {
+  const original = globalThis.fetch;
+  const id = '550e8400-e29b-41d4-a716-446655440000';
+  let token = 'first-account';
+  try {
+    globalThis.fetch = async () => Response.json({detail:'Not a PDF'});
+    assert.equal((await downloadAssessmentPdf(id, () => token)).ok, false);
+    globalThis.fetch = async () => {
+      token = 'second-account';
+      return new Response('%PDF', {headers:{'Content-Type':'application/pdf'}});
+    };
+    assert.equal((await downloadAssessmentPdf(id, () => token)).ok, false);
+  } finally { globalThis.fetch = original; }
+});
+
+test('practice cards use server recommendation fields and require permission for the same movement', () => {
+  const data = {
+    decision: { status: 'available', movement: 'squat' }, source: 'deterministic_fallback',
+    safety: { status: 'eligible', allowed_movements: ['squat'], restricted_movements: [] as string[] },
+    recommendations: [{ practice_name: 'Control', observation: 'Variation', focus: 'Tempo', reason: 'Consistency' }],
+  };
+  assert.deepEqual(practiceCards(data, 'squat'), [{ name: 'Control', observation: 'Variation', focus: 'Tempo', reason: 'Consistency' }]);
+  assert.deepEqual(practiceCards(data, 'jump'), []);
+  assert.deepEqual(practiceCards({ ...data, source: 'mock' }, 'squat'), []);
+  assert.deepEqual(practiceCards({ ...data, safety: { ...data.safety, status: 'urgent' } }, 'squat'), []);
+  data.safety.restricted_movements.push('squat');
+  assert.deepEqual(practiceCards(data, 'squat'), []);
+});
+
+test('same-day reports sort by instant and suppress incompatible deltas', () => {
+  const sessions = normalizeProgressPayload({ assessments: ['06', '15'].map(hour => ({
+    assessment: { session_id: hour, completed_at: '2026-12-10T' + hour + ':00:00Z', movements: [{movement: 'jump'}] },
+    comparisons: [{ movement: 'jump', status: 'incompatible', score_difference: 50 }],
+  })) }).sessions;
+  assert.deepEqual(sessions.map(row => row.sessionId), ['15', '06']);
+  assert.equal(sessions[0].detailLabel, 'incompatible');
 });
