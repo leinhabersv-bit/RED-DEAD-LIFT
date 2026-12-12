@@ -1,0 +1,128 @@
+/* Visual layer only: the existing safety states and camera geometry remain intact. */
+.p3-root {
+  --ink: var(--frontier-black);
+  --charcoal: var(--frontier-panel);
+  --crimson: var(--frontier-red);
+  --ivory: var(--frontier-cream);
+  --gold: #efba84;
+  --muted: var(--frontier-muted);
+  --line: var(--frontier-border);
+  --display: 'Frontier Display', Georgia, serif;
+  --body: 'Frontier Text', system-ui, sans-serif;
+  background: var(--frontier-grain), radial-gradient(ellipse at top,#2a1813,#100e0d 750px);
+}
+.p3-root::before { display: none; }
+.p3-root .p3-stage-main { background: transparent; min-height: 65vh; }
+.p3-root .p3-topbar { background: #100e0d; border-bottom: 2px solid var(--frontier-red); }
+.p3-root .p3-brand-text { font-family: var(--display); letter-spacing: -.015em; }
+.p3-root .p3-brand-badge { border: 1px solid #c99e6b; }
+.p3-root .p3-disclaimer { background: #201a16; border-color: #5d4735; }
+.p3-root .p3-disclaimer .p3-wrap { padding-block: 2px; }
+.p3-root .p3-nav { background: #151210; border-bottom: 1px solid #70533b; }
+.p3-root .p3-nav-rail { gap: 4px; padding-block: 7px; }
+.p3-root .p3-nav button { min-height: 46px; font-family: var(--body); font-weight: 800; font-size: .78rem; letter-spacing: .05em; }
+.p3-root .p3-nav button[aria-current='step'] { background: var(--frontier-red); color: #fff5e6; border-color: #e65b47; }
+.p3-root .p3-nav button[aria-current='step'] b { color: #ffdfba; }
+.p3-root .p3-nav button:enabled:not([aria-current='step']):hover { background: #30241c; color: #fff2dc; }
+.p3-root .p3-poster { --poster-ink: #160e0d; border: 1px solid #866141; border-bottom: 4px solid var(--frontier-red); }
+.p3-root .p3-poster .p3-poster-title { font-family: var(--display); text-transform: uppercase; font-size: clamp(2.2rem,4.5vw,4.75rem); letter-spacing: -.025em; }
+.p3-root .p3-poster-title span { color: #f04b3e; }
+.p3-root .p3-poster-art img { filter: saturate(1.06) contrast(1.05); }
+.p3-root .p3-poster-art::after { background: linear-gradient(90deg,#160e0d,#160e0dda 15%,#160e0d40 43%,transparent 65%); }
+.p3-root .p3-poster-details p { font-family: var(--body); font-size: 1.08rem; }
+.p3-root .p3-camera-link { margin-inline-end: 20px; color: #f3d3ae; }
+.p3-root .p3-protocol { background: transparent; border: 0; padding-inline: 0; color: var(--ivory); }
+.p3-root .p3-protocol h2 { font-family: var(--display); font-size: clamp(1.5rem,3vw,2.25rem); }
+.p3-root .p3-protocol-strip li { background: #211913; color: var(--ivory); border: 1px solid #725237; border-bottom: 3px solid var(--frontier-red); }
+.p3-root .p3-protocol-strip p { color: #dcc8ad; }
+.p3-root .p3-protocol-strip .guide-action { color: #f1b880; }
+.p3-root .protocol-art { filter: saturate(1.06) contrast(1.05); }
+.p3-root .protocol-icon { background: var(--frontier-red); }
+.p3-root .p3-screen-head { border: 1px solid #94704c; border-bottom: 4px solid var(--frontier-red); background: linear-gradient(90deg,#150e0df5,#1b100ed9 42%,#150e0d55),var(--chapter-art) center 46%/cover; }
+.p3-root .p3-screen-head h1 { font-family: var(--display); font-size: clamp(1.6rem,3.5vw,3rem); letter-spacing: -.025em; }
+.p3-root .p3-panel.p3-paper { background: var(--frontier-grain),var(--frontier-paper); border: 1px solid #ad8b64; border-top: 3px solid #9b2b22; box-shadow: 0 4px 0 #08060540; }
+.p3-root .p3-paper h2 { font-family: var(--display); font-size: clamp(1.2rem,2.4vw,1.65rem); letter-spacing: -.015em; }
+.p3-root .p3-btn { min-height: 44px; font-family: var(--body); font-size: .9rem; font-weight: 800; letter-spacing: .05em; white-space: normal; text-align: center; }
+.p3-root .p3-btn.primary:not(:disabled) { color: #fff5e7; background: var(--frontier-red); border-color: #b63d31; }
+.p3-root .p3-btn.primary:hover:not(:disabled) { background: var(--frontier-red-hover); }
+.p3-root .p3-paper .p3-btn.stop { color: #fff4e4; background: #8a1c1e; border-color: #6e1213; }
+.p3-root .p3-paper .p3-btn.stop:hover:not(:disabled) { background: #b52125; }
+.p3-root .p3-paper :is(input:not([type='checkbox']):not([type='range']),select,textarea) { min-width: 0; max-width: 100%; font-size: 1rem; }
+.p3-root .p3-paper .p3-pill:not(.live) { color: #fff1dc; border-color: #68442c; background: #38251c; letter-spacing: .06em; white-space: normal; }
+.p3-root .p3-paper :is(.p3-field,.p3-metric-box,.p3-findings-list li) { overflow-wrap: anywhere; min-width: 0; }
+.p3-root .p3-paper .p3-findings-list li { flex-wrap: wrap; gap: 8px; }
+.p3-root .p3-movement-card { background: #211711; border-color: #8a684a; }
+.p3-root .p3-movement-card[aria-pressed='true'] { border-color: #dc9c61; box-shadow: 0 0 0 2px #dc9c61; }
+.p3-root .p3-movement-art { background: #21120e; }
+.p3-root .p3-movement-art img { object-fit: contain; }
+.p3-root .p3-stepper-item.active { background: #8e1e20; color: #fff2db; border-color: #c65040; }
+.p3-root .p3-account-form summary { cursor: pointer; font-weight: 800; padding-block: 6px; }
+.p3-root .p3-account-heading { margin-top: 14px; }
+.p3-root .p3-coach-input { display: flex; gap: 8px; flex-wrap: wrap; }
+.p3-root .p3-coach-input input { flex: 1 1 190px; width: auto; }
+.p3-root .p3-coach-input .p3-btn { flex: 0 0 auto; }
+.p3-root .p3-footer { border-top-color: #71553a; color: #bca68d; }
+.p3-root .p3-screen { animation: none; }
+.p3-root .p3-panel, .p3-root .p3-workbench-main, .p3-root .p3-workbench-aside { min-width: 0; }
+@media (max-width: 780px) {
+  .p3-root .p3-wrap { padding-inline: 16px; }
+  .p3-root .p3-poster-art::after { background: linear-gradient(0deg,#160e0d,transparent 17%,transparent 86%,#160e0d); }
+  .p3-root .p3-nav-rail { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .p3-root .p3-nav button { font-size: .74rem; letter-spacing: 0; padding-inline: 4px; }
+  .p3-root .p3-poster .p3-poster-title { font-size: clamp(2rem,8vw,3.5rem); }
+  .p3-root .p3-protocol-strip { gap: 12px; }
+  .p3-root .p3-movement-card { grid-template-columns: minmax(90px,36%) minmax(0,1fr); }
+  .p3-root .p3-movement-art { min-height: 165px; }
+  .p3-root .p3-movement-card[aria-pressed='true'] { grid-template-columns: minmax(90px,36%) minmax(0,1fr); }
+  .p3-root .p3-screen-head { min-height: 126px; }
+  .p3-root .p3-paper .p3-btn { min-height: 44px; }
+}
+@media (max-width: 420px) {
+  .p3-root .p3-wrap { padding-inline: 12px; }
+  .p3-root .p3-brand { gap: 7px; }
+  .p3-root .p3-brand-text { font-size: .84rem; }
+  .p3-root .p3-home-link { padding-inline: 8px; }
+  .p3-root .p3-stepper-item { font-size: .69rem; }
+  .p3-root .p3-coach-input .p3-btn { flex: 1 1 100%; }
+}
+.p3-root { background: repeating-linear-gradient(0deg,#ffffff03 0 1px,transparent 1px 5px),radial-gradient(ellipse at top,#2a1813,#100e0d 750px); }
+.p3-root .p3-paper .p3-metric-box { background: #fff7e5; border: 1px solid #c2a17b; }
+.p3-root .p3-paper .p3-metric-box span { color: #694a35; }
+.p3-root .p3-paper .p3-metric-box strong { color: #42251b; }
+
+/* Round three: camera status is explicit, and controls remain usable on narrow screens. */
+.p3-root .p3-camera-idle { background: linear-gradient(0deg,#130e0dee,#130e0d77),url('./art/canyon.webp') center 55%/cover; }
+.p3-root .p3-camera-idle svg { color: #efba84; width: 36px; height: 36px; }
+.p3-root .p3-camera-idle span { font-family: var(--display); font-size: clamp(1rem,2.8vw,1.6rem); }
+.p3-root .p3-camera-paused { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 8px; padding: 24px; background: #100e0dbb; color: #fff1dc; text-align: center; }
+.p3-root .p3-camera-paused strong { font-family: var(--display); font-size: clamp(1rem,2.5vw,1.5rem); }
+.p3-root .p3-camera-paused span { max-width: 28ch; }
+.p3-root .p3-joint-pill.idle { background: #f2e5d0; border-color: #baa185; color: #694a35; }
+.p3-root .p3-telemetry-cell strong { white-space: normal; overflow-wrap: anywhere; }
+.p3-root .p3-workbench .p3-view-meta { flex-wrap: wrap; justify-content: flex-end; }
+.p3-root .p3-workbench .p3-viewport-head { flex-wrap: wrap; gap: 8px; }
+.p3-root .p3-camera-controls .p3-controls-group { flex: 1 1 auto; min-width: 0; }
+.p3-root .p3-camera-controls .stop { font-weight: 900; }
+.p3-root .p3-hud-tl,.p3-root .p3-hud-br { max-width: calc(100% - 12px); overflow-wrap: anywhere; font-size: clamp(9px,1.5vw,11px); }
+.p3-root .p3-paper :focus-visible { outline-color: #8c211e; }
+.p3-root .p3-paper input[type='range'] { accent-color: #a32622; }
+@media(max-width: 540px) {
+  .p3-root .p3-telemetry-bar { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .p3-root .p3-telemetry-cell { border-bottom: 1px solid #bda48c; padding: 8px 10px; }
+  .p3-root .p3-camera-controls .p3-controls-group { width: 100%; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .p3-root .p3-camera-controls .p3-controls-group :is(.primary,.p3-camera-select) { grid-column: 1/-1; }
+  .p3-root .p3-camera-controls .p3-controls-group .p3-btn { width: 100%; }
+  .p3-root .p3-workbench .p3-replay-controls { grid-template-columns: minmax(0,1fr) auto; }
+  .p3-root .p3-replay-scrubber { grid-column: 1/-1; min-width: 0; }
+  .p3-root .p3-frame-controls { display: flex; gap: 6px; }
+}
+@media(prefers-reduced-motion: reduce) {
+  .p3-root *, .p3-root *::before, .p3-root *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
+
+.p3-root .p3-telemetry-bar[data-mode='standby'] { background: #efe0c5; border-top-color: #bda48c; }
+@media(max-width: 540px) {
+  .p3-root .p3-workbench .p3-screen-head { display: grid; grid-template-columns: minmax(0,1fr); gap: 12px; }
+  .p3-root .p3-workbench .p3-screen-head > .p3-btn { justify-self: start; min-height: 44px; }
+  .p3-root .p3-camera-controls .p3-controls-group > :only-child { grid-column: 1/-1; }
+}

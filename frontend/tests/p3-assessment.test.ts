@@ -22,6 +22,7 @@ import type { OnboardingDraft } from '../src/features/assessment/p3Types.ts';
 import {
   fetchSignedInProfile,
   mapBodyRegion,
+  measureCapturedBatch,
   persistDiscomfortStop,
   reviewCapturedReplay,
   submitOnboardingAndSafety,
@@ -67,6 +68,7 @@ function sampleSquatPose(tSec: number): NormalizedPoint[] {
 
 const baseDraft: OnboardingDraft = {
   classification: 'non_athlete',
+  age: 30,
   sport: '',
   experienceMonths: 6,
   sessionsPerWeek: 2,
@@ -330,7 +332,7 @@ test('submitOnboardingAndSafety integrates P2 profile 409->PATCH, safety, and sc
     await persistDiscomfortStop(() => 'test-jwt');
     assert.deepEqual(
       calls.map((c) => `${c.method} ${c.url}`),
-      ['POST /api/pain', 'POST /api/safety/check'],
+      ['POST /api/safety/check'],
     );
   } finally {
     globalThis.fetch = origFetch;
@@ -403,4 +405,63 @@ test('a newer server hold blocks capture even after an eligible first check', as
   } finally {
     globalThis.fetch = original;
   }
+});
+
+
+test('signed-in profile refuses missing age instead of inventing it', () => {
+  assert.throws(() => toBackendProfilePayload({ ...baseDraft, age: undefined }), /enter your age/i);
+});
+
+test('signed-in injury preserves the local safety hold without uploading invented data', async () => {
+  const original = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async () => { calls++; return Response.json({}); };
+  try {
+    const result = await submitOnboardingAndSafety({ ...baseDraft, injuryHistory: 'Previous ankle injury' }, () => 'token');
+    assert.equal(result.safety.status, 'consult');
+    assert.equal(result.sourceMode, 'local');
+    assert.equal(calls, 0);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+
+test('measurement response rejects missing, out-of-range and non-numeric evidence', async () => {
+  const frames = Array.from({ length: 12 }, (_, i) => ({
+    timestamp_ms: i * 100, aspect: 1.6, landmarks: sampleSquatPose(i / 10), angle: null, phase: 'UNKNOWN',
+  }));
+  const values = { knee_angle: 135, left_knee_degrees: 135, right_knee_degrees: null, hip_height_pct: null, knee_spacing_pct: null };
+  const valid = { samples: frames.map(frame => ({ timestamp_ms: frame.timestamp_ms, values: { ...values } })), repetition_timestamps_ms: [] };
+  const original = globalThis.fetch;
+  try {
+    for (const result of [null, { ...valid, samples: {} }, { ...valid, repetition_timestamps_ms: ['100'] },
+      { ...valid, samples: valid.samples.map(sample => ({ ...sample, values: { ...values, knee_angle: 181 } })) },
+      { ...valid, samples: valid.samples.map(sample => ({ ...sample, values: { ...values, knee_angle: '135' } })) },
+      { ...valid, samples: valid.samples.map(sample => ({ ...sample, values: {} })) }]) {
+      globalThis.fetch = async () => new Response(JSON.stringify(result), { status: 200 });
+      await assert.rejects(measureCapturedBatch('squat', 'side', frames, new AbortController().signal), /incomplete report/);
+    }
+    globalThis.fetch = async () => new Response(JSON.stringify(valid), { status: 200 });
+    assert.deepEqual(await measureCapturedBatch('squat', 'side', frames, new AbortController().signal), valid);
+  } finally { globalThis.fetch = original; }
+});
+
+test('discomfort stop requests a safety hold without inventing a pain score or symptom answers', async () => {
+  const original = globalThis.fetch;
+  const calls: Array<{ url: string; body: any }> = [];
+  try {
+    globalThis.fetch = async (input, init) => {
+      calls.push({ url: String(input), body: JSON.parse(String(init?.body)) });
+      return new Response('{}', { status: 200 });
+    };
+    await persistDiscomfortStop(() => 'test-token');
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].url, '/api/safety/check');
+    assert.equal(calls[0].body.has_current_symptoms, true);
+    assert.equal(calls[0].body.professional_clearance.status, 'unknown');
+    assert.deepEqual(calls[0].body.red_flags, {});
+    assert.equal('intensity' in calls[0].body, false);
+    assert.equal(evaluateLocalSafety({ ...baseDraft, clearanceStatus: 'unknown' }).status, 'consult');
+  } finally { globalThis.fetch = original; }
 });

@@ -89,6 +89,7 @@ export function CameraLab({
   const [framesCount, setFramesCount] = useState(0);
   const [captureQuality, setCaptureQuality] = useState<number | null>(null);
   const [reviewable, setReviewable] = useState(false);
+  const reviewableRef = useRef(false);
   const [previewAngle, setPreviewAngle] = useState<number | null>(null);
   const [perfTelemetry, setPerfTelemetry] = useState<{ fps: number; inferMs: number } | null>(null);
   const [statusMsg, setStatusMsg] = useState(
@@ -127,6 +128,15 @@ export function CameraLab({
     setCapturing(false);
     setFinishing(false);
     setPaused(false);
+    calRef.current = { since: null, last: null, ready: false, progress: 0 };
+    setCalibration(calRef.current);
+    setPreviewAngle(null);
+    setPerfTelemetry(null);
+    const eligible = captureIsReviewable(framesRef.current, qualityRef.current);
+    reviewableRef.current = eligible;
+    setReviewable(eligible);
+    setFramesCount(framesRef.current.length);
+    setCaptureQuality(captureQualityPercent(qualityRef.current.observed, qualityRef.current.accepted));
     const canvas = canvasRef.current;
     if (canvas) canvas.getContext('2d')?.clearRect(0, 0, canvas.width, canvas.height);
     pausedRef.current = false;
@@ -147,6 +157,16 @@ export function CameraLab({
     };
   }, [stopAll]);
 
+  useEffect(() => {
+    if (!diagnostic && !allowLive) {
+      // Never retain private evidence after the capture authorization disappears.
+      framesRef.current = [];
+      qualityRef.current = { observed: 0, accepted: 0 };
+      stopAll();
+      setElapsedSec(0);
+    }
+  }, [allowLive, diagnostic, stopAll]);
+
   function resetCapture() {
     framesRef.current = [];
     qualityRef.current = { observed: 0, accepted: 0 };
@@ -160,6 +180,7 @@ export function CameraLab({
     setElapsedSec(0);
     setFramesCount(0);
     setCaptureQuality(null);
+    reviewableRef.current = false;
     setReviewable(false);
     setPreviewAngle(null);
     setPerfTelemetry(null);
@@ -220,7 +241,8 @@ export function CameraLab({
     }
 
     // Throttle React HUD state updates to ~5 Hz unless calibration/reviewable state transitions
-    const stateTransitioned = prevReady !== nextCal.ready || nextReviewable !== reviewable;
+    const stateTransitioned = prevReady !== nextCal.ready || nextReviewable !== reviewableRef.current;
+    reviewableRef.current = nextReviewable;
     if (!stateTransitioned && nowWall - lastHudSyncRef.current < 200) {
       return;
     }
@@ -263,6 +285,12 @@ export function CameraLab({
     setStatusMsg('Waiting for camera permission…');
     const tok = tokenRef.current;
 
+    startupTimer.current = window.setTimeout(() => {
+      if (tok !== tokenRef.current) return;
+      stopAll();
+      setIsError(true);
+      setStatusMsg('Camera permission timed out. Check browser permissions, then retry.');
+    }, 30000);
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: { ideal: facing }, width: { ideal: 960 }, height: { ideal: 600 } },
@@ -283,6 +311,7 @@ export function CameraLab({
         setIsError(true);
         setStatusMsg('The camera disconnected. Check your device or camera permissions, then retry.');
       }, { once: true });
+      window.clearTimeout(startupTimer.current);
       startupTimer.current = window.setTimeout(() => {
         stopAll();
         setIsError(true);
@@ -472,7 +501,7 @@ export function CameraLab({
         : 'Enable the camera to begin calibration.';
 
   const modeKind = diagnostic ? 'setup' : 'live';
-  const framingLabel = calibration.ready
+  const framingLabel = paused ? 'Paused' : calibration.ready
     ? 'Locked'
     : running
       ? inspection.usable
@@ -518,8 +547,8 @@ export function CameraLab({
             <div className="p3-viewport-head">
               <h2 className="p3-view-title"><ScanLine size={18} aria-hidden="true" /> {diagnostic ? 'Camera preview' : 'Movement preview'}</h2>
               <div className="p3-view-meta">
-                <span className={`p3-pill ${modeKind}`}>
-                  {diagnostic ? 'SETUP CHECK' : 'LIVE CAMERA'}
+                <span className={`p3-pill ${running && cameraReady && !paused ? modeKind : 'standby'}`}>
+                  {paused ? 'PAUSED' : !running ? 'CAMERA OFF' : !cameraReady ? 'STARTING' : diagnostic ? 'SETUP CHECK' : capturing ? 'CAPTURING' : 'LIVE PREVIEW'}
                 </span>
                 <span className="p3-mono p3-timer-pill">
                   {mm}:{ss}
@@ -527,10 +556,11 @@ export function CameraLab({
               </div>
             </div>
 
-            <div className="p3-stage">
+            <div className="p3-stage" data-camera-state={paused ? 'paused' : running ? 'active' : 'off'}>
               <video ref={videoRef} muted playsInline />
-              <canvas ref={canvasRef} />
-              {running && <div className="p3-framing-guide" aria-hidden="true" />}
+              <canvas ref={canvasRef} aria-hidden="true" />
+              {running && cameraReady && !paused && <div className="p3-framing-guide" aria-hidden="true" />}
+              {paused && <div className="p3-camera-paused"><strong>Tracking paused</strong><span>Camera remains on. Resume or stop when ready.</span></div>}
               {!running && (
                 <div className="p3-camera-idle">
                   <VideoOff size={28} aria-hidden="true" />
@@ -538,16 +568,16 @@ export function CameraLab({
                 </div>
               )}
               <span className="p3-hud-tl">
-                {diagnostic ? 'CHECK' : running ? 'LIVE' : 'STANDBY'} · {view.toUpperCase()} VIEW
+                {paused ? 'PAUSED' : !running ? 'STANDBY' : diagnostic ? 'CHECK' : 'LIVE'} · {view.toUpperCase()} VIEW
                 {perfTelemetry ? ` · ${perfTelemetry.fps} FPS` : ''}
                 {perfTelemetry && perfTelemetry.inferMs > 0 ? ` (${perfTelemetry.inferMs}ms)` : ''}
               </span>
               <span className="p3-hud-br">
-                {calibration.ready ? 'CALIBRATION: LOCKED' : running ? `CALIBRATING ${calibration.progress}%` : 'AWAITING CAPTURE'}
+                {paused ? 'TRACKING PAUSED' : !running ? 'AWAITING CAPTURE' : calibration.ready ? 'CALIBRATION: LOCKED' : `CALIBRATING ${calibration.progress}%`}
               </span>
             </div>
 
-            <div className="p3-telemetry-bar" data-mode={modeKind} aria-label="Live capture telemetry">
+            <div className="p3-telemetry-bar" data-mode={running && cameraReady && !paused ? modeKind : 'standby'} aria-label="Live capture telemetry">
               <div className="p3-telemetry-cell">
                 <span className="p3-cap">Framing</span>
                 <strong>{framingLabel}</strong>
@@ -560,7 +590,7 @@ export function CameraLab({
                 <span className="p3-cap">{view === 'side' ? 'Live Knee Preview' : 'Retained Frames'}</span>
                 <strong className="p3-mono">
                   {view === 'side'
-                    ? (previewAngle !== null ? `${previewAngle}°` : retainedFramesLabel)
+                    ? (previewAngle !== null ? `${previewAngle}°` : '—')
                     : retainedFramesLabel}
                 </strong>
               </div>
@@ -593,14 +623,14 @@ export function CameraLab({
                     disabled={finishing || (diagnostic && !consent)}
                     onClick={startLiveCamera}
                   >
-                    {framesCount > 0 && !reviewable ? 'Retry capture' : isError ? 'Retry Camera' : 'Enable Live Camera'}
+                    {reviewable ? 'Discard & start again' : framesCount > 0 ? 'Retry capture' : isError ? 'Retry camera' : 'Enable live camera'}
                   </button>
                 )}
                 {running && allowLive && !capturing && (
                   <button
                     type="button"
                     className="p3-btn primary"
-                    disabled={!calibration.ready || paused}
+                    disabled={!cameraReady || !calibration.ready || paused}
                     onClick={() => {
                       if (!calRef.current.ready || (requiresSession && !getToken?.())) return;
                       captureStartRef.current = liveClockRef.current;
@@ -612,7 +642,7 @@ export function CameraLab({
                     Start Capture
                   </button>
                 )}
-                {running && cameraReady && (
+                {running && cameraReady && !capturing && (
                   <button
                     type="button"
                     className="p3-btn"
@@ -623,9 +653,10 @@ export function CameraLab({
                       setCalibration(calRef.current);
                       stopVoiceCues();
                       setPaused(next);
+                      setStatusMsg(next ? 'Tracking paused. The camera remains on until you stop.' : 'Tracking resumed. Hold steady to recalibrate.');
                     }}
                   >
-                    {paused ? 'Resume' : 'Pause'}
+                    {paused ? 'Resume tracking' : 'Pause tracking'}
                   </button>
                 )}
                 {running && (
@@ -634,7 +665,7 @@ export function CameraLab({
                     className="p3-btn"
                     onClick={() => {
                       stopAll();
-                      setStatusMsg(diagnostic ? 'Camera preview stopped.' : reviewable ? 'Capture stopped. Your evidence is ready.' : 'Capture stopped before enough usable frames were retained. Retry capture when you are ready.');
+                      setStatusMsg(diagnostic ? 'Camera preview stopped.' : captureIsReviewable(framesRef.current, qualityRef.current) ? 'Capture stopped. Your evidence is ready.' : 'Capture stopped before enough usable frames were retained. Retry capture when you are ready.');
                     }}
                   >
                     {!cameraReady ? 'Cancel startup' : 'Stop'}
@@ -658,8 +689,8 @@ export function CameraLab({
           <div className="p3-panel p3-paper p3-capture-summary" data-error={isError}>
             <div role="status">
               <h2>Capture status</h2>
-              <p>{statusMsg}</p>
-              {!diagnostic && !finishing && !isError && <p>{captureHint}</p>}
+              <p>{!diagnostic && !allowLive ? 'Camera access is unavailable. Return to safety screening or restore your signed-in session.' : statusMsg}</p>
+              {!diagnostic && allowLive && !finishing && !isError && (running || framesCount > 0) && <p>{captureHint}</p>}
             </div>
             {diagnostic && onContinueToScreening && (
               <button type="button" className="p3-btn primary" onClick={() => {
@@ -670,7 +701,7 @@ export function CameraLab({
               </button>
             )}
             {!diagnostic && (
-              <button type="button" className="p3-btn primary" disabled={finishing || !reviewable} onClick={handleFinish}>
+              <button type="button" className="p3-btn primary" disabled={finishing || !reviewable || !allowLive} onClick={handleFinish}>
                 {finishing ? 'Analyzing captured landmarks…' : isError ? 'Retry analysis' : 'Finish & View Evidence'} <ArrowRight size={16} aria-hidden="true" />
               </button>
             )}
@@ -682,7 +713,7 @@ export function CameraLab({
             <h2>Framing and tracking</h2>
             <div className="p3-calibration-label">
               <strong>
-                {guidance || (calibration.ready
+                {!running ? 'Camera off' : paused ? 'Tracking paused' : guidance || (calibration.ready
                   ? 'Calibrated · Tracking Locked'
                   : running && !cameraReady
                     ? 'Starting camera…'
@@ -701,14 +732,14 @@ export function CameraLab({
 
             <p className="p3-position">{view === 'side' ? 'Side view. Place the camera at hip height and face across the frame.' : 'Front view. Face the lens with both legs fully visible.'}</p>
             {(movement === 'running' || movement === 'jump') && <p>{meta?.preparation}</p>}
-            <p>Orientation estimate: {orientation}.</p>
+            <p>Orientation estimate: {running && !paused ? orientation : 'unavailable'}.</p>
             {!diagnostic && <p>{framesCount} frames retained. Measurements appear after server analysis.</p>}
             {!diagnostic && captureQuality !== null && <p>{captureQuality}% of observed frames accepted</p>}
             <span className="p3-cap">Joint Visibility</span>
             <div className="p3-joint-list">
               {inspection.joints.map((j) => (
-                <div key={j.id} className={`p3-joint-pill ${j.visible ? 'ok' : 'bad'}`}>
-                  {j.visible ? '✓' : '○'} {j.label} · {Math.round(j.quality * 100)}%
+                <div key={j.id} className={`p3-joint-pill ${!running || paused ? 'idle' : j.visible ? 'ok' : 'bad'}`}>
+                  {running && !paused ? `${j.visible ? '✓' : '○'} ${j.label} · ${Math.round(j.quality * 100)}%` : `${j.label} · —`}
                 </div>
               ))}
             </div>

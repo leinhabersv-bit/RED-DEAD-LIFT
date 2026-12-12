@@ -1,5 +1,5 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
-import { BrowserRouter, Link, Route, Routes, useNavigate } from 'react-router-dom'
+import { Component, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
+import { BrowserRouter, Link, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { ArrowRight, ArrowUpRight, Check, Crosshair, Dumbbell, ScanLine, X } from 'lucide-react'
 import hingeArt from './features/assessment/art/movement-hinge.webp'
 import squatArt from './features/assessment/art/movement-squat.webp'
@@ -7,6 +7,7 @@ import lungeArt from './features/assessment/art/movement-lunge.webp'
 import runArt from './features/assessment/art/movement-run.webp'
 import landArt from './features/assessment/art/movement-land.webp'
 import './App.css'
+import './frontier.css'
 
 const Assessment = lazy(async () => {
   const { RedDeadLiftApp } = await import('./features/assessment/RedDeadLiftApp')
@@ -14,16 +15,17 @@ const Assessment = lazy(async () => {
 })
 
 const movements = [
-  { name: 'Deadlift', id: 'deadlift', art: hingeArt, detail: 'Hip hinge & trunk control', setup: 'Set up sideways to the camera with your entire body and the barbell in frame.' },
+  { name: 'Deadlift', id: 'deadlift', art: hingeArt, detail: 'Unloaded hip hinge & knee-angle preview', setup: 'Keep the movement unloaded. Set up sideways to the camera with your entire body in frame.' },
   { name: 'Squat', id: 'squat', art: squatArt, detail: 'Depth & lower-body alignment', setup: 'Leave enough room in the frame to stay visible at the top and bottom of the squat.' },
   { name: 'Lunge', id: 'lunge', art: lungeArt, detail: 'Balance & single-leg control', setup: 'Keep both feet in frame and leave space to take a full step.' },
-  { name: 'Running', id: 'running', art: runArt, detail: 'Stride & running mechanics', setup: 'Choose a clear side view with room to capture several strides.' },
-  { name: 'Jump', id: 'jump', art: landArt, detail: 'Takeoff & landing mechanics', setup: 'Leave headroom above your standing position and keep the landing area in frame.' },
+  { name: 'Running', id: 'running', art: runArt, detail: 'Side-view knee bend & stride replay', setup: 'Choose a clear side view with room to capture several strides.' },
+  { name: 'Jump', id: 'jump', art: landArt, detail: 'Hip travel & landing replay', setup: 'Leave headroom above your standing position and keep the landing area in frame.' },
 ] as const
 
 type Movement = (typeof movements)[number]
 
 function App() {
+  const navigate = useNavigate()
   const dialog = useRef<HTMLDialogElement>(null)
   const guideTrigger = useRef<HTMLElement | null>(null)
   const movementHeading = useRef<HTMLHeadingElement>(null)
@@ -75,15 +77,16 @@ function App() {
   }
 
   return (
-    <>
+    <div className="frontier-home">
       <a className="skip-link" href="#site-content">Skip to content</a>
       <header className="site-header">
         <div className="shell header-inner">
-          <a className="brand" href="#" aria-label="Red Dead Lift home">
+          <a className="brand" href="#site-content" aria-label="Red Dead Lift home">
             <span className="brand-mark"><Dumbbell size={21} /></span> Red Dead <span>Lift</span>
           </a>
           <nav aria-label="Main navigation">
             <a href="#movements">Movements</a>
+            <a href="#how-it-works">Field guide</a>
             <Link className="assessment-nav-link" to="/assessment">Assessment <ArrowUpRight size={13} aria-hidden="true" /></Link>
           </nav>
           <button className="button button-outline" onClick={() => openSetup(catalog.includes(movement) ? movement : catalog[0])}>
@@ -106,7 +109,7 @@ function App() {
               <figcaption><ScanLine size={17} /> Deadlift <span>Side view</span></figcaption>
             </figure>
             <div className="hero-copy hero-details">
-              <p className="intro">Explore the movement library and learn how to frame each exercise for a form assessment.</p>
+              <p className="intro">Train with intention. Screen your movement, capture your form and review your evidence, one exercise at a time.</p>
               <div className="hero-actions">
                 <Link className="button button-accent" to="/assessment">
                   Open assessment <ArrowRight size={18} aria-hidden="true" />
@@ -115,13 +118,14 @@ function App() {
                   View setup guide
                 </button>
               </div>
+              <p className="hero-tagline">Predict. Prevent. Perform.</p>
             </div>
           </div>
         </section>
 
         <section className="shell movements" id="movements">
           <p className="eyebrow section-label"><Crosshair size={16} /> Movement library</p>
-          <h2 ref={movementHeading} tabIndex={-1}>Choose your movement.</h2>
+          <h2 ref={movementHeading} tabIndex={-1}>The movement library.</h2>
           <p>Pick an exercise to see its camera setup.</p>
           <p className="catalog-status" role="status">
             {catalogStatus === 'loading' && 'Loading the movement catalog…'}
@@ -129,9 +133,10 @@ function App() {
             {catalogStatus === 'offline' && 'Live catalog unavailable. Showing built-in setup guides.'}
           </p>
           <div className="movement-grid">
-            {catalog.map((item) => (
+            {catalog.map((item, index) => (
               <button key={item.name} className="movement-card" onClick={() => openSetup(item)}>
-                <img className="movement-art" src={item.art} alt="" width={360} height={480} loading="lazy" decoding="async" />
+                <span className="movement-index" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
+                <img className="movement-art" src={item.art} alt="" width={360} height={584} loading="lazy" decoding="async" />
                 <span className="movement-caption">
                   <strong>{item.name}</strong>
                   <span className="movement-detail">{item.detail}</span>
@@ -158,14 +163,15 @@ function App() {
       </main>
 
       <footer className="shell site-footer">
-        <a className="brand" href="#" aria-label="Red Dead Lift home">
+        <a className="brand" href="#site-content" aria-label="Red Dead Lift home">
           <span className="brand-mark"><Dumbbell size={20} /></span> Red Dead <span>Lift</span>
         </a>
         <p>Predict. Prevent. Perform.</p>
       </footer>
 
       <dialog ref={dialog} aria-labelledby="setup-title" onClose={() => {
-        if (!guideTrigger.current?.isConnected) movementHeading.current?.focus();
+        if (guideTrigger.current?.isConnected) guideTrigger.current.focus();
+        else movementHeading.current?.focus();
       }}>
         <form method="dialog" className="dialog-close">
           <button className="icon-button" aria-label="Close setup"><X size={21} /></button>
@@ -185,30 +191,56 @@ function App() {
         <p className="setup-status" role="status">
           {ready ? <><Check size={18} /> Framing checklist complete.</> : 'Review the framing cue before you open the camera assessment.'}
         </p>
-        <Link className="button button-accent" to={`/assessment?movement=${movement.id}`}>
+        <button type="button" className="button button-accent" disabled={!ready} onClick={() => { dialog.current?.close(); navigate(`/assessment?movement=${movement.id}`) }}>
           Begin camera assessment <ArrowRight size={16} aria-hidden="true" />
-        </Link>
+        </button>
       </dialog>
-    </>
+    </div>
   )
+}
+
+class RouteErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false }
+  static getDerivedStateFromError() { return { failed: true } }
+  render() {
+    if (this.state.failed) return <main className="route-fallback"><h2>Unable to open this screen.</h2><p>Reload to try again, or return to the movement library.</p><button className="button button-accent" onClick={() => window.location.reload()}>Reload</button><a href="/">Return home</a></main>
+    return this.props.children
+  }
+}
+
+function RouteScroll() {
+  const { pathname, hash, search } = useLocation()
+  useEffect(() => {
+    if (!hash) window.scrollTo(0, 0)
+  }, [pathname, search, hash])
+  return null
 }
 
 function AssessmentRoute() {
   const navigate = useNavigate()
+  const { search } = useLocation()
   return (
-    <Suspense fallback={<main className="shell"><p role="status">Loading assessment…</p></main>}>
-      <Assessment onGoHome={() => navigate('/')} />
+    <Suspense fallback={<main className="route-fallback"><p role="status">Opening the assessment field guide…</p></main>}>
+      <Assessment key={search} onGoHome={() => navigate('/')} />
     </Suspense>
   )
 }
 
-export default function Site() {
+function SiteRoutes() {
+  const { pathname, search } = useLocation()
   return (
-    <BrowserRouter>
+    <>
+      <RouteScroll />
+      <RouteErrorBoundary key={`${pathname}${search}`}>
       <Routes>
         <Route path="/assessment" element={<AssessmentRoute />} />
         <Route path="*" element={<App />} />
       </Routes>
-    </BrowserRouter>
+      </RouteErrorBoundary>
+    </>
   )
+}
+
+export default function Site() {
+  return <BrowserRouter><SiteRoutes /></BrowserRouter>
 }

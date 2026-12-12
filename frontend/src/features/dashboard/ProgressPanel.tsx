@@ -47,6 +47,7 @@ export function ProgressPanel({
   const [alerts, setAlerts] = useState<NormalizedAlertItem[]>([]);
   const [painTrends, setPainTrends] = useState<NormalizedPainTrend[]>([]);
   const [loading, setLoading] = useState(false);
+  const [syncedToken, setSyncedToken] = useState<string | null>(null);
   const [actionBusy, setActionBusy] = useState(false);
   const [statusNote, setStatusNote] = useState('');
 
@@ -68,15 +69,23 @@ export function ProgressPanel({
 
   const fetchDashboard = useCallback(async (signal?: AbortSignal) => {
     const currentToken = getToken?.();
+    setSyncedToken(null);
     if (!currentToken) {
       setSessions([]);
       setAlerts([]);
       setPainTrends([]);
+      setPracticeSummary(null);
+      setInterpretation(null);
       setStatusNote('');
       return;
     }
 
     setLoading(true);
+    setSessions([]);
+    setAlerts([]);
+    setPainTrends([]);
+    setPracticeSummary(null);
+    setInterpretation(null);
     setStatusNote('');
     const headers = { Authorization: `Bearer ${currentToken}` };
     const reqSignal = signal
@@ -90,6 +99,7 @@ export function ProgressPanel({
         fetch('/api/pain/trends', { method: 'GET', headers, signal: reqSignal }),
       ]);
 
+      if (signal?.aborted || getToken?.() !== currentToken) return;
       if (progressRes.ok) {
         const parsed = normalizeProgressPayload(await progressRes.json());
         setSessions(parsed.sessions);
@@ -107,20 +117,26 @@ export function ProgressPanel({
         setPainTrends(normalizePainTrendsPayload(await trendsRes.json()));
       }
 
-      if (!progressRes.ok && !alertsRes.ok && progressRes.status !== 401) {
-        setStatusNote('Progress service unavailable; showing local session summary.');
+      if (progressRes.ok && alertsRes.ok && trendsRes.ok && !signal?.aborted && getToken?.() === currentToken) {
+        setSyncedToken(currentToken);
+      } else if (progressRes.status !== 401) {
+        setStatusNote('Some account data could not be loaded; showing available results only.');
       }
     } catch (error) {
-      if ((error as Error).name !== 'AbortError') {
+      if (!signal?.aborted && (error as Error).name !== 'AbortError') {
         setStatusNote('Offline or progress service unreachable; showing local session summary.');
       }
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }, [getToken]);
 
   useEffect(() => {
-    if (!token) return;
+    if (!token) {
+      void fetchDashboard();
+      setLoading(false);
+      return;
+    }
     let active = true;
     const controller = new AbortController();
     queueMicrotask(() => {
@@ -136,6 +152,7 @@ export function ProgressPanel({
     const currentToken = getToken?.();
     if (!currentToken) return;
     setActionBusy(true);
+    setStatusNote('');
     try {
       const res = await fetch(`/api/alerts/${encodeURIComponent(alertId)}/acknowledge`, {
         method: 'POST',
@@ -146,7 +163,11 @@ export function ProgressPanel({
         setAlerts((prev) =>
           prev.map((item) => (item.id === alertId ? { ...item, acknowledged: true } : item)),
         );
+      } else {
+        setStatusNote('Alert could not be acknowledged. Please retry.');
       }
+    } catch {
+      setStatusNote('Could not reach the alert service. Please retry.');
     } finally {
       setActionBusy(false);
     }
@@ -202,7 +223,7 @@ export function ProgressPanel({
     <div className="p3-panel p3-paper" aria-label="Progress and Alerts">
       <div className="p3-viewport-head">
         <h2><Activity size={17} aria-hidden="true" /> Progress &amp; Alerts</h2>
-        <span className="p3-pill">{token ? 'SYNCED' : 'LOCAL SUMMARY'}</span>
+        <span className="p3-pill">{!token ? 'LOCAL SUMMARY' : loading ? 'LOADING' : syncedToken === token ? 'ACCOUNT DATA LOADED' : 'NOT SYNCED'}</span>
       </div>
 
       <div className="p3-metrics-grid">
@@ -221,7 +242,7 @@ export function ProgressPanel({
       </div>
 
       {!token ? (
-        <p>Local session summary active ({localSummary.sessionId}). Sign in to track cross-session progress, pain trends, and safety alerts.</p>
+        <p>This session is available on this device. Sign in to track cross-session progress, pain trends, and safety alerts.</p>
       ) : (
         <div>
           {loading && <p role="status">Loading progress, pain trends, and safety alerts…</p>}
@@ -247,7 +268,7 @@ export function ProgressPanel({
               {practiceSummary && <p className="p3-field-note">{practiceSummary}</p>}
               {interpretation && <p className="p3-field-note">{interpretation}</p>}
             </div>
-          ) : !loading && (
+          ) : !loading && syncedToken === token && (
             <p>No prior server sessions recorded yet.</p>
           )}
 

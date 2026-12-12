@@ -13,6 +13,9 @@ import type { AssessmentBundle, LocalFrame, LocalView, OnboardingDraft } from '.
 export type TokenProvider = () => string | null | undefined;
 
 export function toBackendProfilePayload(draft: OnboardingDraft) {
+  if (draft.age === undefined || !Number.isInteger(draft.age) || draft.age < 1 || draft.age > 120) {
+    throw new Error("Enter your age before saving your account profile.");
+  }
   const experience =
     draft.experienceMonths <= 0
       ? 'none'
@@ -28,7 +31,7 @@ export function toBackendProfilePayload(draft: OnboardingDraft) {
         ? 'moderate'
         : 'high';
   return {
-    age: draft.age ?? 25,
+    age: draft.age,
     classification: draft.classification,
     activity_level: activity,
     training_experience: experience,
@@ -108,6 +111,9 @@ async function tryPersonalizationSafety(
     'Content-Type': 'application/json',
   };
   const timeout = signal ? AbortSignal.any([signal, AbortSignal.timeout(15000)]) : AbortSignal.timeout(15000);
+  if (draft.injuryHistory.trim() && (!draft.injuryDate || !/^\d{4}-\d{2}-\d{2}$/.test(draft.injuryDate) || draft.injuryDate > new Date().toISOString().slice(0, 10))) {
+    throw new Error('Enter the actual injury date before saving your account assessment.');
+  }
   const profileBody = JSON.stringify(toBackendProfilePayload(draft));
   let profileResp = await fetch('/api/profile', { method: 'POST', headers, body: profileBody, signal: timeout });
   if (profileResp.status === 409) {
@@ -127,7 +133,7 @@ async function tryPersonalizationSafety(
           region: mapBodyRegion(draft.injuryRegion || draft.painRegions[0] || 'other'),
           injury_type: draft.injuryHistory.trim().slice(0, 120),
           side: draft.injurySide || 'unknown',
-          injury_date: new Date().toISOString().slice(0, 10),
+          injury_date: draft.injuryDate,
           recovery_status: draft.injuryRecovery || 'unknown',
           professional_clearance_status:
             draft.clearanceStatus && draft.clearanceStatus !== 'not_required'
@@ -349,8 +355,14 @@ export async function measureCapturedBatch(
     throw new Error("Server measurement failed. Retry analysis.");
   }
   const result: ReplayMeasureResult = await response.json();
-  if (result.samples?.length !== frames.length || !Array.isArray(result.repetition_timestamps_ms)
-    || result.samples.some((sample, index) => sample.timestamp_ms !== frames[index].timestamp_ms || !sample.values)) {
+  const limits = { knee_angle: 180, left_knee_degrees: 180, right_knee_degrees: 180, hip_height_pct: 100, knee_spacing_pct: 100 } as const;
+  if (!Array.isArray(result?.samples) || result.samples.length !== frames.length || !Array.isArray(result.repetition_timestamps_ms)
+    || result.repetition_timestamps_ms.some(value => !Number.isInteger(value) || value < 0 || value > 30000)
+    || result.samples.some((sample, index) => !sample || sample.timestamp_ms !== frames[index].timestamp_ms || !sample.values ||
+      Object.entries(limits).some(([key, max]) => {
+        const value = sample.values[key as keyof typeof limits];
+        return value !== null && (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > max);
+      }))) {
     throw new Error('Measurement service returned an incomplete report.');
   }
   return result;
@@ -394,47 +406,15 @@ export async function persistDiscomfortStop(
     'Content-Type': 'application/json',
   };
   try {
-    await fetch('/api/pain', {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({
-        region: 'other',
-        side: 'unknown',
-        location_details: 'Discomfort reported during live camera assessment',
-        intensity: 3,
-        pain_type: 'other',
-        duration_minutes: 1,
-        onset: 'sudden',
-        progression: 'worsening',
-        activity_related_symptoms: {
-          timing: 'during_activity',
-          activity: 'movement_screening',
-          symptoms: 'Discomfort stop triggered in CameraLab',
-        },
-        red_flags: {
-          chest_pain: false,
-          difficulty_breathing: false,
-          fainting_or_loss_of_consciousness: false,
-          new_numbness_or_weakness: false,
-          unable_to_bear_weight: false,
-        },
-      }),
-      signal: AbortSignal.timeout(4000),
-    });
     await fetch('/api/safety/check', {
       method: 'POST',
       headers,
       body: JSON.stringify({
-        injury_history_confirmed: true,
         has_current_symptoms: true,
-        professional_clearance: { status: 'not_cleared' },
-        red_flags: {
-          chest_pain: false,
-          difficulty_breathing: false,
-          fainting_or_loss_of_consciousness: false,
-          new_numbness_or_weakness: false,
-          unable_to_bear_weight: false,
-        },
+        professional_clearance: { status: 'unknown' },
+        // A discomfort stop does not establish intensity, onset or red-flag answers.
+        current_symptoms: [],
+        red_flags: {},
       }),
       signal: AbortSignal.timeout(4000),
     });

@@ -100,6 +100,7 @@ export function CoachingPanel({
     }
 
     setLoading(true);
+    setCoaching(null);
     setStatusNote('');
     const headers = {
       Authorization: `Bearer ${currentToken}`,
@@ -136,8 +137,10 @@ export function CoachingPanel({
         });
       }
 
+      if (signal?.aborted || getToken?.() !== currentToken) return;
       if (res.ok) {
         const data = (await res.json()) as BackendCoachResponse;
+        if (signal?.aborted || getToken?.() !== currentToken) return;
         setCoaching({
           title:
             data.source === 'adaption_ai'
@@ -163,16 +166,16 @@ export function CoachingPanel({
         );
       }
     } catch (error) {
-      if ((error as Error).name !== 'AbortError') {
+      if (!signal?.aborted && getToken?.() === currentToken && (error as Error).name !== 'AbortError') {
         setStatusNote('Offline or coaching service unreachable; showing local session summary.');
       }
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }, [activeIds.movement, findings, getToken, language, qualityPct, reps, safetyIntake]);
 
   useEffect(() => {
-    if (!token) return;
+    if (!token) { setCoaching(null); setLoading(false); setChatSessionId(null); setChatReply(''); setVoiceText(''); return; }
     let active = true;
     const controller = new AbortController();
     queueMicrotask(() => {
@@ -228,18 +231,21 @@ export function CoachingPanel({
           audio_base64?: string | null;
           media_type?: string | null;
         };
+        if (getToken?.() !== currentToken) return;
         const spoken = data.text || fallbackText;
         setVoiceText(spoken);
         if (data.status === 'audio' && data.audio_base64 && data.media_type) {
           const audio = new Audio(`data:${data.media_type};base64,${data.audio_base64}`);
-          void audio.play().catch(() => {});
+          await audio.play();
           return;
         }
         if ('speechSynthesis' in window) {
           window.speechSynthesis.cancel();
           window.speechSynthesis.speak(new SpeechSynthesisUtterance(spoken));
-        }
-      }
+        } else { setStatusNote('Audio playback is unavailable on this device. The summary is shown as text.'); }
+      } else { setStatusNote('Voice service is unavailable. You can still read the summary.'); }
+    } catch {
+      setStatusNote('Voice playback could not start. You can still read the summary.');
     } finally {
       setVoiceBusy(false);
     }
@@ -273,8 +279,10 @@ export function CoachingPanel({
         body: JSON.stringify(body),
         signal: AbortSignal.timeout(8000),
       });
+      if (getToken?.() !== currentToken) return;
       if (res.ok) {
         const data = (await res.json()) as { conversation_id?: string; text?: string };
+        if (getToken?.() !== currentToken) return;
         if (data.conversation_id) setChatSessionId(data.conversation_id);
         setChatReply(data.text || '');
         setChatQuestion('');
@@ -297,9 +305,9 @@ export function CoachingPanel({
   });
 
   return (
-    <div className="p3-panel p3-paper" aria-label="P4 Coaching and Voice">
+    <div className="p3-panel p3-paper" aria-label="Coaching and voice">
       <div className="p3-viewport-head">
-        <h2><Sparkles size={17} aria-hidden="true" /> P4 Coaching &amp; Voice</h2>
+        <h2><Sparkles size={17} aria-hidden="true" /> Coaching &amp; Voice</h2>
         <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
           <button
             type="button"
@@ -339,6 +347,7 @@ export function CoachingPanel({
               <Volume2 size={15} aria-hidden="true" /> Spoken Summary
             </button>
           </div>
+          {voiceText && <p role="status">{voiceText}</p>}
         </div>
       ) : (
         <div>
@@ -395,7 +404,7 @@ export function CoachingPanel({
           <form onSubmit={handleAskCoach} style={{ marginTop: 12 }}>
             <label className="p3-field">
               <span>Ask Coach</span>
-              <div style={{ display: 'flex', gap: 8 }}>
+              <div className="p3-coach-input">
                 <input
                   value={chatQuestion}
                   maxLength={200}

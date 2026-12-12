@@ -157,6 +157,7 @@ export function evaluateLocalSafety(draft: OnboardingDraft): SafetyDecision {
     draft.worsening ||
     draft.restrictions.trim().length > 0 ||
     draft.injuryHistory.trim().length > 0 ||
+    draft.clearanceStatus === 'unknown' ||
     draft.clearanceStatus === 'not_cleared' ||
     draft.clearanceStatus === 'cleared_with_restrictions' ||
     draft.painLevel > 0 ||
@@ -172,7 +173,7 @@ export function evaluateLocalSafety(draft: OnboardingDraft): SafetyDecision {
     if (draft.restrictions.trim() || draft.injuryHistory.trim()) {
       reasons.push('Previous injury or active activity restriction reported.');
     }
-    if (draft.clearanceStatus === 'not_cleared' || draft.clearanceStatus === 'cleared_with_restrictions') {
+    if (draft.clearanceStatus === 'unknown' || draft.clearanceStatus === 'not_cleared' || draft.clearanceStatus === 'cleared_with_restrictions') {
       reasons.push(`Professional clearance status: ${draft.clearanceStatus.replace(/_/g, ' ')}.`);
     }
     if (draft.worsening) {
