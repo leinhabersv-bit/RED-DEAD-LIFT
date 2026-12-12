@@ -113,7 +113,7 @@ export function ProgressPanel({
 
   const fresh = Boolean(token && syncedToken === token);
   const visible = Boolean(token && dataToken === token);
-  const safetyHold = !fresh || currentAlertIds === null || alerts.some(alert => (alert.severity === 'urgent' || alert.severity === 'consult') && (currentAlertIds.includes(alert.id) || !alert.acknowledged));
+  const safetyHold = !fresh || currentAlertIds === null || currentAlertIds.some(id => !alerts.some(alert => alert.id === id)) || alerts.some(alert => (alert.severity === 'urgent' || alert.severity === 'consult') && (currentAlertIds.includes(alert.id) || !alert.acknowledged));
 
   async function handleAcknowledgeAlert(alertId: string) {
     const currentToken = getToken?.();
