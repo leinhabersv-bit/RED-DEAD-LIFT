@@ -167,3 +167,94 @@
   .frontier-home .hero h1 { font-size: clamp(2.45rem, 10vw, 3rem); }
   .frontier-home .movement-caption strong { font-size: 1rem; }
 }
+
+/* V5: directional page pull. Native snapshots avoid re-mounting the old page. */
+html.frontier-pull-active { overflow-x: clip; }
+@keyframes frontier-pull-in { from { transform: translateX(100%); } to { transform: translateX(0); } }
+@keyframes frontier-pull-away { from { transform: translateX(0); } to { transform: translateX(-32%); } }
+@keyframes frontier-pull-back { from { transform: translateX(-32%); } to { transform: translateX(0); } }
+@keyframes frontier-pull-out { from { transform: translateX(0); } to { transform: translateX(100%); } }
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition-group(root) { animation-duration: 560ms; animation-timing-function: cubic-bezier(.22,.82,.22,1); }
+  ::view-transition-image-pair(root) { isolation: isolate; }
+  ::view-transition-old(root), ::view-transition-new(root) {
+    animation-duration: 560ms;
+    animation-timing-function: cubic-bezier(.22,.82,.22,1);
+    animation-fill-mode: both;
+    mix-blend-mode: normal;
+  }
+  ::view-transition-old(root) { animation-name: frontier-pull-away; z-index: 1; }
+  ::view-transition-new(root) { animation-name: frontier-pull-in; z-index: 2; }
+  html:has(.frontier-home) ::view-transition-old(root) { animation-name: frontier-pull-out; z-index: 2; }
+  html:has(.frontier-home) ::view-transition-new(root) { animation-name: frontier-pull-back; z-index: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(root), ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+}
+
+/* V5: portrait-phone art direction. Desktop rules above are unchanged. */
+@media (max-width: 780px) {
+  .frontier-home { --mobile-gutter: clamp(16px, 5vw, 28px); }
+  .frontier-home .shell { width: calc(100% - 2 * var(--mobile-gutter)); }
+  .frontier-home .site-header { background: #100e0d; }
+  .frontier-home .header-inner { display: grid; grid-template-columns: minmax(0,1fr); gap: 9px; padding-block: 14px 8px; }
+  .frontier-home .site-header .brand { font-size: clamp(1rem, 4.4vw, 1.3rem); width: fit-content; min-height: 40px; }
+  .frontier-home .site-header .brand-mark { width: 38px; height: 38px; }
+  .frontier-home .site-header nav { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); width: 100%; gap: 3px; border-top: 1px solid #4d392b; padding-top: 6px; }
+  .frontier-home .site-header nav a { justify-content: center; padding: 8px 3px; min-height: 44px; font-family: 'Frontier Text',sans-serif; font-size: .82rem; letter-spacing: .015em; text-align: center; }
+  .frontier-home .site-header nav .assessment-nav-link { background: #7f1c1b; color: #fff0d8; border: 1px solid #b84a37; }
+  .frontier-home .site-header nav .assessment-nav-link svg { flex: none; }
+  .frontier-home .hero-inner { gap: 16px; padding-block: 28px 34px; }
+  .frontier-home .hero h1 { font-size: clamp(2.6rem, 11.5vw, 5rem); line-height: .99; letter-spacing: -.045em; text-wrap: wrap; margin: 12px 0 0; }
+  .frontier-home .hero .eyebrow { font-size: .7rem; letter-spacing: .12em; }
+  .frontier-home .hero-visual { box-shadow: 4px 4px #080605; }
+  .frontier-home .hero-visual img { height: auto; aspect-ratio: 3 / 2; }
+  .frontier-home .hero-visual figcaption { min-height: 34px; padding: 6px 10px; }
+  .frontier-home .hero-details { display: grid; gap: 14px; }
+  .frontier-home .intro { font-size: 1.08rem; line-height: 1.45; max-width: 50ch; }
+  .frontier-home .hero-actions { margin: 0; gap: 9px; }
+  .frontier-home .hero-actions .button { min-height: 52px; font-size: .9rem; letter-spacing: .045em; }
+  .frontier-home .hero-tagline { margin-top: 0; padding-top: 13px; border-top: 1px solid #4b3529; font-size: .7rem; }
+  .frontier-home .movements { padding-block: 34px 38px; }
+  .frontier-home .movements h2 { font-size: clamp(1.65rem, 6vw, 2.6rem); line-height: 1.15; }
+  .frontier-home .movements > p:not(.section-label) { font-size: 1rem; line-height: 1.45; }
+  .frontier-home .movements .catalog-status { font-size: .82rem; }
+  .frontier-home .movement-grid { gap: 12px; margin-top: 20px; }
+  .frontier-home .movement-caption strong { font-size: clamp(1.15rem, 3.8vw, 1.5rem); line-height: 1.15; }
+  .frontier-home .movement-detail { font-size: .98rem; line-height: 1.38; }
+  .frontier-home .workflow { padding-block: 28px; }
+  .frontier-home .workflow-inner { box-shadow: 4px 4px #080605; }
+  .frontier-home .workflow-cover { padding: 22px; min-height: 0; }
+  .frontier-home .workflow-cover h2 { font-size: clamp(2rem, 8vw, 3.3rem); }
+  .frontier-home .workflow ol { padding: 8px 18px 8px 43px; }
+  .frontier-home .workflow li { padding-block: 17px; }
+  .frontier-home .workflow li strong { font-size: 1rem; line-height: 1.3; }
+  .frontier-home .workflow li span { font-size: 1rem; line-height: 1.45; }
+  .frontier-home .site-footer { display: grid; justify-content: start; gap: 9px; padding-block: 23px; padding-bottom: max(23px, env(safe-area-inset-bottom)); }
+  .frontier-home .site-footer p { text-align: left; color: #d9c0a6; font-size: .88rem; }
+  .frontier-home dialog { margin: auto; width: min(500px,calc(100% - 24px)); padding: 16px; max-height: calc(100dvh - 24px); overscroll-behavior: contain; }
+  .frontier-home .setup-heading { padding: 12px 38px 12px 10px; gap: 12px; }
+  .frontier-home .setup-heading h2 { font-size: clamp(1.15rem, 5vw, 1.75rem); line-height: 1.2; }
+  .frontier-home .dialog-close { top: 8px; right: 8px; }
+  .frontier-home dialog .check-row { min-height: 52px; align-items: flex-start; }
+  .frontier-home dialog .check-row input { flex: 0 0 20px; height: 20px; }
+  .frontier-home dialog .button { min-height: 52px; }
+}
+@media (max-width: 540px) {
+  .frontier-home .movement-grid { grid-template-columns: minmax(0,1fr); }
+  .frontier-home .movement-card { grid-template: auto / minmax(96px, 34%) minmax(0,1fr); align-items: stretch; }
+  .frontier-home .movement-art { grid-area: 1 / 1; align-self: center; width: 100%; height: auto; min-height: 0; aspect-ratio: 360 / 584; object-fit: contain; }
+  .frontier-home .movement-caption { grid-area: 1 / 2; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; min-height: 100%; padding: 29px 14px 44px; gap: 8px; border-top: 0; border-left: 3px solid var(--frontier-red); }
+  .frontier-home .movement-index { top: 9px; left: auto; right: 10px; font-size: .68rem; padding: 1px 6px; border-color: #816244; }
+  .frontier-home .movement-arrow { top: auto; bottom: 10px; right: 10px; }
+  .frontier-home .movement-card:hover { transform: none; }
+}
+@media (max-width: 360px) {
+  .frontier-home .hero h1 { font-size: clamp(2.35rem, 11.5vw, 2.8rem); }
+  .frontier-home .site-header nav a { font-size: .76rem; }
+  .frontier-home .movement-caption { padding-inline: 10px; }
+}
+@media (hover: none) {
+  .frontier-home .button:hover, .frontier-home .movement-card:hover { transform: none; }
+  .frontier-home .button:active, .frontier-home .movement-card:active { transform: scale(.985); }
+}
