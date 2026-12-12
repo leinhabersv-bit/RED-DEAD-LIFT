@@ -14,7 +14,7 @@ import {
   toBackendSafetyIntake,
   type TokenProvider,
 } from './p3Api.ts';
-import { isMovementAllowed, MOVEMENTS_META } from './p3Logic.ts';
+import { evaluateLocalSafety, isMovementAllowed, MOVEMENTS_META, validateOnboarding } from './p3Logic.ts';
 import type {
   AssessmentBundle,
   CompletedAssessment,
@@ -232,6 +232,12 @@ export function RedDeadLiftApp({
     screeningRequest.current = request;
     setBusy(true);
     setSubmitError('');
+    const immediate = evaluateLocalSafety(nextDraft);
+    if (immediate.status === 'urgent' || (immediate.status === 'consult' && !validateOnboarding(nextDraft))) {
+      setBundle({ safety: immediate, screening: null, sourceMode: 'local', reportingNote: 'Local safety stop applied immediately. Account reporting, where consented, is checked separately.' });
+      setUnlocked(2);
+      setScreen(2);
+    }
     try {
       const res = await submitOnboardingAndSafety(nextDraft, effectiveGetToken, request.signal);
       if (version !== requestVersion.current) return;
