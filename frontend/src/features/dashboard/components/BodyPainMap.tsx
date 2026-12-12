@@ -4,10 +4,11 @@ import { BODY_REGIONS } from "../dashboardModel.ts";
 
 interface BodyPainMapProps {
     selectedRegion: string;
+    selectedRegions?: readonly string[];
     onSelectRegion: (region: string, side: Side) => void;
 }
 
-export function BodyPainMap({ selectedRegion, onSelectRegion }: BodyPainMapProps) {
+export function BodyPainMap({ selectedRegion, selectedRegions, onSelectRegion }: BodyPainMapProps) {
     const [view, setView] = useState<"front" | "back">("front");
     const visibleRegions = BODY_REGIONS.filter(item => item.view === "both" || item.view === view);
 
@@ -64,13 +65,14 @@ export function BodyPainMap({ selectedRegion, onSelectRegion }: BodyPainMapProps
                     {/* Clickable anatomical markers */}
                     {visibleRegions.map(item => {
                         const isSelected =
-                            selectedRegion.toLowerCase() === item.region.toLowerCase();
+                            (selectedRegions ?? [selectedRegion]).some(region => region.toLowerCase() === item.region.toLowerCase());
                         return (
                             <g
                                 key={item.id}
                                 role="button"
                                 tabIndex={0}
                                 aria-label={`Select ${item.region}`}
+                                aria-pressed={isSelected}
                                 style={{ cursor: "pointer" }}
                                 onClick={() => onSelectRegion(item.region, item.side)}
                                 onKeyDown={event => {
@@ -100,7 +102,7 @@ export function BodyPainMap({ selectedRegion, onSelectRegion }: BodyPainMapProps
                 <div className="sm-chip-grid">
                     {visibleRegions.map(item => {
                         const isSelected =
-                            selectedRegion.toLowerCase() === item.region.toLowerCase();
+                            (selectedRegions ?? [selectedRegion]).some(region => region.toLowerCase() === item.region.toLowerCase());
                         return (
                             <button
                                 key={item.id}
@@ -115,7 +117,7 @@ export function BodyPainMap({ selectedRegion, onSelectRegion }: BodyPainMapProps
                     })}
                 </div>
                 <span className="sm-kpi-sub">
-                    Selected region: <strong>{selectedRegion}</strong> (synced with check-in form below).
+                    Selected: <strong>{selectedRegions ? selectedRegions.join(", ") || "None" : selectedRegion || "None"}</strong>.
                 </span>
             </div>
         </div>
