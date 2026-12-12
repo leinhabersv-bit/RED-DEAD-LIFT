@@ -27,7 +27,8 @@ export function LiveProgressChart({ trends }: { trends: LiveProgressTrend[] }) {
         </BarChart>
       </ResponsiveContainer>
     </div>
-    <ul className="p4-chart-values">{points.map(point => <li key={point.sessionId}><span>{point.date.slice(0,10)}</span><strong>{point.score.toFixed(1)}</strong></li>)}</ul>
+    <ul className="p4-chart-values">{points.map(point => <li key={point.sessionId}><span>{point.date.slice(0,10)} · {point.status.replace(/_/g, ' ')}</span><strong>{point.score === null ? 'Unavailable' : point.score.toFixed(1)}</strong></li>)}</ul>
+    {active.limitations.length > 0 && <p className="p4-note">Comparison limitations: {active.limitations.join('; ')}.</p>}
     <p className="p3-field-note">Server-recorded comparable scores only. Movement performance does not establish medical recovery or exercise clearance.</p>
   </section>;
 }
