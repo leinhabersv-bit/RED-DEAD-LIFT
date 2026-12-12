@@ -72,19 +72,19 @@ export function mapBodySide(label: string): 'left' | 'right' | 'midline' | 'unkn
 }
 
 export function toBackendSafetyIntake(draft: OnboardingDraft) {
-  const progression = draft.worsening ? 'worsening' : 'unchanged';
+  const progression = draft.worsening ? 'worsening' : 'unknown';
   const flags = draft.redFlags ?? {
     chest_pain: false,
     difficulty_breathing: false,
-    fainting_or_loss_of_consciousness: draft.urgentSymptoms,
+    fainting_or_loss_of_consciousness: false,
     new_numbness_or_weakness: false,
-    unable_to_bear_weight: draft.urgentSymptoms,
+    unable_to_bear_weight: false,
   };
   const clearance =
     draft.clearanceStatus ??
-    (draft.restrictions.trim() ? 'cleared_with_restrictions' : 'not_required');
+    (draft.restrictions.trim() ? 'unknown' : 'not_required');
   return {
-    injury_history_confirmed: true,
+    injury_history_confirmed: draft.consent,
     has_current_symptoms:
       draft.painLevel > 0 || draft.painRegions.length > 0 || draft.worsening,
     current_symptoms:
@@ -102,11 +102,11 @@ export function toBackendSafetyIntake(draft: OnboardingDraft) {
       chest_pain: Boolean(flags.chest_pain),
       difficulty_breathing: Boolean(flags.difficulty_breathing),
       fainting_or_loss_of_consciousness: Boolean(
-        flags.fainting_or_loss_of_consciousness || draft.urgentSymptoms,
+        flags.fainting_or_loss_of_consciousness,
       ),
       new_numbness_or_weakness: Boolean(flags.new_numbness_or_weakness),
       unable_to_bear_weight: Boolean(
-        flags.unable_to_bear_weight || draft.urgentSymptoms,
+        flags.unable_to_bear_weight,
       ),
     },
   };
@@ -169,7 +169,7 @@ async function tryPersonalizationSafety(
           pain_type: 'unknown',
           duration_minutes: draft.painDurationMinutes,
           onset: 'unknown',
-          progression: draft.worsening ? 'worsening' : 'unchanged',
+          progression: draft.worsening ? 'worsening' : 'unknown',
           activity_related_symptoms: {
             timing: 'unknown',
             activity: draft.sport.trim().slice(0, 120) || null,
@@ -335,6 +335,7 @@ export async function submitOnboardingAndSafety(
   if (invalid) throw new Error(invalid);
   if (!token) return localBundle;
   if (held) {
+    if (draft.urgentSymptoms && !draft.redFlags) return { ...localBundle, reportingNote: 'Safety stop applied locally. Specific urgent symptoms were not recorded; no symptom answers were invented.' };
     // Reporting a hold must never grant authorization or weaken the immediate local stop.
     if (draft.injuryHistory.trim() && !draft.injuryDate) return { ...localBundle, reportingNote: 'Safety stop applied. Add the actual injury date to submit the account record.' };
     try {
