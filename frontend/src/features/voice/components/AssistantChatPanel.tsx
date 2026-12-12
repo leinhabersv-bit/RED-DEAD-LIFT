@@ -29,109 +29,35 @@ export function AssistantChatPanel({
     }
 
     return (
-        <section className="sm-card sm-card--ledger" aria-label="Conversational movement assistant">
-            <div className="sm-card-header">
-                <div>
-                    <span className="sm-eyebrow">MOVEMENT ASSISTANT</span>
-                    <h2 className="sm-card-title">Ask RED DEAD Lift</h2>
-                </div>
-                <span className="sm-pill">
-                    {conversationId ? `THREAD ${conversationId.slice(0, 8)}` : "NEW SESSION"}
-                </span>
-            </div>
-
-            <div className="sm-action-row">
+        <section className="sm-card p4-chat" aria-label="Conversational movement assistant">
+            <header className="p4-section-head">
+                <div><span className="p4-chat-kicker">Movement assistant</span><h3>Ask RED DEAD Lift</h3></div>
+                <MessageSquare size={20} aria-hidden="true" />
+            </header>
+            {disabledForHold && <p className="p3-callout danger">Safety hold active. Questions will receive safety guidance only.</p>}
+            <div className="p4-chat-prompts" aria-label="Suggested questions">
                 {QUICK_ASSISTANT_PROMPTS.map(prompt => (
-                    <button
-                        key={prompt}
-                        type="button"
-                        className="sm-btn"
-                        style={{ minHeight: "36px", padding: "6px 12px", fontSize: "12.5px" }}
-                        disabled={sending}
-                        onClick={() => onSendPrompt(prompt)}
-                    >
-                        {prompt}
-                    </button>
+                    <button key={prompt} type="button" className="sm-btn" disabled={sending} onClick={() => onSendPrompt(prompt)}>{prompt}</button>
                 ))}
             </div>
-
-            <div
-                style={{
-                    background: "#fff8e7",
-                    border: "1px solid #cfb391",
-                    padding: "12px",
-                    minHeight: "190px",
-                    maxHeight: "320px",
-                    overflowY: "auto",
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: "10px",
-                }}
-            >
-                {transcript.length === 0 ? (
-                    <div className="sm-kpi-sub">
-                        <MessageSquare size={14} style={{ verticalAlign: "text-bottom", marginRight: "6px" }} />
-                        Ask a question above or select a quick prompt. Responses explain findings,
-                        restrictions, and progress without diagnosing injuries.
-                    </div>
-                ) : (
-                    transcript.map(entry => (
-                        <div
-                            key={entry.id}
-                            className="sm-row-item"
-                            style={{
-                                borderLeftColor:
-                                    entry.role === "user"
-                                        ? "#b67b50"
-                                        : entry.playbackMode === "blocked"
-                                          ? "#8f281d"
-                                          : "#2f684c",
-                            }}
-                        >
-                            <div style={{ width: "100%" }}>
-                                <div className="sm-callout-head">
-                                    <span className="sm-kpi-label">
-                                        {entry.role === "user" ? "YOU" : entry.role === "system" ? "STATUS" : "RED DEAD LIFT"} · {entry.provenanceLabel}
-                                    </span>
-                                    <span className="sm-meta-timestamp">{entry.playbackMode}</span>
-                                </div>
-                                <p style={{ margin: "4px 0 0", fontSize: "0.92rem" }}>
-                                    {entry.text}
-                                </p>
-                            </div>
-                        </div>
-                    ))
-                )}
+            <div className="p4-transcript" role="log" aria-label="Conversation" aria-live="polite">
+                {transcript.length === 0 ? <div className="p4-chat-empty"><MessageSquare size={26} aria-hidden="true" />
+                    <strong>{conversationId ? 'Continue the conversation' : 'Start a conversation'}</strong><p>Ask about your findings, restrictions or practice recommendations.</p></div> :
+                    transcript.map(entry => <article key={entry.id} className="p4-message" data-role={entry.role} data-playback={entry.playbackMode}>
+                        <span className="p4-message-label">{entry.role === 'user' ? 'You' : entry.role === 'system' ? 'Service notice' : 'RED DEAD Lift'}</span>
+                        <p>{entry.text}</p>
+                    </article>)}
+                {sending && <p className="p4-chat-thinking" role="status">Preparing a response…</p>}
             </div>
-
-            <form onSubmit={handleSubmit} className="sm-action-row">
-                <input
-                    type="text"
-                    aria-label="Ask the RED DEAD Lift assistant"
-                    maxLength={200}
-                    className="sm-input"
-                    placeholder={
-                        disabledForHold
-                            ? "Safety hold active — prompts return safety guidance only"
-                            : "Ask about your findings, pain alerts, or practice plan..."
-                    }
-                    value={draft}
-                    onChange={event => setDraft(event.target.value)}
-                    style={{ flex: "1 1 240px" }}
-                />
-                <button
-                    type="submit"
-                    className="sm-btn sm-btn--primary"
-                    disabled={sending || draft.trim().length === 0}
-                >
-                    <Send size={14} aria-hidden="true" />
-                    <span>{sending ? "Sending..." : "Send"}</span>
+            <form onSubmit={handleSubmit} className="p4-chat-form">
+                <input type="text" aria-label="Ask the RED DEAD Lift assistant" maxLength={200} className="sm-input"
+                    placeholder={disabledForHold ? 'Ask about your safety hold' : 'Ask a question…'}
+                    value={draft} onChange={event => setDraft(event.target.value)} />
+                <button type="submit" className="sm-btn sm-btn--primary" disabled={sending || draft.trim().length === 0}>
+                    <Send size={16} aria-hidden="true" /> Send
                 </button>
             </form>
-
-            <div className="sm-disclaimer">
-                The assistant cannot diagnose injuries, clear return-to-sport, or override safety alerts.
-            </div>
+            <p className="p4-note">The assistant cannot diagnose injuries, clear return-to-sport or override safety alerts.</p>
         </section>
     );
 }
