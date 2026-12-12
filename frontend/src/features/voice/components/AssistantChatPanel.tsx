@@ -32,8 +32,8 @@ export function AssistantChatPanel({
         <section className="sm-card sm-card--ledger" aria-label="Conversational movement assistant">
             <div className="sm-card-header">
                 <div>
-                    <span className="sm-eyebrow">CONVERSE-X · GROUNDED MOVEMENT ASSISTANT</span>
-                    <h2 className="sm-card-title">Ask SafeMove Assistant</h2>
+                    <span className="sm-eyebrow">MOVEMENT ASSISTANT</span>
+                    <h2 className="sm-card-title">Ask RED DEAD Lift</h2>
                 </div>
                 <span className="sm-pill">
                     {conversationId ? `THREAD ${conversationId.slice(0, 8)}` : "NEW SESSION"}
@@ -91,7 +91,7 @@ export function AssistantChatPanel({
                             <div style={{ width: "100%" }}>
                                 <div className="sm-callout-head">
                                     <span className="sm-kpi-label">
-                                        {entry.role === "user" ? "YOU" : "SAFEMOVE"} · {entry.provenanceLabel}
+                                        {entry.role === "user" ? "YOU" : entry.role === "system" ? "STATUS" : "RED DEAD LIFT"} · {entry.provenanceLabel}
                                     </span>
                                     <span className="sm-meta-timestamp">{entry.playbackMode}</span>
                                 </div>
@@ -107,7 +107,8 @@ export function AssistantChatPanel({
             <form onSubmit={handleSubmit} className="sm-action-row">
                 <input
                     type="text"
-                    aria-label="Ask the SafeMove assistant"
+                    aria-label="Ask the RED DEAD Lift assistant"
+                    maxLength={200}
                     className="sm-input"
                     placeholder={
                         disabledForHold
@@ -129,8 +130,7 @@ export function AssistantChatPanel({
             </form>
 
             <div className="sm-disclaimer">
-                The assistant cannot diagnose injuries, clear return-to-sport, or override MED-GUARD
-                safety alerts.
+                The assistant cannot diagnose injuries, clear return-to-sport, or override safety alerts.
             </div>
         </section>
     );
