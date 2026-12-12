@@ -1,5 +1,5 @@
-import { Component, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
-import { BrowserRouter, Link, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { Component, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { createBrowserRouter, Link, Outlet, RouterProvider, useLocation, useNavigate } from 'react-router-dom'
 import { ArrowRight, ArrowUpRight, Check, Crosshair, Dumbbell, ScanLine, X } from 'lucide-react'
 import hingeArt from './features/assessment/art/movement-hinge.webp'
 import squatArt from './features/assessment/art/movement-squat.webp'
@@ -9,10 +9,10 @@ import landArt from './features/assessment/art/movement-land.webp'
 import './App.css'
 import './frontier.css'
 
-const Assessment = lazy(async () => {
-  const { RedDeadLiftApp } = await import('./features/assessment/RedDeadLiftApp')
-  return { default: RedDeadLiftApp }
-})
+const loadAssessment = () => import('./features/assessment/RedDeadLiftApp')
+function warmAssessment() {
+  void loadAssessment().catch(() => { /* Navigation retains its normal error handling. */ })
+}
 
 const movements = [
   { name: 'Deadlift', id: 'deadlift', art: hingeArt, detail: 'Unloaded hip hinge & knee-angle preview', setup: 'Keep the movement unloaded. Set up sideways to the camera with your entire body in frame.' },
@@ -33,6 +33,14 @@ function App() {
   const [ready, setReady] = useState(false)
   const [catalog, setCatalog] = useState<Movement[]>([...movements])
   const [catalogStatus, setCatalogStatus] = useState<'loading' | 'live' | 'offline'>('loading')
+
+  useEffect(() => {
+    // Warm the lazy route without competing with the initial artwork on slow mobile data.
+    const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection
+    if (connection?.saveData || /2g|3g/.test(connection?.effectiveType ?? '')) return
+    const timer = window.setTimeout(warmAssessment, 1600)
+    return () => window.clearTimeout(timer)
+  }, [])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -71,6 +79,7 @@ function App() {
 
   function openSetup(selected: Movement) {
     guideTrigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    warmAssessment()
     setMovement(selected)
     setReady(false)
     dialog.current?.showModal()
@@ -87,7 +96,7 @@ function App() {
           <nav aria-label="Main navigation">
             <a href="#movements">Movements</a>
             <a href="#how-it-works">Field guide</a>
-            <Link className="assessment-nav-link" to="/assessment">Assessment <ArrowUpRight size={13} aria-hidden="true" /></Link>
+            <Link className="assessment-nav-link" to="/assessment" viewTransition onPointerEnter={warmAssessment} onFocus={warmAssessment}>Assessment <ArrowUpRight size={13} aria-hidden="true" /></Link>
           </nav>
           <button className="button button-outline" onClick={() => openSetup(catalog.includes(movement) ? movement : catalog[0])}>
             View setup guide <ArrowUpRight size={16} />
@@ -111,7 +120,7 @@ function App() {
             <div className="hero-copy hero-details">
               <p className="intro">Train with intention. Screen your movement, capture your form and review your evidence, one exercise at a time.</p>
               <div className="hero-actions">
-                <Link className="button button-accent" to="/assessment">
+                <Link className="button button-accent" to="/assessment" viewTransition onPointerEnter={warmAssessment} onFocus={warmAssessment}>
                   Open assessment <ArrowRight size={18} aria-hidden="true" />
                 </Link>
                 <button className="button button-outline" onClick={() => openSetup(catalog.includes(movement) ? movement : catalog[0])}>
@@ -170,8 +179,8 @@ function App() {
       </footer>
 
       <dialog ref={dialog} aria-labelledby="setup-title" onClose={() => {
-        if (guideTrigger.current?.isConnected) guideTrigger.current.focus();
-        else movementHeading.current?.focus();
+        if (guideTrigger.current?.isConnected) guideTrigger.current.focus({ preventScroll: true });
+        else movementHeading.current?.focus({ preventScroll: true });
       }}>
         <form method="dialog" className="dialog-close">
           <button className="icon-button" aria-label="Close setup"><X size={21} /></button>
@@ -191,7 +200,7 @@ function App() {
         <p className="setup-status" role="status">
           {ready ? <><Check size={18} /> Framing checklist complete.</> : 'Review the framing cue before you open the camera assessment.'}
         </p>
-        <button type="button" className="button button-accent" disabled={!ready} onClick={() => { dialog.current?.close(); navigate(`/assessment?movement=${movement.id}`) }}>
+        <button type="button" className="button button-accent" disabled={!ready} onClick={() => { dialog.current?.close(); navigate(`/assessment?movement=${movement.id}`, { viewTransition: true }) }}>
           Begin camera assessment <ArrowRight size={16} aria-hidden="true" />
         </button>
       </dialog>
@@ -208,39 +217,71 @@ class RouteErrorBoundary extends Component<{ children: ReactNode }, { failed: bo
   }
 }
 
-function RouteScroll() {
+function RouteEffects() {
   const { pathname, hash, search } = useLocation()
-  useEffect(() => {
-    if (!hash) window.scrollTo(0, 0)
+  const previousPath = useRef(pathname)
+
+  useLayoutEffect(() => {
+    const changed = previousPath.current !== pathname
+    previousPath.current = pathname
+    if (!hash) window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
+    if (!changed) return
+
+    const main = document.querySelector<HTMLElement>('#site-content, #assessment-content')
+    main?.focus({ preventScroll: true })
+
+    // Native view transitions animate both route snapshots. Older browsers
+    // get a single compositor-friendly entrance, without keeping a second
+    // assessment mounted or starting a second camera.
+    if ('startViewTransition' in document || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const page = document.querySelector<HTMLElement>('.frontier-home, .p3-root')
+    if (!page || typeof page.animate !== 'function') return
+    const root = document.documentElement
+    root.classList.add('frontier-pull-active')
+    const animation = page.animate(
+      [{ transform: pathname === '/assessment' ? 'translateX(100%)' : 'translateX(-100%)' }, { transform: 'translateX(0)' }],
+      { duration: 520, easing: 'cubic-bezier(.22,.82,.22,1)' },
+    )
+    const clear = () => root.classList.remove('frontier-pull-active')
+    animation.onfinish = clear
+    animation.oncancel = clear
+    return () => { animation.cancel(); clear() }
   }, [pathname, search, hash])
   return null
 }
 
-function AssessmentRoute() {
-  const navigate = useNavigate()
-  const { search } = useLocation()
-  return (
-    <Suspense fallback={<main className="route-fallback"><p role="status">Opening the assessment field guide…</p></main>}>
-      <Assessment key={search} onGoHome={() => navigate('/')} />
-    </Suspense>
-  )
-}
-
-function SiteRoutes() {
+function SiteLayout() {
   const { pathname, search } = useLocation()
   return (
     <>
-      <RouteScroll />
       <RouteErrorBoundary key={`${pathname}${search}`}>
-      <Routes>
-        <Route path="/assessment" element={<AssessmentRoute />} />
-        <Route path="*" element={<App />} />
-      </Routes>
+        <Outlet />
       </RouteErrorBoundary>
+      <RouteEffects />
     </>
   )
 }
 
+const router = createBrowserRouter([{
+  element: <SiteLayout />,
+  hydrateFallbackElement: <main className="route-fallback"><p role="status">Opening the field guide…</p></main>,
+  errorElement: <main className="route-fallback"><h2>Unable to open this screen.</h2><p>Reload to retry the request.</p><a className="button button-accent" href="/">Return home</a></main>,
+  children: [
+    {
+      path: '/assessment',
+      lazy: async () => {
+        const { RedDeadLiftApp } = await loadAssessment()
+        return { Component: function AssessmentRoute() {
+          const navigate = useNavigate()
+          const { search } = useLocation()
+          return <RedDeadLiftApp key={search} onGoHome={() => { void navigate('/', { viewTransition: true }) }} />
+        } }
+      },
+    },
+    { path: '*', element: <App /> },
+  ],
+}])
+
 export default function Site() {
-  return <BrowserRouter><SiteRoutes /></BrowserRouter>
+  return <RouterProvider router={router} />
 }
