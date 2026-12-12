@@ -427,3 +427,40 @@
   .p3-root .p3-poster-details { padding-top: 8px; }
   .p3-root .p3-stage-main[data-chapter='0'] .p3-protocol { width: calc(100% - 2 * var(--phone-gutter)); }
 }
+
+/* V8: match the phone landing poster to the homepage; keep all safety notices. */
+@media (max-width: 780px) {
+  .p3-root .p3-topbar { height: 59px; border-bottom-width: 1px; }
+  .p3-root .p3-brand-badge { width: 30px; height: 30px; }
+  .p3-root .p3-brand-text { font-size: clamp(1.15rem,5.2vw,1.5rem); }
+  .p3-root .p3-disclaimer { font-size: .72rem; padding-block: 6px; }
+  .p3-root .p3-disclaimer .p3-wrap { gap: 2px; }
+  .p3-root .p3-poster {
+    display: grid; grid-template: 'heading' auto 'space' minmax(0,1fr) 'details' auto / minmax(0,1fr);
+    align-content: stretch; min-height: clamp(480px,calc(100svh - 116px),560px);
+    gap: 0; padding: 20px var(--phone-gutter) 20px;
+  }
+  .p3-root .p3-poster-heading, .p3-root .p3-poster-details { padding: 0; width: 100%; }
+  .p3-root .p3-poster-heading { align-self: start; }
+  .p3-root .p3-poster-kicker { font-size: .65rem; margin-bottom: 9px; }
+  .p3-root .p3-poster .p3-poster-title { font-size: clamp(2.5rem,10.8vw,5rem); line-height: .92; text-shadow: 0 2px 14px #100e0d80; }
+  .p3-root .p3-poster-art { position: absolute; grid-area: auto; inset: 28px 0 auto; width: 100%; height: clamp(285px,88vw,440px); max-height: none; margin: 0; aspect-ratio: auto; z-index: 0; }
+  .p3-root .p3-poster-art img { width: 100%; height: 100%; object-fit: cover; object-position: 26% 44%; mask-image: none; -webkit-mask-image: none; }
+  .p3-root .p3-poster-art::after { background: linear-gradient(180deg,#100e0d 0%,#100e0d55 8%,transparent 23%,transparent 60%,#100e0d65 77%,#100e0d 100%),linear-gradient(112deg,#100e0dcc 0%,#100e0d44 22%,transparent 49%); }
+  .p3-root .p3-poster-details { align-self: end; display: grid; gap: 6px; grid-template-columns: minmax(0,1fr); }
+  .p3-root .p3-poster-details p { font-size: .92rem; line-height: 1.45; color: #f0e2cd; text-shadow: 0 1px 7px #100e0d; }
+  .p3-root .p3-poster-details .p3-actions { margin-top: 5px; }
+  .p3-root .p3-poster-details .p3-btn { min-height: 49px; box-shadow: none; }
+  .p3-root .p3-poster-details .p3-camera-link { width: auto; min-height: 44px; margin: 0; padding: 8px 0; border: 0; background: transparent; text-decoration: underline; text-underline-offset: 4px; font-size: .82rem; }
+  .p3-root .p3-poster-details .p3-camera-link:last-child { margin-top: -8px; }
+  .p3-root .p3-protocol { margin-top: 20px; }
+}
+@media (max-width: 360px) {
+  .p3-root .p3-poster .p3-poster-title { font-size: 2.35rem; }
+  .p3-root .p3-poster { min-height: 480px; }
+}
+@media (min-width: 541px) and (max-width: 780px) {
+  .p3-root .p3-poster { min-height: 570px; }
+  .p3-root .p3-poster-art { top: 20px; height: 460px; }
+  .p3-root .p3-poster-details .p3-actions { max-width: 400px; }
+}

@@ -415,3 +415,42 @@ html.frontier-pull-active { overflow-x: clip; }
 @media(max-width:360px) {
   .frontier-home .hero h1 { font-size: clamp(3.2rem,15vw,4.1rem); }
 }
+
+/* V8: a single mobile poster, rather than a title/image/buttons stack. */
+.frontier-home .mobile-menu-toggle, .frontier-home .hero-intro-compact { display: none; }
+@media (max-width: 780px) {
+  .frontier-home { --mobile-gutter: clamp(16px,4.8vw,24px); }
+  .frontier-home .site-header { position: relative; z-index: 5; border-bottom: 1px solid #63332b; }
+  .frontier-home .header-inner { position: relative; display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; min-height: 58px; padding: 6px 0; gap: 10px; }
+  .frontier-home .site-header .brand { min-height: 44px; font-size: clamp(1.15rem,5.2vw,1.5rem); gap: .2em; }
+  .frontier-home .site-header .brand-mark { width: 30px; height: 30px; margin-right: 3px; }
+  .frontier-home .mobile-menu-toggle { display: inline-grid; place-items: center; flex: none; width: 44px; height: 44px; color: #f4e8d0; background: transparent; border: 1px solid #6e5140; }
+  .frontier-home .site-header nav { display: none; position: absolute; inset: 100% 0 auto; width: auto; z-index: 10; padding: 6px; margin: 0; background: #181210; border: 1px solid #72503b; box-shadow: 0 12px 26px #0009; }
+  .frontier-home .site-header nav[data-open='true'] { display: grid; grid-template-columns: minmax(0,1fr); gap: 3px; }
+  .frontier-home .site-header nav a { justify-content: flex-start; padding: 10px 12px; font-size: .85rem; }
+  .frontier-home .hero-inner { display: grid; grid-template: 'heading' auto 'space' minmax(0,1fr) 'details' auto / minmax(0,1fr); align-content: stretch; width: 100%; min-height: clamp(470px,calc(100svh - 58px),550px); padding: 20px var(--mobile-gutter) 22px; gap: 0; }
+  .frontier-home .hero-copy { max-width: none; width: 100%; padding: 0; align-self: start; }
+  .frontier-home .hero .eyebrow { font-size: .65rem; letter-spacing: .12em; }
+  .frontier-home .hero h1 { font-size: clamp(3.1rem,13.6vw,5.8rem); line-height: .88; margin: 9px 0 0; text-shadow: 0 2px 14px #100e0d80; }
+  .frontier-home .hero-visual { position: absolute; grid-area: auto; inset: 34px 0 auto; width: 100%; height: clamp(285px,91vw,440px); max-height: none; margin: 0; aspect-ratio: auto; z-index: 0; }
+  .frontier-home .hero-visual img { height: 100%; width: 100%; object-fit: cover; object-position: 24% 49%; aspect-ratio: auto; mask-image: none; -webkit-mask-image: none; }
+  .frontier-home .hero-visual::after { background: linear-gradient(180deg,#100e0d 0%,#100e0d55 8%,transparent 23%,transparent 64%,#100e0d65 79%,#100e0d 100%),linear-gradient(112deg,#100e0dcc 0%,#100e0d44 22%,transparent 49%); }
+  .frontier-home .hero-details { align-self: end; display: grid; gap: 12px; padding: 0; }
+  .frontier-home .hero-intro-full { display: none; }
+  .frontier-home .hero-intro-compact { display: inline; }
+  .frontier-home .hero .intro { max-width: 33ch; font-size: .94rem; line-height: 1.45; color: #f0e2cd; text-shadow: 0 1px 7px #100e0d; }
+  .frontier-home .hero-actions { display: grid; grid-template-columns: minmax(0,1fr); gap: 3px; margin: 0; }
+  .frontier-home .hero-actions .button-accent { width: 100%; min-height: 49px; padding: 10px 14px; font-size: .85rem; box-shadow: none; }
+  .frontier-home .hero-actions .button-outline { justify-self: center; width: auto; min-height: 44px; padding: 9px 12px; border: 0; background: transparent; color: #e6c5a2; text-transform: none; font-size: .83rem; text-decoration: underline; text-underline-offset: 4px; }
+  .frontier-home .hero-tagline { display: none; }
+  .frontier-home .movements { padding-block: 26px 32px; }
+}
+@media (max-width: 360px) {
+  .frontier-home .hero h1 { font-size: clamp(2.9rem,13.6vw,3.4rem); }
+  .frontier-home .hero-inner { min-height: 465px; }
+}
+@media (min-width: 541px) and (max-width: 780px) {
+  .frontier-home .hero-inner { min-height: 560px; }
+  .frontier-home .hero-visual { top: 22px; height: 470px; }
+  .frontier-home .hero-actions { max-width: 400px; }
+}

@@ -1,6 +1,6 @@
 import { Component, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createBrowserRouter, Link, Outlet, RouterProvider, useLocation, useNavigate } from 'react-router-dom'
-import { ArrowRight, ArrowUpRight, Check, Crosshair, Dumbbell, ScanLine, X } from 'lucide-react'
+import { ArrowRight, ArrowUpRight, Check, Crosshair, Dumbbell, Menu, ScanLine, X } from 'lucide-react'
 import hingeArt from './features/assessment/art/movement-hinge.webp'
 import squatArt from './features/assessment/art/movement-squat.webp'
 import lungeArt from './features/assessment/art/movement-lunge.webp'
@@ -31,6 +31,8 @@ function App() {
   const movementHeading = useRef<HTMLHeadingElement>(null)
   const [movement, setMovement] = useState<Movement | null>(null)
   const [ready, setReady] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const menuToggle = useRef<HTMLButtonElement>(null)
   const [catalog, setCatalog] = useState<Movement[]>([...movements])
   const [catalogStatus, setCatalogStatus] = useState<'loading' | 'live' | 'offline'>('loading')
 
@@ -92,12 +94,17 @@ function App() {
   return (
     <div className="frontier-home">
       <a className="skip-link" href="#site-content">Skip to content</a>
-      <header className="site-header">
+      <header className="site-header" onKeyDown={event => {
+        if (event.key === 'Escape' && menuOpen) { setMenuOpen(false); menuToggle.current?.focus() }
+      }}>
         <div className="shell header-inner">
           <a className="brand" href="#site-content" aria-label="Red Dead Lift home">
             <span className="brand-mark"><Dumbbell size={21} /></span> Red Dead <span>Lift</span>
           </a>
-          <nav aria-label="Main navigation">
+          <button ref={menuToggle} className="mobile-menu-toggle" type="button" aria-label={menuOpen ? 'Close menu' : 'Open menu'} aria-expanded={menuOpen} aria-controls="main-navigation" onClick={() => setMenuOpen(open => !open)}>
+            {menuOpen ? <X size={22} aria-hidden="true" /> : <Menu size={22} aria-hidden="true" />}
+          </button>
+          <nav id="main-navigation" aria-label="Main navigation" data-open={menuOpen} onClick={() => setMenuOpen(false)}>
             <a href="#movements">Movements</a>
             <a href="#how-it-works">Field guide</a>
             <Link className="assessment-nav-link" to="/assessment" viewTransition onPointerEnter={warmAssessment} onFocus={warmAssessment}>Assessment <ArrowUpRight size={13} aria-hidden="true" /></Link>
@@ -119,7 +126,7 @@ function App() {
               <img src="/frontier-deadlift.webp" srcSet="/frontier-deadlift-480.webp 480w, /frontier-deadlift-768.webp 768w, /frontier-deadlift-1152.webp 1152w, /frontier-deadlift.webp 1500w" sizes="(max-width: 780px) 100vw, 74vw" alt="Western illustration of a lifter gripping a barbell at sundown" width="1500" height="1000" fetchPriority="high" />
             </figure>
             <div className="hero-copy hero-details">
-              <p className="intro">Understand how you move. Capture your form, review the measurements and build awareness of your technique.</p>
+              <p className="intro"><span className="hero-intro-full">Understand how you move. Capture your form, review the measurements and build awareness of your technique.</span><span className="hero-intro-compact">Capture your form. Understand your movement.</span></p>
               <div className="hero-actions">
                 <Link className="button button-accent" to="/assessment" viewTransition onPointerEnter={warmAssessment} onFocus={warmAssessment}>
                   Open assessment <ArrowRight size={18} aria-hidden="true" />
