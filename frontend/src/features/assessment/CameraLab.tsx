@@ -23,7 +23,6 @@ import type {
   LocalView,
   NormalizedPoint,
 } from './p3Types.ts';
-import { drawPoseOverlay, loadPoseLandmarker } from './pose.ts';
 
 interface CameraLabProps {
   allowLive: boolean;
@@ -321,6 +320,8 @@ export function CameraLab({
       const v = videoRef.current!;
       v.srcObject = stream;
       await v.play();
+      if (tok !== tokenRef.current) return;
+      const { drawPoseOverlay, loadPoseLandmarker } = await import('./pose.ts');
       if (tok !== tokenRef.current) return;
       const detector = await loadPoseLandmarker();
       if (tok !== tokenRef.current) {
