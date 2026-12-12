@@ -254,8 +254,9 @@ export function CoachingPanel({
         if (data.status === 'audio' && data.audio_base64 && data.media_type === 'audio/mpeg') {
           const audio = new Audio(`data:${data.media_type};base64,${data.audio_base64}`);
           audioRef.current = audio;
-          audio.onended = () => { if (audioRef.current === audio) { audioRef.current = null; setVoiceBusy(false); } };
-          audio.onerror = audio.onended;
+          const finishPlayback = () => { if (audioRef.current === audio) { audioRef.current = null; setVoiceBusy(false); } };
+          audio.onended = finishPlayback;
+          audio.onerror = finishPlayback;
           await audio.play();
           return;
         }
