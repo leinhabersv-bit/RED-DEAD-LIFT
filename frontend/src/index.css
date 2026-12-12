@@ -22,3 +22,36 @@ button { cursor: pointer; }
 h1, h2 { text-wrap: balance; }
 ::selection { background: #96331f; color: #fff0d4; }
 :focus-visible { outline: 2px solid #c15836; outline-offset: 5px; }
+
+/* Shared frontier identity: original Western artwork, readable local typography. */
+@font-face {
+  font-family: 'Frontier Display';
+  src: url('./features/assessment/art/alfa-slab-one.woff2') format('woff2');
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Frontier Text';
+  src: url('./features/assessment/art/source-sans-3.woff2') format('woff2');
+  font-weight: 200 900;
+  font-display: swap;
+}
+:root {
+  --frontier-black: #100e0d;
+  --frontier-panel: #1d1916;
+  --frontier-red: #a91e20;
+  --frontier-red-hover: #c52e30;
+  --frontier-cream: #f4e8d0;
+  --frontier-paper: #f2e4c9;
+  --frontier-muted: #c4b39c;
+  --frontier-border: #63513d;
+  --frontier-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.72' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='%23fff' filter='url(%23n)' opacity='.13' d='M0 0h180v180H0z'/%3E%3C/svg%3E");
+  color: var(--frontier-cream);
+  background: var(--frontier-black);
+  font-family: 'Frontier Text', system-ui, sans-serif;
+}
+button:disabled { cursor: not-allowed; }
+button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
+:focus-visible { outline: 3px solid #e3ad65; outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
