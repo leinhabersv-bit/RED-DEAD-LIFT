@@ -63,6 +63,14 @@ export function mapBodyRegion(label: string): string {
   return REGION_MAP[label.trim().toLowerCase().replace(/^(left|right) /, '')] ?? 'other';
 }
 
+export function mapBodySide(label: string): 'left' | 'right' | 'midline' | 'unknown' {
+  const value = label.trim().toLowerCase();
+  if (value.startsWith('left ')) return 'left';
+  if (value.startsWith('right ')) return 'right';
+  if (['neck', 'lower back', 'chest and core', 'chest & abdomen'].includes(value)) return 'midline';
+  return 'unknown';
+}
+
 export function toBackendSafetyIntake(draft: OnboardingDraft) {
   const progression = draft.worsening ? 'worsening' : 'unchanged';
   const flags = draft.redFlags ?? {
@@ -108,6 +116,7 @@ async function tryPersonalizationSafety(
   draft: OnboardingDraft,
   token: string,
   signal?: AbortSignal,
+  allowScreening = true,
 ): Promise<AssessmentBundle | null> {
   const headers = {
     Authorization: `Bearer ${token}`,
@@ -147,22 +156,22 @@ async function tryPersonalizationSafety(
       }),
     );
   }
-  if (draft.painLevel > 0 || draft.painRegions.length > 0 || draft.worsening) {
-    recordRequests.push(
+  if (typeof draft.painDurationMinutes === 'number' && Number.isSafeInteger(draft.painDurationMinutes) && draft.painDurationMinutes >= 0 && draft.painRegions.length > 0) {
+    for (const region of new Set(draft.painRegions)) recordRequests.push(
       fetch('/api/pain', {
         method: 'POST',
         headers,
         body: JSON.stringify({
-          region: mapBodyRegion(draft.painRegions[0] || 'other'),
-          side: 'unknown',
-          location_details: draft.painRegions.join(', ').slice(0, 120) || null,
+          region: mapBodyRegion(region),
+          side: mapBodySide(region),
+          location_details: region.slice(0, 120),
           intensity: draft.painLevel,
-          pain_type: 'other',
-          duration_minutes: 0,
+          pain_type: 'unknown',
+          duration_minutes: draft.painDurationMinutes,
           onset: 'unknown',
           progression: draft.worsening ? 'worsening' : 'unchanged',
           activity_related_symptoms: {
-            timing: 'unrelated',
+            timing: 'unknown',
             activity: draft.sport.trim().slice(0, 120) || null,
             symptoms: null,
           },
@@ -251,7 +260,7 @@ async function tryPersonalizationSafety(
           };
 
   let screening: ScreeningResponse | null = null;
-  if (decision.status === 'eligible' || decision.status === 'caution') {
+  if (allowScreening && (decision.status === 'eligible' || decision.status === 'caution')) {
     const screenResp = await fetch('/api/screening/generate', {
       method: 'POST',
       headers,
@@ -319,13 +328,27 @@ export async function submitOnboardingAndSafety(
 ): Promise<AssessmentBundle> {
   const local = evaluateLocalSafety(draft);
   const localBundle: AssessmentBundle = { safety: local, screening: null, sourceMode: 'local' };
-  if (local.status === 'urgent') return localBundle;
+  const token = getToken?.();
+  const held = local.status === 'urgent' || local.status === 'consult';
+  if (local.status === 'urgent' && !draft.consent) return { ...localBundle, reportingNote: 'Safety stop applied locally. Account reporting was not submitted.' };
   const invalid = validateOnboarding(draft);
   if (invalid) throw new Error(invalid);
-  const token = getToken?.();
-  if (!token || (local.status !== 'eligible' && local.status !== 'caution')) return localBundle;
+  if (!token) return localBundle;
+  if (held) {
+    // Reporting a hold must never grant authorization or weaken the immediate local stop.
+    if (draft.injuryHistory.trim() && !draft.injuryDate) return { ...localBundle, reportingNote: 'Safety stop applied. Add the actual injury date to submit the account record.' };
+    try {
+      const reported = await tryPersonalizationSafety(draft, token, signal, false);
+      if (getToken?.() !== token || signal?.aborted) return localBundle;
+      const note = reported ? 'Account safety check received. The local safety stop remains in force.' : 'Account reporting was incomplete. The local safety stop remains in force.';
+      return { ...localBundle, reportingNote: note + (draft.painRegions.length && draft.painDurationMinutes === undefined ? ' Detailed pain history was not saved because duration is unknown.' : '') };
+    } catch {
+      return { ...localBundle, reportingNote: 'Account reporting could not be confirmed. The local safety stop remains in force.' };
+    }
+  }
 
   const bundle = await tryPersonalizationSafety(draft, token, signal);
+  if (getToken?.() !== token || signal?.aborted) throw new Error('Account changed. Start a new safety check.');
   if (bundle) return bundle;
   throw new Error('Server screening is unavailable. Please retry.');
 }
@@ -401,15 +424,15 @@ export function emitAssessmentComplete(
 
 export async function persistDiscomfortStop(
   getToken?: TokenProvider,
-): Promise<void> {
+): Promise<'local' | 'accepted' | 'unconfirmed'> {
   const token = getToken?.();
-  if (!token) return;
+  if (!token) return 'local';
   const headers = {
     Authorization: `Bearer ${token}`,
     'Content-Type': 'application/json',
   };
   try {
-    await fetch('/api/safety/check', {
+    const response = await fetch('/api/safety/check', {
       method: 'POST',
       headers,
       body: JSON.stringify({
@@ -421,8 +444,11 @@ export async function persistDiscomfortStop(
       }),
       signal: AbortSignal.timeout(4000),
     });
+    if (!response.ok || getToken?.() !== token) return 'unconfirmed';
+    const decision = await response.json() as { status?: string };
+    return decision.status === 'consult' || decision.status === 'urgent' ? 'accepted' : 'unconfirmed';
   } catch {
-    // Discomfort stop must still halt local capture immediately even if offline.
+    return 'unconfirmed';
   }
 }
 
