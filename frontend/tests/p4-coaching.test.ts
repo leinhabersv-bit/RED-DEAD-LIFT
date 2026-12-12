@@ -248,3 +248,21 @@ test('coaching leaves unknown safety answers and unverified findings out', () =>
   assert.equal('analysis' in req, false);
   assert.equal(req.language, 'es');
 });
+
+
+test('empty server permission is never converted into all movements permitted', () => {
+  const result = toContractSafetyDecision({ status: 'eligible', allowed_movements: [], explanation: 'No available movement', escalation_message: null });
+  assert.deepEqual(result.permitted_movements, []);
+  assert.equal(result.restricted_movements.length, 5);
+});
+
+test('standalone practice activity takes precedence and unknown safety is not eligible', () => {
+  const result = normalizeProgressPayload({
+    assessments: [{ assessment: { session_id: 's1', movements: [{ movement: 'squat', score: 76 }] } }],
+    practice_activity: { logged_sessions: 2, mean_completion_percent: 50 },
+    practice_adherence: { logged_sessions: 0 },
+  });
+  assert.match(result.practiceSummary ?? '', /2 practice logs/);
+  assert.equal(result.sessions[0].safetyStatus, 'Unknown');
+  assert.match(result.sessions[0].detailLabel, /Movement score/);
+});
