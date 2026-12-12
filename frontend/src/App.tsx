@@ -2,6 +2,7 @@ import { Component, useEffect, useLayoutEffect, useRef, useState, type ReactNode
 import { createBrowserRouter, Link, Outlet, RouterProvider, useLocation, useNavigate } from 'react-router-dom'
 import { ArrowRight, ArrowUpRight, Check, Crosshair, Dumbbell, Menu, ScanLine, X } from 'lucide-react'
 import hingeArt from './features/assessment/art/movement-hinge.webp'
+import deadliftArt from './features/assessment/art/movement-deadlift.webp'
 import squatArt from './features/assessment/art/movement-squat.webp'
 import lungeArt from './features/assessment/art/movement-lunge.webp'
 import runArt from './features/assessment/art/movement-run.webp'
@@ -14,8 +15,9 @@ function warmAssessment() {
   void loadAssessment().catch(() => { /* Navigation retains its normal error handling. */ })
 }
 
+// Catalog illustrations are editorial; the deadlift screening remains unloaded.
 const movements = [
-  { name: 'Deadlift', id: 'deadlift', art: hingeArt, detail: 'Unloaded hip hinge & knee-angle preview', setup: 'Keep the movement unloaded. Set up sideways to the camera with your entire body in frame.' },
+  { name: 'Deadlift', id: 'deadlift', art: deadliftArt, detail: 'Unloaded hip hinge & knee-angle preview', setup: 'Keep the movement unloaded. Set up sideways to the camera with your entire body in frame.' },
   { name: 'Squat', id: 'squat', art: squatArt, detail: 'Depth & lower-body alignment', setup: 'Leave enough room in the frame to stay visible at the top and bottom of the squat.' },
   { name: 'Lunge', id: 'lunge', art: lungeArt, detail: 'Balance & single-leg control', setup: 'Face the lens. Keep both feet and your full stance in frame, with a clear step-length space.' },
   { name: 'Running', id: 'running', art: runArt, detail: 'Side-view knee bend & stride replay', setup: 'Choose a clear side view with room to capture several strides.' },
@@ -194,7 +196,7 @@ function App() {
           <button className="icon-button" aria-label="Close setup"><X size={21} /></button>
         </form>
         <div className="setup-heading">
-          {movement && <img src={movement.art} alt="" width="360" height="584" />}
+          {movement && <img src={movement.id === 'deadlift' ? hingeArt : movement.art} alt="" width="360" height="584" />}
           <div>
             <p className="eyebrow section-label"><ScanLine size={16} /> Field manual</p>
             <h2 id="setup-title">{movement ? `${movement.name} setup` : 'Choose your exercise'}</h2>
