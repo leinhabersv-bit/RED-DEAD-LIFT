@@ -60,7 +60,7 @@ export function OnboardingFlow({
 
   function patch<K extends keyof OnboardingDraft>(key: K, value: OnboardingDraft[K]) {
     setLocalError('');
-    onChange({ ...draft, [key]: value });
+    onChange({ ...draft, [key]: value, ...(key === 'experienceMonths' ? { trainingExperience: undefined } : key === 'sessionsPerWeek' ? { activityLevel: undefined } : {}) });
   }
 
   function toggleRegion(region: string) {
@@ -167,8 +167,8 @@ export function OnboardingFlow({
                 </datalist>
               </div>
               <div className="p3-field">
-                <label htmlFor="p3-exp">Training Experience (months)</label>
-                <input
+                <label htmlFor="p3-exp">{draft.trainingExperience !== undefined ? 'Saved training experience' : 'Training experience (months)'}</label>
+                {draft.trainingExperience !== undefined ? <select id="p3-exp" value={draft.trainingExperience} onChange={e => patch('trainingExperience', e.target.value as OnboardingDraft['trainingExperience'])}>{['none','beginner','intermediate','advanced'].map(value => <option key={value} value={value}>{value}</option>)}</select> : <input
                   id="p3-exp"
                   name="experienceMonths"
                   type="number"
@@ -177,7 +177,7 @@ export function OnboardingFlow({
                   max={600}
                   value={draft.experienceMonths}
                   onChange={(e) => patch('experienceMonths', Number(e.target.value || 0))}
-                />
+                />}
               </div>
             </div>
 
@@ -257,11 +257,15 @@ export function OnboardingFlow({
                 />
                 <p id="p3-injury-note" className="p3-field-note">Optional. Leave out names and identifying details.</p>
               </div>
-              {draft.injuryHistory.trim() && <div className="p3-field">
+              {draft.injuryHistory.trim() && <><div className="p3-field">
+                <label>Injury location<select value={draft.injuryRegion ?? 'other'} onChange={e => patch('injuryRegion', e.target.value)}>{['other','neck','shoulder','arms','lower back','hip','thighs','knee','ankle'].map(region => <option key={region} value={region}>{region === 'other' ? 'Other / unspecified' : region}</option>)}</select></label>
+                <label>Side<select value={draft.injurySide ?? 'unknown'} onChange={e => patch('injurySide', e.target.value as OnboardingDraft['injurySide'])}>{['unknown','left','right','bilateral'].map(side => <option key={side} value={side}>{side}</option>)}</select></label>
+                <label>Recovery status<select value={draft.injuryRecovery ?? 'unknown'} onChange={e => patch('injuryRecovery', e.target.value as OnboardingDraft['injuryRecovery'])}>{['unknown','recovering','recovered','ongoing'].map(status => <option key={status} value={status}>{status}</option>)}</select></label>
+              </div><div className="p3-field">
                 <label htmlFor="p3-injury-date">Injury date (required to save to your account)</label>
                 <input id="p3-injury-date" type="date" max={new Date().toISOString().slice(0, 10)}
                   value={draft.injuryDate ?? ''} onChange={(e) => patch('injuryDate', e.target.value || undefined)} />
-              </div>}
+              </div></>}
               <div className="p3-field">
                 <label htmlFor="p3-restrict">Current Medical / Activity Restrictions</label>
                 <input
@@ -377,7 +381,7 @@ export function OnboardingFlow({
             <dl className="p3-intake-summary">
               <div>
                 <dt>Training</dt>
-                <dd>{draft.sport.trim() || 'General fitness'} · {draft.experienceMonths} months</dd>
+                <dd>{draft.sport.trim() || 'General fitness'} · {draft.trainingExperience ?? `${draft.experienceMonths} months`}</dd>
               </div>
               <div>
                 <dt>Reported discomfort</dt>
@@ -387,7 +391,7 @@ export function OnboardingFlow({
             <div className="p3-callout">
               <strong>Camera privacy</strong>
               <p>Your browser processes video locally. When you finish capture, RED DEAD Lift receives the hip, knee, and ankle coordinates, visibility, and relative timing needed to calculate your measurements. Raw video stays on this device.</p>
-              <p>When signed in, submitting this form also sends your profile, reported symptoms and injury history to your account for safety screening. Detailed pain records require a known duration.</p>
+              <p>When signed in, submitting sends your profile and safety answers to the server. Saving new detailed injury or pain records is a separate choice.</p>
             </div>
             <label className="p3-check">
               <input
@@ -400,6 +404,7 @@ export function OnboardingFlow({
                 provides movement observations, not medical diagnosis or clinical clearance.
               </span>
             </label>
+            {(draft.injuryHistory.trim() || draft.painRegions.length > 0) && <label className="p3-check"><input type="checkbox" checked={Boolean(draft.saveDetailedHistory)} onChange={e => patch('saveDetailedHistory', e.target.checked)} /> Save new detailed symptom or injury records to my signed-in account. Only select for information not already recorded.</label>}
             {(localError || error) && (
               <div className="p3-callout danger" role="alert">
                 {localError || error}
