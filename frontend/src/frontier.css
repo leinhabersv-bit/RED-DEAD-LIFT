@@ -111,3 +111,59 @@
 .frontier-home .movement-art { height: auto; aspect-ratio: 360 / 584; object-fit: contain; background: #21120e; }
 .frontier-home .button:disabled { background: #785a48; color: #fff3df; border-color: #785a48; opacity: .82; transform: none; }
 .frontier-home main { background: repeating-linear-gradient(0deg,#ffffff03 0 1px,transparent 1px 5px),#1b1714; }
+
+/* V4: keep illustrations in their own frames, independent of text height. */
+.frontier-home .hero-inner {
+  grid-template-columns: minmax(0, .84fr) minmax(0, 1.16fr);
+  grid-template-areas: 'heading artwork' 'details artwork';
+  align-content: center; align-items: start; gap: 0 clamp(24px, 4vw, 64px);
+  min-height: 0; padding-block: clamp(32px, 5vw, 72px);
+}
+.frontier-home .hero-copy { grid-area: heading; max-width: none; align-self: end; }
+.frontier-home .hero-details { grid-area: details; align-self: start; padding-top: 0; }
+.frontier-home .hero h1 { font-size: clamp(2.75rem, 5.6vw, 5.6rem); line-height: 1.02; margin-block: 16px 20px; text-wrap: nowrap; }
+.frontier-home .hero-visual {
+  grid-area: artwork; position: relative; inset: auto; margin: 0;
+  align-self: center; width: 100%; aspect-ratio: auto; max-height: none;
+  border: 1px solid #a47750; background: #190e0b; box-shadow: 6px 6px #090706;
+}
+.frontier-home .hero-visual img { display: block; width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: contain; object-position: center; filter: none; }
+.frontier-home .hero-visual::after { background: none; pointer-events: none; }
+.frontier-home .hero-visual figcaption { position: static; justify-content: flex-end; padding: 8px 12px; background: #120d0b; font-size: .65rem; }
+.frontier-home .hero-visual .frame-corner { display: none; }
+.frontier-home .hero-actions { gap: 12px; margin-top: 22px; }
+.frontier-home .movements > p:not(.section-label) { color: #d4c1a9; }
+.frontier-home .movements h2 { margin-block: 10px 12px; }
+.frontier-home .movement-art { width: 100%; height: auto; aspect-ratio: 360 / 584; object-fit: contain; object-position: center; filter: none; }
+.frontier-home .movement-card { grid-template-rows: auto 1fr; }
+.frontier-home .movement-caption { min-width: 0; gap: 6px; }
+.frontier-home .movement-detail { overflow-wrap: anywhere; font-size: .95rem; }
+.frontier-home .movement-arrow, .frontier-home .movement-index { pointer-events: none; }
+.frontier-home .workflow-cover { min-height: 0; aspect-ratio: 3 / 2; background-size: contain; background-repeat: no-repeat; background-color: #190e0b; }
+.frontier-home dialog { max-height: calc(100dvh - 32px); overflow-y: auto; }
+.frontier-home .setup-heading { min-height: 0; align-items: center; }
+.frontier-home dialog .setup-heading img { width: clamp(76px, 23vw, 140px); height: auto; aspect-ratio: 360 / 584; object-fit: contain; }
+.frontier-home .setup-heading > div { min-width: 0; }
+.frontier-home .setup-heading h2 { overflow-wrap: break-word; }
+@media (max-width: 1100px) and (min-width: 781px) {
+  .frontier-home .shell { width: calc(100% - 48px); }
+  .frontier-home .header-inner { gap: 12px; }
+  .frontier-home .site-header nav { gap: 14px; }
+  .frontier-home .site-header .button { padding-inline: 10px; }
+  .frontier-home .movement-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
+}
+@media (max-width: 780px) {
+  .frontier-home .hero-inner { grid-template-columns: minmax(0,1fr); grid-template-areas: 'heading' 'artwork' 'details'; gap: 20px; padding-block: 28px 36px; }
+  .frontier-home .hero h1 { font-size: clamp(2.7rem, 10vw, 4.6rem); margin-block: 12px 0; }
+  .frontier-home .hero-visual { margin: 0; }
+  .frontier-home .hero-actions { margin-top: 16px; width: 100%; }
+  .frontier-home .hero-actions .button { width: 100%; }
+  .frontier-home .workflow-cover { aspect-ratio: 3 / 2; }
+  .frontier-home .header-inner > .button { font-size: .72rem; padding-inline: 9px; min-height: 44px; }
+  .frontier-home .movement-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (max-width: 380px) {
+  .frontier-home .header-inner > .button { flex: 1 1 100%; order: 2; }
+  .frontier-home .hero h1 { font-size: clamp(2.45rem, 10vw, 3rem); }
+  .frontier-home .movement-caption strong { font-size: 1rem; }
+}

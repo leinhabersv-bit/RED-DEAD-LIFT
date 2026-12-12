@@ -27,7 +27,6 @@ import './frontier-assessment.css';
 import highPass from './art/high-pass.webp';
 import redMoon from './art/red-moon.webp';
 import frontier from './art/frontier.webp';
-import squatPoster from './art/movement-squat.webp';
 import rider from './art/rider.webp';
 import riderSmall from './art/rider-480.webp';
 import riderMedium from './art/rider-768.webp';
@@ -304,7 +303,7 @@ export function RedDeadLiftApp({
                 <img
                   src={rider}
                   srcSet={`${riderSmall} 480w, ${riderMedium} 768w, ${riderLaptop} 1152w, ${rider} 1536w`}
-                  sizes="(max-width: 780px) 100vw, (max-width: 1540px) 64vw, 940px"
+                  sizes="(max-width: 780px) 100vw, (max-width: 1280px) 55vw, 660px"
                   width={1536}
                   height={1024}
                   alt="Illustration of a rider against a red canyon sunset"
@@ -343,10 +342,7 @@ export function RedDeadLiftApp({
                   <button type="button" className="guide-action" onClick={() => setCameraCheck(true)}>Open camera check <ArrowRight size={15} aria-hidden="true" /></button>
                 </li>
                 <li>
-                  <picture className="protocol-picture">
-                    <source media="(min-width: 781px)" srcSet={frontier} />
-                    <img className="protocol-art" src={squatPoster} alt="" loading="lazy" decoding="async" />
-                  </picture>
+                  <img className="protocol-art" src={frontier} alt="" loading="lazy" decoding="async" />
                   <Film className="protocol-icon" size={24} aria-hidden="true" />
                   <h3>Review the evidence</h3>
                   <p>Review server-calculated angles and landmarks from your capture.</p>
