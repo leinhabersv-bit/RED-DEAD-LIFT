@@ -103,7 +103,7 @@ function App() {
               <h1>Red Dead<br /><em>Lift.</em></h1>
             </div>
             <figure className="hero-visual">
-              <img src="/frontier-deadlift.webp" srcSet="/frontier-deadlift-480.webp 480w, /frontier-deadlift-768.webp 768w, /frontier-deadlift-1152.webp 1152w, /frontier-deadlift.webp 1500w" sizes="(max-width: 780px) 100vw, 65vw" alt="Illustration of a frontier lifter gripping a barbell at sundown" width="1500" height="1000" fetchPriority="high" />
+              <img src="/frontier-deadlift.webp" srcSet="/frontier-deadlift-480.webp 480w, /frontier-deadlift-768.webp 768w, /frontier-deadlift-1152.webp 1152w, /frontier-deadlift.webp 1500w" sizes="(max-width: 780px) calc(100vw - 32px), (max-width: 1360px) 55vw, 710px" alt="Western illustration of a lifter gripping a barbell at sundown" width="1500" height="1000" fetchPriority="high" />
               <span className="frame-corner top-right" />
               <span className="frame-corner bottom-right" />
               <figcaption><ScanLine size={17} /> Deadlift <span>Side view</span></figcaption>
