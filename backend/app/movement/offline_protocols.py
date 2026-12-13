@@ -6,6 +6,7 @@ from types import MappingProxyType
 from typing import Literal
 
 from .evidence import AnalysisEvidence, CameraView, CaptureBinding, Movement, MovementAnalyzer
+from .lunge_analyzer import PROTOCOL as LUNGE_PROTOCOL, SyntheticLungeAnalyzer
 from .pose_processing import ImageFrame, Joint, Landmark, NormalizedFrame, normalize_frames
 from .squat_kernel import MAX_FRAMES, MAX_TIMESTAMP_MS, PROTOCOL, Leg, PoseJoint, SquatFrame
 from .synthetic_squat import SyntheticSquatAnalyzer
@@ -37,7 +38,7 @@ class OfflineProtocol:
 
 PROTOCOLS = MappingProxyType({
     PROTOCOL: OfflineProtocol("squat", ("side",), SquatPoseAdapter(), MAX_FRAMES, MAX_TIMESTAMP_MS),
-    "side_unloaded_lunge_v1": OfflineProtocol("lunge", ("side",)),
+    LUNGE_PROTOCOL: OfflineProtocol("lunge", ("side",), SyntheticLungeAnalyzer()),
     "side_running_v1": OfflineProtocol("running", ("side",)),
     "side_jump_v1": OfflineProtocol("jump", ("side",)),
     "side_unloaded_deadlift_v1": OfflineProtocol("deadlift", ("side",)),

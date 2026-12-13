@@ -123,7 +123,7 @@ def test_squat_dispatch_reuses_the_same_kernel_for_measured_and_abstention():
 
 
 @pytest.mark.parametrize("case", GOLDEN["cases"], ids=lambda case: case["movement"])
-def test_candidate_golden_keyframes_normalize_but_never_emit_analysis(case):
+def test_candidate_golden_keyframes_normalize_without_fabricating_measurements(case):
     def landmarks(row):
         return {joint: Landmark(*point, 1)
                 for joint, point in zip(GOLDEN["landmark_order"], row, strict=bool(row))}
@@ -138,4 +138,7 @@ def test_candidate_golden_keyframes_normalize_but_never_emit_analysis(case):
         assert events["landing"] - events["takeoff"] == case["oracle"]["flight_duration_ms"]
     result = analyze_offline(capture(movement=case["movement"], protocol=case["protocol"], view=case["view"]),
                              frames, coordinates="normalized")
-    assert result == UnavailableAnalysis("unsupported_analyzer")
+    if case["movement"] == "lunge":
+        assert isinstance(result, AbstainedEvidence)
+    else:
+        assert result == UnavailableAnalysis("unsupported_analyzer")

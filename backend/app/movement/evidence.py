@@ -40,7 +40,7 @@ class TrackingEvidence:
 class Measurement:
     name: str
     value: float
-    unit: Literal["degrees", "count", "milliseconds", "percent", "meters"]
+    unit: Literal["degrees", "count", "milliseconds", "percent", "meters", "image_heights"]
     origin: Literal["observed", "estimated"]
     side: Side | None = None
 
