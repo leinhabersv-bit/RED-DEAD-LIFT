@@ -262,16 +262,16 @@ export function CoachingPanel({
         if (safety !== 'available') {
           setCoaching(null);
           window.speechSynthesis?.cancel();
-          if (!hold || !data.safety?.status || !data.decision?.status) {
+          if (!hold || !data.safety?.status || !data.decision?.status || !data.visual_safety_message) {
             setVoiceSource('Account safety response · text');
             setVoiceText(data.visual_safety_message || 'Guidance paused. Refresh your safety check.');
             return;
           }
         }
-        const spoken = data.text || data.visual_safety_message || 'No approved spoken guidance was returned.';
+        const spoken = safety === 'available' ? data.text || data.visual_safety_message || 'No approved spoken guidance was returned.' : data.visual_safety_message || 'Guidance paused.';
         setVoiceText(spoken);
         setVoiceSource('Account guidance · text');
-        if (data.status === 'audio' && data.audio_base64 && data.media_type === 'audio/mpeg') {
+        if (safety === 'available' && data.status === 'audio' && data.audio_base64 && data.media_type === 'audio/mpeg') {
           setVoiceSource('Account guidance · server audio');
           const audio = new Audio(`data:${data.media_type};base64,${data.audio_base64}`);
           audioRef.current = audio;
@@ -337,8 +337,10 @@ export function CoachingPanel({
         const data = (await res.json()) as { conversation_id?: string; text?: string; status?: string } & BackendCoachResponse;
         if (controller.signal.aborted || getToken?.() !== currentToken) return;
         if (data.conversation_id) setChatSessionId(data.conversation_id);
-        if (applySafety(data) !== 'available' || data.status === 'restricted') { setCoaching(null); stopVoice(); }
-        setTranscript(prev => [...prev, entry('assistant', data.text || 'No response returned.', 'Account coaching')]);
+        const allowed = applySafety(data) === 'available' && data.status !== 'restricted';
+        if (!allowed) { setCoaching(null); stopVoice(); }
+        const text = allowed ? data.text || 'No response returned.' : data.visual_safety_message || data.safety?.escalation_message || 'Personalized guidance paused. Review the current safety decision.';
+        setTranscript(prev => [...prev, entry('assistant', text, allowed ? 'Account coaching' : 'Safety response')]);
       } else {
         if (res.status === 404) { setChatSessionId(null); setTranscript(prev => [...prev, entry('system', 'Conversation expired or is no longer available. Ask again to start a fresh session.', 'Service status')]); }
         else setTranscript(prev => [...prev, entry('system', res.status === 401 ? 'Sign in again to continue.' : 'Coach chat is temporarily unavailable.', 'Service status')]);

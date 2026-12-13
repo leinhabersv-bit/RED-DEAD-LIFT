@@ -381,8 +381,10 @@ export async function measureCapturedBatch(
   }
   const result: ReplayMeasureResult = await response.json();
   const limits = { knee_angle: 180, left_knee_degrees: 180, right_knee_degrees: 180, hip_height_pct: 100, knee_spacing_pct: 100 } as const;
+  const capturedTimestamps = new Set(frames.map(frame=>frame.timestamp_ms));
   if (!Array.isArray(result?.samples) || result.samples.length !== frames.length || !Array.isArray(result.repetition_timestamps_ms)
-    || result.repetition_timestamps_ms.some(value => !Number.isInteger(value) || value < 0 || value > 30000)
+    || ((movement !== 'squat' || view !== 'side') && result.repetition_timestamps_ms.length > 0)
+    || result.repetition_timestamps_ms.some((value,index) => !Number.isInteger(value) || value < 0 || value > 30000 || !capturedTimestamps.has(value) || (index > 0 && value <= result.repetition_timestamps_ms[index-1]))
     || result.samples.some((sample, index) => !sample || sample.timestamp_ms !== frames[index].timestamp_ms || !sample.values ||
       Object.entries(limits).some(([key, max]) => {
         const value = sample.values[key as keyof typeof limits];

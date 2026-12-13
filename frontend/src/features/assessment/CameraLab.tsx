@@ -465,6 +465,8 @@ function CameraCapture({
       return;
     }
     const captured = [...framesRef.current];
+    const measurementToken = getToken?.() ?? null;
+    const captureQuality = {...qualityRef.current};
     stopAll();
     const request = new AbortController();
     abortRef.current = request;
@@ -473,7 +475,12 @@ function CameraCapture({
     setStatusMsg('Sending the captured joint coordinates to calculate your measurements.');
     try {
       const measurements = await measureCapturedBatch(movement, view, captured, request.signal);
-      if (request.signal.aborted || (requiresSession && !getToken?.())) return;
+      if (request.signal.aborted) return;
+      if ((getToken?.() ?? null) !== measurementToken || (requiresSession && !measurementToken)) {
+        resetCapture();
+        setStatusMsg('Account session changed while measuring. Return to safety screening before a new capture.');
+        return;
+      }
       onComplete({
         movement,
         view,
@@ -483,7 +490,7 @@ function CameraCapture({
           timestamp_ms, code: 'REP_COMPLETE', message: `Squat ${index + 1}: return to standing observed.`,
         })),
         measurements,
-        captureQuality: { ...qualityRef.current },
+        captureQuality,
       });
     } catch {
       if (!request.signal.aborted) {

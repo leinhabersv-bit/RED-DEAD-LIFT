@@ -439,7 +439,7 @@ test('measurement response rejects missing, out-of-range and non-numeric evidenc
   const valid = { samples: frames.map(frame => ({ timestamp_ms: frame.timestamp_ms, values: { ...values } })), repetition_timestamps_ms: [] };
   const original = globalThis.fetch;
   try {
-    for (const result of [null, { ...valid, samples: {} }, { ...valid, repetition_timestamps_ms: ['100'] },
+    for (const result of [null, { ...valid, samples: {} }, { ...valid, repetition_timestamps_ms: ['100'] }, { ...valid, repetition_timestamps_ms: [101] }, { ...valid, repetition_timestamps_ms: [100,100] }, { ...valid, repetition_timestamps_ms: [200,100] },
       { ...valid, samples: valid.samples.map(sample => ({ ...sample, values: { ...values, knee_angle: 181 } })) },
       { ...valid, samples: valid.samples.map(sample => ({ ...sample, values: { ...values, knee_angle: '135' } })) },
       { ...valid, samples: valid.samples.map(sample => ({ ...sample, values: {} })) }]) {
@@ -635,6 +635,7 @@ test('V14 baseline uses actual visible joints at the measured bottom and rejects
   const poses=bottomPoses(result);
   assert.equal(poses.length,1);
   assert.equal(poses[0].side,'left');
+  assert.deepEqual(poses[0].snapshots.map(s=>s.phase),['Bottom']);
   assert.deepEqual(poses[0].points[2],{x:0,y:0});
   assert.equal(compareBottomPoses(poses[0],poses[0])?.angleChange,0);
   assert.equal(compareBottomPoses(poses[0],{...poses[0],aspect:2}),null);
@@ -670,4 +671,31 @@ test('V14 readable evidence never invents a score, repetition count or absent me
   assert.deepEqual(d.metrics,[]);
   assert.match(printableCaptureEvidence(d),/No sufficient measured range available/);
   assert.match(spokenCaptureEvidence(d,'en'),/not enough measurements/);
+});
+
+
+test('V14 phase anchors use actual frames and reject geometry inconsistent with measurements',()=>{
+  const angles=[170,160,140,115,90,100,120,145,160];
+  const measurements=v14MeasuredFixture(angles);
+  const frames=angles.map((angle,index)=>{
+    const rad=angle*Math.PI/180,aspect=1.5,landmarks=Array.from({length:33},()=>({x:.5,y:.5,z:0,visibility:.1}));
+    landmarks[25]={x:.5,y:.45,z:0,visibility:.98};
+    landmarks[27]={x:.5,y:.70,z:0,visibility:.98};
+    landmarks[23]={x:.5-.25*Math.sin(rad)/aspect,y:.45+.25*Math.cos(rad),z:0,visibility:.98};
+    return {timestamp_ms:index*100,aspect,angle,phase:'UNKNOWN',landmarks};
+  });
+  const result:CompletedAssessment={movement:'squat',view:'side',reps:1,frames,findings:[],measurements,captureQuality:{accepted:9,observed:9}};
+  const [pose]=bottomPoses(result);
+  assert.equal(pose.snapshots.length,5);
+  assert.equal(compareBottomPoses(pose,pose)?.phases.length,5);
+  assert.equal(pose.snapshots[2].timestampMs,400);
+  const altered=frames.map(f=>f.timestamp_ms===400?{...f,landmarks:f.landmarks.map((p,i)=>i===23?{...p,y:.1}:p)}:f);
+  assert.deepEqual(bottomPoses({...result,frames:altered}),[]);
+  const [partial]=bottomPoses({...result,frames:frames.filter(f=>f.timestamp_ms===400)});
+  assert.equal(compareBottomPoses(pose,partial)?.phases.length,1);
+});
+test('V14 digest withholds a malformed repetition count',()=>{
+  const result:CompletedAssessment={movement:'squat',view:'side',reps:2,frames:[],findings:[],measurements:v14MeasuredFixture([170,160,140,115,90,100,120,145,160],[800,800]),captureQuality:{accepted:8,observed:9}};
+  assert.equal(captureEvidenceDigest(result).reps,null);
+  assert.deepEqual(squatObservations(result.measurements,'left'),[]);
 });

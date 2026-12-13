@@ -43,6 +43,7 @@ interface EvidenceReportProps {
   baseline: LocalBaseline | null;
   onKeepBaseline: (value: LocalBaseline) => void;
   onClearBaseline: () => void;
+  onReviewStop: (kind:'reported'|'uncertain')=>void;
   onReassess: () => void;
   onChangeMovement: () => void;
 }
@@ -56,10 +57,12 @@ export function EvidenceReport({
   baseline,
   onKeepBaseline,
   onClearBaseline,
+  onReviewStop,
   onReassess,
   onChangeMovement,
 }: EvidenceReportProps) {
   const [index, setIndex] = useState(0);
+  const [postCaptureReviewed,setPostCaptureReviewed]=useState(false);
   const [playing, setPlaying] = useState(false);
   const [replayNotice, setReplayNotice] = useState('');
   const [handoffNotice, setHandoffNotice] = useState('');
@@ -173,6 +176,11 @@ export function EvidenceReport({
         </div>
       </div>
 
+      <section className="p3-panel p3-paper p3-post-capture" id="p3-post-capture" aria-label="Post-capture symptom check">
+        <div><span className="p4-chat-kicker">Safety comes first</span><h2>How did the capture feel?</h2><p>Did you experience new or worsening discomfort or other concerning symptoms during or after this capture? Your answer takes priority over the movement measurements. This check does not establish medical clearance.</p></div>
+        {postCaptureReviewed ? <p role="status" className="p4-note">You reported no new or worsening symptoms. The local review is available; this is not clearance to exercise.</p> : <button type="button" className="p3-btn primary" onClick={()=>setPostCaptureReviewed(true)}>No new or worsening symptoms</button>}
+        <div className="p3-actions"><button type="button" className="p3-btn stop" onClick={()=>onReviewStop('reported')}>Yes, stop and review safety</button><button type="button" className="p3-btn" onClick={()=>onReviewStop('uncertain')}>Not sure, pause screening</button></div>
+      </section>
       <div className="p3-lab-layout">
         <div className="p3-viewport p3-paper" id="p3-replay-evidence">
           <div className="p3-viewport-head">
@@ -359,7 +367,7 @@ export function EvidenceReport({
           <div className="p3-panel p3-paper p3-dossier">
             <h2>Findings</h2>
             <ul className="p3-findings-list">
-              {movement !== 'squat' && !result.findings.length ? null : result.findings.length === 0 ? (
+              {movement !== 'squat' && !result.findings.length ? <li><span>Exercise-specific findings are not available from this replay. Review the measured ranges and limitations above.</span></li> : result.findings.length === 0 ? (
                 <li>
                   <span>No complete squat repetitions were detected.</span>
                 </li>
@@ -397,6 +405,7 @@ export function EvidenceReport({
               <button
                 type="button"
                 className="p3-btn"
+                disabled={!postCaptureReviewed}
                 onClick={() => {
                   setHandoffNotice('Opening account guidance. The local replay has not been saved or verified as trusted analysis.');
                   document.getElementById('p4-coaching')?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' });
@@ -404,10 +413,10 @@ export function EvidenceReport({
               >
                 View coaching guidance
               </button>
-              <button type="button" className="p3-btn" onClick={onReassess}>
+              <button type="button" className="p3-btn" disabled={!postCaptureReviewed} onClick={onReassess}>
                 New safety check & reassess
               </button>
-              <button type="button" className="p3-btn" onClick={onChangeMovement}>Choose another exercise</button>
+              <button type="button" className="p3-btn" disabled={!postCaptureReviewed} onClick={onChangeMovement}>Choose another exercise</button>
             </div>
             {handoffNotice && <p className="p3-callout ok" role="status">{handoffNotice}</p>}
           </div>
@@ -416,14 +425,14 @@ export function EvidenceReport({
       </div>
       {movement === 'squat' && view === 'side' && <div className="p3-judge-grid p3-live-evidence-grid">
         <RepetitionEvidence result={result} onJump={jumpToTimestamp} />
-        <LocalGhostComparison key={sessionId} result={result} baseline={baseline} onBaseline={onKeepBaseline} onClear={onClearBaseline} onJump={jumpToTimestamp} />
+        {postCaptureReviewed ? <LocalGhostComparison key={sessionId} result={result} baseline={baseline} onBaseline={onKeepBaseline} onClear={onClearBaseline} onJump={jumpToTimestamp} /> : <section className="p3-panel p3-paper"><h2>Ghost-Fit comparison</h2><p>Complete the post-capture symptom check before comparing or retaining a baseline.</p><button type="button" className="p3-btn" onClick={()=>document.getElementById('p3-post-capture')?.scrollIntoView({block:'start'})}>Review symptoms</button></section>}
       </div>}
       <div className="p4-review-heading">
         <span className="p3-cap">After the assessment</span>
         <h2>Coaching &amp; progress</h2>
         <p>Account guidance and saved history are separate from the temporary camera evidence above. A local replay does not authorize personalized exercise recommendations.</p>
       </div>
-      <div className="p4-review-grid">
+      {!postCaptureReviewed ? <section className="p3-panel p3-paper"><p>Complete the post-capture symptom check before opening guidance or practice logging.</p><button type="button" className="p3-btn" onClick={()=>document.getElementById('p3-post-capture')?.scrollIntoView({block:'start'})}>Review symptoms</button></section> : <div className="p4-review-grid">
           <CoachingPanel
             assessmentId={assessmentId}
             sessionId={sessionId}
@@ -444,7 +453,7 @@ export function EvidenceReport({
             qualityPct={quality}
             getToken={getToken}
           />
-      </div>
+      </div>}
     </section>
   );
 }

@@ -244,6 +244,7 @@ export function RedDeadLiftApp({
   }
 
   function navigate(next: Screen) {
+    if (screen === 5 && next > 0 && next < 5) { reassess(null, next === 3); return; }
     setCaseOpen(false);
     if (next === 0 || next === 1) setLocalBaseline(null);
     setAccountOpen(false);
@@ -306,10 +307,58 @@ export function RedDeadLiftApp({
     }
   }
 
-  function reassess(baseline: LocalBaseline | null = null) {
+  function stopAssessment(kind: 'reported' | 'uncertain') {
+    setLocalBaseline(null);
+    const owner = accountOwner.current;
+    const version = ++requestVersion.current;
+    if (kind === 'reported') void persistDiscomfortStop(effectiveGetToken).then(status => {
+      if (accountOwner.current !== owner || requestVersion.current !== version) return;
+      const note = status === 'accepted' ? 'Server safety hold received; persistent alert storage is not independently confirmed.' : status === 'local' ? 'Safety stop applied locally; no signed-in account.' : 'Server safety hold not confirmed. Do not resume until a fresh safety check.';
+      setBundle(previous => previous?.safety.id === 'local-pain-stop' ? { ...previous, reportingNote: note } : previous);
+    });
+    setCompleted(null);
+    draftEdited.current = true;
+    setDraft(prev => ({ ...prev, consent: false, redFlagsReviewed: false, clearanceStatus: 'unknown' }));
+    setOnboardingStep(2);
+    setBundle({
+      safety: {
+        id: 'local-pain-stop',
+        status: 'consult',
+        assessed_at: new Date().toISOString(),
+        session_id: sessionId,
+        permitted_movements: [],
+        restricted_movements: ['squat', 'lunge', 'running', 'jump', 'deadlift'],
+        restrictions: [
+          {
+            movement: null,
+            kind: 'pause',
+            reason: kind === 'reported' ? 'Discomfort reported during or after the assessment.' : 'Post-capture symptom status is uncertain.',
+          },
+        ],
+        reasons: [
+          kind === 'reported' ? 'Discomfort reported. Capture discarded and testing halted.' : 'Symptom status is uncertain. Capture discarded and testing halted.',
+        ],
+        referral: {
+          urgency: 'routine',
+          message: 'Consult a qualified clinician before resuming physical screening.',
+        },
+        alert: null,
+        critical_information_complete: true,
+        data_mode: 'real',
+      },
+      screening: null,
+      sourceMode: 'local',
+      reportingNote: kind === 'reported' ? 'Local safety stop applied. Checking server acknowledgement…' : 'Local safety hold applied. Uncertain symptoms were not submitted as a positive report.',
+    });
+    setUnlocked(2);
+    setScreen(2);
+
+  }
+
+  function reassess(baseline: LocalBaseline | null = null, chooseDifferent = false) {
     setLocalBaseline(baseline);
     setCaseOpen(false);
-    setPreferredMovement(MOVEMENTS_META.find(item => item.id === movement));
+    setPreferredMovement(chooseDifferent ? undefined : MOVEMENTS_META.find(item => item.id === movement));
     invalidateAssessment({ ...draft, consent: false, redFlagsReviewed: false, saveDetailedHistory: false });
     setOnboardingStep(1);
     setScreen(1);
@@ -554,52 +603,7 @@ export function RedDeadLiftApp({
             movement={movement}
             view={view}
             onChangeMovement={() => navigate(3)}
-            onPainStop={() => {
-              setLocalBaseline(null);
-              const owner = accountOwner.current;
-              const version = ++requestVersion.current;
-              void persistDiscomfortStop(effectiveGetToken).then(status => {
-                if (accountOwner.current !== owner || requestVersion.current !== version) return;
-                const note = status === 'accepted' ? 'Server safety hold received; persistent alert storage is not independently confirmed.' : status === 'local' ? 'Safety stop applied locally; no signed-in account.' : 'Server safety hold not confirmed. Do not resume until a fresh safety check.';
-                setBundle(previous => previous?.safety.id === 'local-pain-stop' ? { ...previous, reportingNote: note } : previous);
-              });
-              setCompleted(null);
-              draftEdited.current = true;
-              setDraft(prev => ({ ...prev, consent: false, clearanceStatus: 'unknown' }));
-              setOnboardingStep(2);
-              setBundle({
-                safety: {
-                  id: 'local-pain-stop',
-                  status: 'consult',
-                  assessed_at: new Date().toISOString(),
-                  session_id: sessionId,
-                  permitted_movements: [],
-                  restricted_movements: ['squat', 'lunge', 'running', 'jump', 'deadlift'],
-                  restrictions: [
-                    {
-                      movement: null,
-                      kind: 'pause',
-                      reason: 'Discomfort reported during the assessment.',
-                    },
-                  ],
-                  reasons: [
-                    'Discomfort reported during the assessment. Capture discarded and testing halted.',
-                  ],
-                  referral: {
-                    urgency: 'routine',
-                    message: 'Consult a qualified clinician before resuming physical screening.',
-                  },
-                  alert: null,
-                  critical_information_complete: true,
-                  data_mode: 'real',
-                },
-                screening: null,
-                sourceMode: 'local',
-                reportingNote: 'Local safety stop applied. Checking server acknowledgement…',
-              });
-              setUnlocked(2);
-              setScreen(2);
-            }}
+            onPainStop={() => stopAssessment('reported')}
             onComplete={(res) => {
               setCompleted({ ...res, assessmentId, sessionId });
               setUnlocked(5);
@@ -610,6 +614,7 @@ export function RedDeadLiftApp({
 
         {screen === 5 && !accountOpen && !cameraCheck && completed && (
           <EvidenceReport
+            key={completed.sessionId}
             assessmentId={completed.assessmentId}
             sessionId={completed.sessionId}
             result={completed}
@@ -618,7 +623,8 @@ export function RedDeadLiftApp({
             onClearBaseline={() => setLocalBaseline(null)}
             safetyIntake={reviewSafetyIntake}
             getToken={effectiveGetToken}
-            onChangeMovement={() => { setLocalBaseline(null); navigate(3); }}
+            onChangeMovement={() => reassess(null,true)}
+            onReviewStop={stopAssessment}
             onReassess={() => reassess()}
           />
         )}

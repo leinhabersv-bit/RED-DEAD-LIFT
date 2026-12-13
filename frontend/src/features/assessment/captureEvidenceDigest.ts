@@ -1,6 +1,6 @@
 import type { ReplayValues } from '../../types/contracts.ts';
 import type { CompletedAssessment } from './p3Types.ts';
-import { squatObservations, type RepObservation, type KneeSide } from './repetitionEvidence.ts';
+import { squatObservations, validRepetitionBoundaries, type RepObservation, type KneeSide } from './repetitionEvidence.ts';
 import { captureQualityPercent } from './p3Logic.ts';
 
 const movementNames = {
@@ -27,7 +27,7 @@ export function captureEvidenceDigest(result: CompletedAssessment) {
     return [{...spec,minimum:Math.min(...values),maximum:Math.max(...values),samples:values.length}];
   }) : [];
   const squat = ordered && result.movement==='squat' && result.view==='side';
-  const reps = squat && metrics.some(m=>m.key==='left_knee_degrees'||m.key==='right_knee_degrees') ?
+  const reps = squat && validRepetitionBoundaries(result.measurements) && metrics.some(m=>m.key==='left_knee_degrees'||m.key==='right_knee_degrees') ?
     result.measurements.repetition_timestamps_ms.length : null;
   const cycles: {side:KneeSide;reps:(RepObservation|null)[]}[] = squat ?
     (['left','right'] as const).map(side=>({side,reps:squatObservations(result.measurements,side)})) : [];

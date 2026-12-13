@@ -787,3 +787,5 @@
 .p3-root .p3-rep-tile b{font-size:1.35rem;font-variant-numeric:tabular-nums}
 .p3-root .p3-rep-tile small{color:#862620;font-weight:700}
 .p3-root .p3-rep-missing{background:#f1e5d1;color:#705947}
+
+.p3-root .p3-post-capture{display:grid;gap:12px;margin-block:18px;scroll-margin-top:20px}.p3-root .p3-post-capture>.p3-btn{justify-self:start}.p3-root .p3-post-capture .p3-actions{display:flex;flex-wrap:wrap;gap:8px;margin:0}@media(max-width:600px){.p3-root .p3-post-capture>.p3-btn,.p3-root .p3-post-capture .p3-actions .p3-btn{width:100%}}
