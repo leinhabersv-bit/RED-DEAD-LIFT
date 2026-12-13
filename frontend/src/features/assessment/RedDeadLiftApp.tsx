@@ -35,7 +35,7 @@ import riderMedium from './art/rider-768.webp';
 import riderLaptop from './art/rider-1152.webp';
 
 const INITIAL_DRAFT: OnboardingDraft = {
-  classification: 'athlete',
+  classification: 'non_athlete',
   sport: 'General fitness',
   experienceMonths: 18,
   sessionsPerWeek: 2,
@@ -389,21 +389,21 @@ export function RedDeadLiftApp({
       <div className="p3-disclaimer">
         <div className="p3-wrap">
           <span>
-            <strong className="p3-gold">Movement screening prototype.</strong>{' '}
+            <strong className="p3-gold">Screening only.</strong>{' '}
             No diagnosis or return-to-sport clearance.
           </span>
-          <span>Video stays on-device; selected joint coordinates are sent for measurement.</span>
+          <span>Video stays on your device. We analyze joint coordinates.</span>
         </div>
       </div>
 
       {!accountOpen && chapter !== 0 && <nav className="p3-nav" aria-label="Assessment steps">
         <div className="p3-wrap p3-nav-rail">
           {[
-            { id: 0 as const, num: '00', label: 'Overview' },
-            { id: 1 as const, num: '01', label: 'Onboarding' },
+            { id: 0 as const, num: '00', label: 'Start' },
+            { id: 1 as const, num: '01', label: 'Profile' },
             { id: 2 as const, num: '02', label: 'Safety' },
-            { id: 3 as const, num: '03', label: 'Movements' },
-            { id: 4 as const, num: '04', label: 'Camera lab' },
+            { id: 3 as const, num: '03', label: 'Move' },
+            { id: 4 as const, num: '04', label: 'Camera' },
             { id: 5 as const, num: '05', label: 'Review' },
           ].map((tab) => (
             <button
@@ -463,7 +463,7 @@ export function RedDeadLiftApp({
                 />
               </figure>
               <div className="p3-poster-details">
-                <p><span className="p3-intro-full">Understand changes in movement across repetitions, review the supporting evidence and put symptoms first. Safety screening comes before capture.</span><span className="p3-intro-mobile">Screen safely. Capture, compare and understand movement.</span></p>
+                <p><span className="p3-intro-full">Choose your exercise, answer a few safety questions, then let the camera guide you.</span><span className="p3-intro-mobile">Pick an exercise, check your safety and record hands-free.</span></p>
                 <div className="p3-actions">
                   <button type="button" className="p3-btn primary" onClick={() => navigate(1)}>
                     Begin camera assessment <ArrowRight size={16} aria-hidden="true" />
@@ -471,7 +471,7 @@ export function RedDeadLiftApp({
                 </div>
                 <div className="p3-poster-secondary">
                   <button type="button" className="p3-camera-link" onClick={openCameraCheck}>
-                    <ScanLine size={16} aria-hidden="true" /> Camera setup
+                    <ScanLine size={16} aria-hidden="true" /> Camera setup only
                   </button>
                   <button type="button" className="p3-camera-link" onClick={() => { setLocalBaseline(null); setAccountOpen(true); }}>
                     <ClipboardCheck size={16} aria-hidden="true" /> Account &amp; coaching
@@ -542,7 +542,20 @@ export function RedDeadLiftApp({
         )}
 
         {screen === 1 && localBaseline && !accountOpen && !cameraCheck && <div className="p3-baseline-notice" role="status"><span>Baseline retained in this tab only. Complete a fresh safety check for the follow-up.</span><button type="button" className="p3-btn" onClick={() => setLocalBaseline(null)}>Delete baseline</button></div>}
-        {screen === 1 && preferredMovement && <p className="p3-intake-target">Selected exercise · <strong>{preferredMovement.title}</strong></p>}
+        {screen === 1 && onboardingStep === 1 && !accountOpen && !cameraCheck && (
+          <label className="p3-pick-first">
+            <strong>What would you like to check?</strong>
+            <select value={preferredMovement?.id ?? ''} disabled={busy} onChange={event => {
+              const next = MOVEMENTS_META.find(item => item.id === event.target.value);
+              if (next?.id !== 'squat') setLocalBaseline(null);
+              setPreferredMovement(next);
+            }}>
+              <option value="">Choose after screening</option>
+              {MOVEMENTS_META.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
+            </select>
+          </label>
+        )}
+        {screen === 1 && onboardingStep !== 1 && preferredMovement && <p className="p3-intake-target">Selected exercise · <strong>{preferredMovement.title}</strong></p>}
         {screen === 1 && !accountOpen && !cameraCheck && (
           <OnboardingFlow
             signedIn={hasToken}
@@ -566,6 +579,9 @@ export function RedDeadLiftApp({
             movementNotes={bundle.movementNotes}
             selectedMovement={movementChosen ? movement : null}
             selectedView={view}
+            onQuickCamera={screen === 2 && allowLive && canEnterLab && bundle.sourceMode === 'local'
+              && bundle.safety.status === 'eligible' && !bundle.safety.restrictions.length
+              && !bundle.movementNotes?.[movement] ? () => { setUnlocked(4); setScreen(4); } : undefined}
             screeningStep={movementChosen ? selectedStep : undefined}
             onSelectMovement={(m, defaultView) => {
               if (m !== 'squat' || defaultView !== 'side') setLocalBaseline(null);

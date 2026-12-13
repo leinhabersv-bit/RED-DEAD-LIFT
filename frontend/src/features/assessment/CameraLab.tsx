@@ -115,6 +115,7 @@ function CameraCapture({
   const [motion, setMotion] = useState('');
   const [reviewable, setReviewable] = useState(false);
   const gapRef = useRef<{ since: number; missed: number } | null>(null);
+  const handsFree = useRef(false);
   const [autoEnd, setAutoEnd] = useState(true);
   const reviewableRef = useRef(false);
   const [previewAngle, setPreviewAngle] = useState<number | null>(null);
@@ -152,6 +153,7 @@ function CameraCapture({
     setRunning(false);
     setCameraReady(false);
     cancelStart();
+    handsFree.current = false;
     captureStartRef.current = null;
     gapRef.current = null;
     setCapturing(false);
@@ -266,8 +268,7 @@ function CameraCapture({
       if (reviewableRef.current) {
         const boundary = captureBoundary(gapRef.current, elapsedMs, accepted, qualityRef.current);
         if (boundary.stop) {
-          stopAll();
-          setStatusMsg('Tracking ended. Your usable take is ready for review.');
+          endTake('Tracking ended. Your usable take is ready for review.');
           return;
         }
         if (accepted) qualityRef.current.observed += gapRef.current?.missed ?? 0;
@@ -289,8 +290,7 @@ function CameraCapture({
       }
       nextReviewable = captureIsReviewable(framesRef.current, qualityRef.current);
       if (autoEnd && nextReviewable && accepted && returnedToStart(framesRef.current, movement)) {
-        stopAll();
-        setStatusMsg('Back at your starting height. Camera stopped automatically. Select Finish & Review.');
+        endTake('Back at your starting height. Camera stopped automatically. Select Finish & Review.');
         return;
       }
     }
@@ -332,7 +332,7 @@ function CameraCapture({
       : '');
   }
 
-  async function startLiveCamera() {
+  async function startLiveCamera(automatic = false) {
     if (finishing || (diagnostic ? !consent : !allowLive || (requiresSession && !getToken?.()))) return;
     stopAll();
     resetCapture();
@@ -394,8 +394,15 @@ function CameraCapture({
       window.clearTimeout(startupTimer.current);
       modelRef.current = detector;
       setCameraReady(true);
+      if (automatic && !diagnostic) {
+        handsFree.current = true;
+        armedRef.current = { since: null, requestedAt: null };
+        setArmed(true);
+        document.querySelector('.p3-viewport[data-mode="live"]')?.scrollIntoView({ block: 'start' });
+      }
       setStatusMsg(diagnostic
         ? 'MediaPipe active. Stand still for this local setup check.'
+        : automatic ? 'Step back now. Wait for the countdown before you move.'
         : 'MediaPipe active. Tap Start Capture, then step back into view.');
       const sampler = document.createElement('canvas');
       sampler.width = 24;
@@ -440,8 +447,7 @@ function CameraCapture({
         if (armedRef.current) armedRef.current.requestedAt ??= activeElapsed;
         const captureStart = captureStartRef.current;
         if (captureStart === null ? activeElapsed - (armedRef.current?.requestedAt ?? 0) >= 30000 : activeElapsed - captureStart >= CAPTURE_LIMIT_MS) {
-          stopAll();
-          setStatusMsg(captureStart === null ? 'Camera setup window ended. Reopen the camera to continue.' : 'Capture window ended. Review eligible evidence or retry.');
+          endTake(captureStart === null ? 'Camera setup window ended. Reopen the camera to continue.' : 'Capture window ended. Review eligible evidence or retry.');
           return;
         }
         const frameId = hasVideoFrameCallback ? presentedFrames : v.currentTime;
@@ -524,6 +530,16 @@ function CameraCapture({
     }
   }
 
+
+  function endTake(message: string) {
+    if (handsFree.current && captureStartRef.current !== null &&
+        captureIsReviewable(framesRef.current, qualityRef.current)) {
+      void handleFinish();
+      return;
+    }
+    stopAll();
+    setStatusMsg(message);
+  }
 
   async function handleFinish() {
     if (diagnostic || finishing || abortRef.current || !captureIsReviewable(framesRef.current, qualityRef.current)) return;
@@ -618,7 +634,7 @@ function CameraCapture({
           <p>
             {diagnostic
               ? 'Check framing and tracking while standing still. This is a preview, not a movement test. Complete safety screening before performing the exercise.'
-              : 'Tap Start Capture, then step back until your head and feet are visible. Hold still for the three-second countdown.'}
+              : <>Set your camera at hip height. {view === 'side' ? 'Stand sideways' : 'Face the camera'} with your head and feet in view. Wait for the countdown, then move.</>}
           </p>
         </div>
         {onChangeMovement && <button type="button" className="p3-btn" onClick={onChangeMovement}>← Change exercise</button>}
@@ -641,7 +657,7 @@ function CameraCapture({
       )}
       <div className="p3-lab-layout">
         <div className="p3-workbench-main">
-          <div className="p3-viewport p3-paper" data-mode={modeKind}>
+          <div className="p3-viewport p3-paper" data-mode={modeKind} data-idle={!running && !reviewable}>
             <div className="p3-viewport-head">
               <h2 className="p3-view-title"><ScanLine size={18} aria-hidden="true" /> {diagnostic ? 'Camera preview' : 'Movement preview'}</h2>
               <div className="p3-view-meta">
@@ -679,7 +695,7 @@ function CameraCapture({
               </span>
             </div>
 
-            <div className="p3-telemetry-bar" data-mode={running && cameraReady && !paused ? modeKind : 'standby'} aria-label="Live capture telemetry">
+            <div hidden={!running && !reviewable}><div className="p3-telemetry-bar" data-mode={running && cameraReady && !paused ? modeKind : 'standby'} aria-label="Live capture telemetry">
               <div className="p3-telemetry-cell">
                 <span className="p3-cap">Framing</span>
                 <strong>{framingLabel}</strong>
@@ -702,6 +718,7 @@ function CameraCapture({
               </div>
             </div>
 
+            </div>
             {(cameraReady || reviewable || diagnostic) && (
               <div className="p3-live-feedback" data-ready={reviewable && !isError}>
                 {cameraReady && <strong>{liveHint}</strong>}
@@ -716,6 +733,14 @@ function CameraCapture({
                   Pause at your starting height for a moment to finish. Turn off for multiple reps.
                 </span>
               </label>
+            )}
+            {!diagnostic && !running && !reviewable && allowLive && (
+              <div className="p3-quick-start">
+                <button type="button" className="p3-btn primary" onClick={() => void startLiveCamera(true)}>
+                  {isError ? 'Try hands-free again' : 'Start hands-free'} <ArrowRight size={18} aria-hidden="true" />
+                </button>
+                <p>{autoEnd && movement !== 'running' ? 'Pause at your starting height to finish.' : 'Step out of view to finish.'} We’ll send joint coordinates for analysis and open your results automatically. Video stays on your device.</p>
+              </div>
             )}
             <div className="p3-viewport-foot p3-camera-controls">
               <div className="p3-controls-group">
@@ -749,11 +774,11 @@ function CameraCapture({
                 {!running && (allowLive || diagnostic) && (
                   <button
                     type="button"
-                    className={reviewable ? "p3-btn" : "p3-btn primary"}
+                    className={diagnostic ? "p3-btn primary" : "p3-btn"}
                     disabled={finishing || (diagnostic && !consent)}
-                    onClick={startLiveCamera}
+                    onClick={() => void startLiveCamera()}
                   >
-                    {reviewable ? 'Discard & start again' : framesCount > 0 ? 'Retry capture' : isError ? 'Retry camera' : 'Enable live camera'}
+                    {reviewable ? 'Discard & start again' : framesCount > 0 ? 'Retry capture' : isError ? 'Retry camera' : diagnostic ? 'Enable live camera' : 'Manual camera preview'}
                   </button>
                 )}
                 {running && allowLive && !capturing && (
@@ -763,6 +788,7 @@ function CameraCapture({
                     disabled={!cameraReady || paused}
                     onClick={() => {
                       if (armedRef.current) {
+                        handsFree.current = false;
                         cancelStart();
                         setStatusMsg('Start cancelled. Camera preview is still on.');
                         return;
@@ -781,6 +807,7 @@ function CameraCapture({
                     type="button"
                     className="p3-btn"
                     onClick={() => {
+                      handsFree.current = false;
                       cancelStart();
                       const next = !paused;
                       pausedRef.current = next;
@@ -825,12 +852,12 @@ function CameraCapture({
             </div>
           </div>
 
-          <div className="p3-panel p3-paper p3-capture-summary" data-error={isError}>
+          {(diagnostic || running || reviewable || isError || framesCount > 0) && <div className="p3-panel p3-paper p3-capture-summary" data-error={isError}>
             <div role="status">
               <h2>Capture status</h2>
               <p>{!diagnostic && !allowLive ? 'Camera access is unavailable. Return to safety screening or restore your signed-in session.' : statusMsg}</p>
             </div>
-          </div>
+          </div>}
         </div>
 
         <aside className="p3-workbench-aside" aria-label="Capture details">
@@ -855,8 +882,10 @@ function CameraCapture({
               />
             </div>
 
-            <p className="p3-position">{view === 'side' ? 'Side view. Place the camera at hip height and face across the frame.' : 'Front view. Face the lens with both legs fully visible.'}</p>
+            {!meta?.preparation && <p className="p3-position">{view === 'side' ? 'Side view. Place the camera at hip height and face across the frame.' : 'Front view. Face the lens with both legs fully visible.'}</p>}
             {meta?.preparation && <p>{meta.preparation}</p>}
+            <details className="p3-tracking-info">
+              <summary>Tracking details</summary>
             <p>Orientation estimate: {running && !paused ? orientation : 'unavailable'}.</p>
             {!diagnostic && <p>{framesCount} frames retained. Measurements appear after server analysis.</p>}
             {!diagnostic && captureQuality !== null && <p>{captureQuality}% of observed frames accepted</p>}
@@ -868,10 +897,11 @@ function CameraCapture({
                 </div>
               ))}
             </div>
+            </details>
           </div>
 
           {!diagnostic && <div className="p3-panel p3-paper">
-            <h2>Capture cues</h2>
+            <h2>Voice prompts</h2>
             {allowLive && <label className="p3-check" style={{ marginTop: 10 }}>
               <input
                 type="checkbox"

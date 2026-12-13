@@ -99,6 +99,16 @@ try {
     assert.equal(await evaluate('document.querySelector(".p3-nav button:nth-child(5)").disabled'),true);
     await click('Continue to safety screening');
     await wait(contains('Set up your assessment'),'onboarding');
+    assert.equal(await evaluate('document.querySelector(".p3-pick-first select").value'),'squat');
+    await click('Next: Injuries');
+    await click('I reviewed every urgent','label');
+    await click('Next: Consent');
+    await click('I confirm I have reviewed','label');
+    await click('Run Safety Screening');
+    await wait(contains('Continue to camera'),'selected exercise shortcut');
+    await click('Continue to camera');
+    await wait(contains('Start hands-free'),'hands-free option');
+    assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth + 2'),'Camera overflow at '+width);
     console.log('Assessment entry passed at '+width+'px');
   }
   assert.deepEqual(writes,[],'Fixture server received an unexpected write');

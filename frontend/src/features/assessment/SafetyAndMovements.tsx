@@ -22,6 +22,7 @@ interface SafetyAndMovementsProps {
   onSelectView: (v: LocalView) => void;
   onBack: () => void;
   onProceed: () => void;
+  onQuickCamera?: () => void;
 }
 
 const movementArt: Record<Movement, string> = {
@@ -45,10 +46,12 @@ export function SafetyAndMovements({
   onSelectView,
   onBack,
   onProceed,
+  onQuickCamera,
 }: SafetyAndMovementsProps) {
   const blocked = !safety.critical_information_complete || safety.permitted_movements.length === 0 || (safety.status !== 'eligible' && safety.status !== 'caution');
 
   if (stage === 'safety') {
+    const quick = !blocked && onQuickCamera && MOVEMENTS_META.find(m => m.id === selectedMovement);
     const DecisionIcon = blocked || safety.status === 'caution' ? ShieldAlert : ShieldCheck;
     const statusLabel = {
       eligible: 'Eligible',
@@ -64,7 +67,7 @@ export function SafetyAndMovements({
           <div>
             <span className="p3-cap p3-gold">Safety check</span>
             <h1>Safety Screening</h1>
-            <p>Review the screening decision before selecting a movement protocol.</p>
+            <p>Review your safety result before opening the camera.</p>
           </div>
         </div>
         <div className="p3-panel p3-paper p3-safety-board" data-safety={safety.status}>
@@ -91,9 +94,13 @@ export function SafetyAndMovements({
               </details>
             )}
           </div>
+          {quick && <p className="p3-callout"><strong>{quick.title} · {selectedView} view</strong><br />{quick.preparation}</p>}
           <div className="p3-actions p3-step-actions">
             <button type="button" className="p3-btn" onClick={onBack}>← Edit profile</button>
-            <button type="button" className="p3-btn primary" disabled={blocked} onClick={onProceed}>Choose movement →</button>
+            <button type="button" className={quick ? 'p3-btn' : 'p3-btn primary'} disabled={blocked} onClick={onProceed}>
+              {quick ? 'Change exercise or view' : 'Choose movement →'}
+            </button>
+            {quick && <button type="button" className="p3-btn primary" onClick={onQuickCamera}>Continue to camera →</button>}
           </div>
         </div>
       </section>

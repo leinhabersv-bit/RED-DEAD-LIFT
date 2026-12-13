@@ -177,9 +177,12 @@ export function EvidenceReport({
       <div className="p3-screen-head">
         <div>
           <span className="p3-cap p3-gold">Evidence and replay</span>
-          <h1>Movement Field Dossier</h1>
+          <h1>Your results</h1>
           <p>
-            {movementName} · {result.view} view · {frames.length} retained landmark frames
+            {movementName} · {result.view} view
+            {movement === 'squat' && view === 'side' && validAngles.length > 0 &&
+              ` · ${result.reps} complete ${result.reps === 1 ? 'rep' : 'reps'} detected`}
+            {quality !== null && ` · ${quality}% tracking quality`}
           </p>
         </div>
       </div>
@@ -209,7 +212,7 @@ export function EvidenceReport({
       <div className="p3-lab-layout">
         <div className="p3-viewport p3-paper" id="p3-replay-evidence">
           <div className="p3-viewport-head">
-            <h2 className="p3-view-title"><Film size={18} aria-hidden="true" /> Landmark replay</h2>
+            <h2 className="p3-view-title"><Film size={18} aria-hidden="true" /> Movement replay</h2>
             <span className="p3-pill">
               CAMERA CAPTURE
             </span>

@@ -891,3 +891,60 @@
   background:#281e17;
   line-height:1.4;
 }
+
+/* Keep the next action visible before the camera opens. */
+.p3-root .p3-pick-first {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:12px;
+  padding:14px 18px;
+  margin:12px 0;
+  background:#2e211a;
+  color:#ffebce;
+  border:1px solid #805c40;
+  border-left:4px solid var(--gold);
+}
+.p3-root .p3-pick-first select {
+  font:700 1rem var(--body);
+  background:#fff2dc;
+  color:#302018;
+  min-height:48px;
+  width:min(100%,340px);
+  padding:8px;
+}
+.p3-root .p3-viewport[data-mode="live"][data-idle="true"] :is(.p3-stage,.p3-viewport-head) { display:none; }
+.p3-root .p3-quick-start {
+  padding:18px;
+  display:grid;
+  gap:12px;
+  background:#fff1d9;
+  color:#38271b;
+}
+.p3-root .p3-quick-start .p3-btn { font-size:1.08rem; min-height:58px; }
+.p3-root .p3-quick-start p { margin:0; line-height:1.48; }
+.p3-root .p3-tracking-info summary {
+  color:#6d2619;
+  font-weight:800;
+  padding:12px 0;
+  cursor:pointer;
+}
+@media(max-width:650px) {
+  .p3-root .p3-pick-first select { width:100%; }
+  .p3-root .p3-viewport[data-mode="live"][data-idle="true"] .p3-controls-group { grid-template-columns:minmax(0,1fr); }
+}
+@media(max-width:760px) {
+  .p3-root .p3-nav .p3-nav-rail {
+    display:grid;
+    grid-template-columns:repeat(6,minmax(0,1fr));
+    width:100%;
+    gap:1px;
+    padding:3px;
+  }
+  .p3-root .p3-nav .p3-nav-rail button { min-height:46px; padding:2px 0; letter-spacing:0; font-size:clamp(.68rem,3vw,.8rem); }
+  .p3-root .p3-nav .p3-nav-rail b { display:none; }
+  .p3-root .p3-intake .p3-screen-head { min-height:0; padding:14px; }
+  .p3-root .p3-intake .p3-screen-head :is(.p3-cap,p) { display:none; }
+  .p3-root .p3-intake .p3-screen-head h1 { margin:0; font-size:1.7rem; }
+}
