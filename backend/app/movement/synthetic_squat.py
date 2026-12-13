@@ -1,12 +1,19 @@
 """Offline synthetic squat analyzer. No routes, persistence, or live inputs."""
 
 from collections.abc import Sequence
+from dataclasses import dataclass
 
 from .evidence import (
     AbstainedEvidence, AnalysisConditions, AnalysisEvidence, CaptureBinding, MeasuredEvidence,
-    Measurement, PhaseEvent, TrackingEvidence,
+    Measurement, PhaseEvent, Side, TrackingEvidence,
 )
-from .squat_kernel import PROTOCOL, AbstainedSquat, SquatFrame, analyze_squat
+from .squat_kernel import PROTOCOL, AbstainedSquat, KneeSample, SquatFrame, analyze_squat
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class MeasuredSquatEvidence(MeasuredEvidence):
+    trace: tuple[KneeSample, ...]
+    side: Side | None
 
 
 class SyntheticSquatAnalyzer:
@@ -30,8 +37,9 @@ class SyntheticSquatAnalyzer:
             return AbstainedEvidence(conditions, result.reason)
 
         side = result.conditions.side
-        return MeasuredEvidence(
+        return MeasuredSquatEvidence(
             conditions,
+            trace=result.samples, side=side,
             measurements=(
                 Measurement("projected_knee_angle_min", result.min_angle_degrees, "degrees", "estimated", side),
                 Measurement("projected_knee_angle_max", result.max_angle_degrees, "degrees", "estimated", side),
