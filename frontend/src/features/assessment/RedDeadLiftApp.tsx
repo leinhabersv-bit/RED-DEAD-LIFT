@@ -343,7 +343,7 @@ export function RedDeadLiftApp({
           message: 'Consult a qualified clinician before resuming physical screening.',
         },
         alert: null,
-        critical_information_complete: true,
+        critical_information_complete: false,
         data_mode: 'real',
       },
       screening: null,

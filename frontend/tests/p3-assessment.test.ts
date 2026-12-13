@@ -699,3 +699,22 @@ test('V14 digest withholds a malformed repetition count',()=>{
   assert.equal(captureEvidenceDigest(result).reps,null);
   assert.deepEqual(squatObservations(result.measurements,'left'),[]);
 });
+
+
+import { evaluateFieldCase } from '../src/features/coaching/fieldCase.ts';
+test('V14 judge cases reuse measured consistency logic and withhold conclusions on missing evidence',()=>{
+  const baseline=evaluateFieldCase(0,false)!;
+  const changed=evaluateFieldCase(1,false)!;
+  const followup=evaluateFieldCase(2,false)!;
+  assert.deepEqual(baseline.observations.map(r=>r?.minimum),[88,91,94]);
+  assert.equal(baseline.change?.range,6);
+  assert.equal(changed.change?.range,16);
+  assert.equal(followup.change?.range,2);
+  assert.equal(followup.status,'symptom_hold');
+  const missing=evaluateFieldCase(1,true)!;
+  assert.deepEqual(missing.observations,[null,null,null]);
+  assert.equal(missing.change,null);
+  assert.equal(missing.status,'insufficient_evidence');
+  assert.equal(evaluateFieldCase(2,true)?.status,'symptom_hold');
+  assert.equal(evaluateFieldCase(-1,false),null);
+});

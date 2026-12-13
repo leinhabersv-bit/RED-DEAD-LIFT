@@ -177,7 +177,7 @@ export function EvidenceReport({
       </div>
 
       <section className="p3-panel p3-paper p3-post-capture" id="p3-post-capture" aria-label="Post-capture symptom check">
-        <div><span className="p4-chat-kicker">Safety comes first</span><h2>How did the capture feel?</h2><p>Did you experience new or worsening discomfort or other concerning symptoms during or after this capture? Your answer takes priority over the movement measurements. This check does not establish medical clearance.</p></div>
+        <div><span className="p4-chat-kicker">Safety comes first</span><h2>How did the capture feel?</h2><p>Did you experience new or worsening discomfort or other concerning symptoms during or after this capture? Your answer takes priority over the movement measurements. This check does not establish medical clearance.</p><p className="p4-note">For chest pain, fainting, severe difficulty breathing, new numbness or weakness, or inability to bear weight, stop and seek urgent medical evaluation. If signed in, reporting discomfort requests a server safety hold; uncertainty alone stays local.</p></div>
         {postCaptureReviewed ? <p role="status" className="p4-note">You reported no new or worsening symptoms. The local review is available; this is not clearance to exercise.</p> : <button type="button" className="p3-btn primary" onClick={()=>setPostCaptureReviewed(true)}>No new or worsening symptoms</button>}
         <div className="p3-actions"><button type="button" className="p3-btn stop" onClick={()=>onReviewStop('reported')}>Yes, stop and review safety</button><button type="button" className="p3-btn" onClick={()=>onReviewStop('uncertain')}>Not sure, pause screening</button></div>
       </section>
