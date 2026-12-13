@@ -330,3 +330,23 @@ test('V14 guidance payload only includes the complete real server reference, not
   assert.deepEqual(buildGuidanceRequest({movement:'squat',trustedReference:reference}),{safety_intake:{},language:'en',...reference});
   assert.deepEqual(buildGuidanceRequest({movement:'squat',trustedReference:{...reference,analysis_id:'local-replay'}}),{safety_intake:{},language:'en'});
 });
+
+
+import { chatTurn, speechTurn, conversationId, recoverySafety } from '../src/features/coaching/conversationRecovery.ts';
+test('recovery requests use either a verified conversation or fresh context, never both',()=>{
+  const id='c125e8bd-dcf5-4b9e-82f0-a287f7e7d1db';
+  const context={safety_intake:{pain_level:0}};
+  assert.deepEqual(chatTurn('en','why?',id,context),{language:'en',question:'why?',conversation_id:id});
+  assert.deepEqual(chatTurn('en','why?',null,context),{language:'en',question:'why?',context});
+  assert.deepEqual(speechTurn('en',id,context,false),{language:'en',category:'assessment_summary',conversation_id:id});
+  assert.deepEqual(speechTurn('es',null,context,true),{language:'es',category:'safety_message',...context});
+  assert.equal(conversationId('local-replay'),null);
+});
+test('conversation recovery does not treat missing or restrictive safety as authorization',()=>{
+  const safety={status:'eligible',allowed_movements:['squat'],restricted_movements:[]};
+  assert.equal(recoverySafety(safety,'squat').status,'ready');
+  assert.equal(recoverySafety({...safety,restricted_movements:['squat']},'squat').status,'hold');
+  assert.equal(recoverySafety({...safety,status:'urgent',escalation_message:'Urgent medical review'},'squat').message,'Urgent medical review');
+  assert.equal(recoverySafety({...safety,restricted_movements:undefined},'squat').status,'unknown');
+  assert.equal(recoverySafety({},'squat').status,'unknown');
+});

@@ -119,7 +119,8 @@
   ],
   "git": {
     "deploymentEnabled": {
-      "feat/frontier-judge-workflow-v14": false
+      "feat/frontier-judge-workflow-v14": false,
+      "feat/frontier-p2-p4-recovery": false
     }
   }
 }

@@ -8,6 +8,7 @@ from fastapi.responses import JSONResponse
 from .integrations.adaption.provider import CoachingProvider, coaching_provider_from_env
 from .integrations.elevenlabs.provider import ElevenLabsSpeech
 from .integrations.router import create_integration_router
+from .integrations.transport import ProviderStatus
 from .longitudinal.analysis import LongitudinalRules
 from .longitudinal.router import create_longitudinal_router
 from .movement.replay_review import router as replay_review_router
@@ -104,7 +105,15 @@ def create_app(
     if repository is None and app.state.supabase is None:
         app.state.repository = InMemoryUserIntelligenceRepository()
     app.state.coaching_provider = coaching_provider if coaching_provider is not None else coaching_provider_from_env()
-    app.state.speech_provider = speech_provider if speech_provider is not None else ElevenLabsSpeech.from_env()
+    if speech_provider is None:
+        speech_provider = ElevenLabsSpeech.from_env()
+        if speech_provider.status.state == "configured":
+            # Environment flags cannot enable application egress before shared admission is wired.
+            speech_provider = ElevenLabsSpeech()
+            speech_provider.status = ProviderStatus(
+                provider="elevenlabs", state="unconfigured", reason="deployment_controls_required",
+            )
+    app.state.speech_provider = speech_provider
 
     @app.exception_handler(RepositoryUnavailableError)
     def repository_unavailable(request: Request, error: RepositoryUnavailableError) -> JSONResponse:

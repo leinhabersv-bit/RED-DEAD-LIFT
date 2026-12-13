@@ -9,6 +9,7 @@ import { parseTrustedGuidanceReference,type TrustedGuidanceReference } from './p
 import type { VoiceTranscriptEntry } from '../voice/types.ts';
 import '../dashboard/dashboard.css';
 import { permitsGuidance, practiceCards, buildGuidanceRequest, buildLocalSessionSummary } from './p4Logic.ts';
+import { chatTurn, speechTurn, conversationId, recoverySafety, RECOVERY_NOTICE, type RecoveryStage } from './conversationRecovery.ts';
 
 interface BackendCoachResponse {
   summary?: string;
@@ -31,7 +32,7 @@ export interface CoachingPanelProps {
   qualityPct?: number | null;
   localEvidence?: Record<'en'|'es',string>;
   trustedReference?: TrustedGuidanceReference | null;
-  onTrustedHold?:()=>void;
+  onTrustedHold?:(message?:string)=>void;
   getToken?: TokenProvider;
 }
 
@@ -75,22 +76,30 @@ export function CoachingPanel({
   const chatRequest = useRef<AbortController | null>(null);
   const [chatSessionId, setChatSessionId] = useState<string | null>(null);
   const [chatBusy, setChatBusy] = useState(false);
+  const [recovery, setRecoveryState] = useState<RecoveryStage>('idle');
+  const recoveryRef = useRef<RecoveryStage>('idle');
+  const recoveryRequest = useRef<AbortController | null>(null);
+  const [safetyNotice, setSafetyNotice] = useState('');
+  const setRecovery = useCallback((stage: RecoveryStage) => { recoveryRef.current = stage; setRecoveryState(stage); }, []);
 
   const token = getToken?.() || null;
   const reference = useMemo(() => parseTrustedGuidanceReference(trustedReference), [trustedReference]);
   const referenceKey = reference ? reference.session_id+':'+reference.safety_decision_id+':'+reference.analysis_id : 'local';
   const visibleCoaching = responseToken === token ? coaching : null;
-  const hold = responseToken !== token || serverSafety !== 'available';
+  const hold = recovery !== 'idle' || responseToken !== token || serverSafety !== 'available';
   function applySafety(data: BackendCoachResponse) {
     const status = reference && permitsGuidance(data, movement) ? 'available' : data.safety?.status ? 'hold' : 'unknown';
     setServerSafety(status);
     setGuidanceStatus(data.decision?.status ?? 'unknown');
     setResponseToken(getToken?.() || null);
-    if(reference && (data.safety?.status==='consult'||data.safety?.status==='urgent'||(Array.isArray(data.safety?.restricted_movements)&&data.safety.restricted_movements.includes(movement))))onTrustedHold?.();
+    const notice = data.visual_safety_message || data.safety?.escalation_message || '';
+    if (notice) setSafetyNotice(notice);
+    if(data.safety?.status==='consult'||data.safety?.status==='urgent'||(Array.isArray(data.safety?.restricted_movements)&&data.safety.restricted_movements.includes(movement)))onTrustedHold?.(notice || 'Current safety restricts this movement.');
     return status;
   }
   const stopVoice = useCallback(() => {
     voiceRequest.current?.abort();
+    voiceRequest.current = null;
     audioRef.current?.pause();
     audioRef.current = null;
     speechRef.current = null;
@@ -103,10 +112,13 @@ export function CoachingPanel({
     setCoaching(null); setLoading(false); setStatusNote(''); setVoiceBusy(false);
     setTranscript([]); setChatSessionId(null); setChatBusy(false); setVoiceOptIn(false);
     setVoiceText(''); setVoiceSource(''); setServerSafety('unknown'); setResponseToken(null); setGuidanceStatus('');
+    setRecoveryState('idle'); setSafetyNotice('');
   }
   useEffect(() => () => {
     chatRequest.current?.abort();
     voiceRequest.current?.abort();
+    recoveryRequest.current?.abort(); recoveryRequest.current = null;
+    recoveryRef.current = 'idle';
     audioRef.current?.pause();
     audioRef.current = null;
     speechRef.current = null;
@@ -116,16 +128,23 @@ export function CoachingPanel({
   useEffect(() => {
     const urgent = (event: Event) => {
       if ((event as CustomEvent<{ priority?: string }>).detail?.priority !== 'urgent') return;
-      voiceRequest.current?.abort(); audioRef.current?.pause(); audioRef.current = null; speechRef.current = null; setVoiceBusy(false);
+      stopVoice();
+      chatRequest.current?.abort(); coachingRequest.current?.abort(); recoveryRequest.current?.abort(); recoveryRequest.current = null;
+      setChatBusy(false); setLoading(false); setChatSessionId(null); setTranscript([]); setCoaching(null);
+      setServerSafety('hold'); setVoiceText(''); setVoiceSource('');
+      setSafetyNotice('An urgent safety cue interrupted guidance. Review the current safety restriction before continuing.');
+      setRecovery('required');
     };
     window.addEventListener('safemove:voice-cue', urgent);
     window.addEventListener('safemove:voice-stop', stopVoice);
     const onHide = () => { if (document.hidden) stopVoice(); };
     document.addEventListener('visibilitychange', onHide);
     return () => { window.removeEventListener('safemove:voice-cue', urgent); window.removeEventListener('safemove:voice-stop', stopVoice); document.removeEventListener('visibilitychange', onHide); };
-  }, [stopVoice]);
+  }, [stopVoice, setRecovery]);
 
   const fetchCoaching = useCallback(async () => {
+    if (recoveryRef.current !== 'idle') return;
+    stopVoice(); chatRequest.current?.abort(); setChatBusy(false); setTranscript([]);
     const currentToken = getToken?.();
     coachingRequest.current?.abort();
     const controller = new AbortController();
@@ -170,7 +189,9 @@ export function CoachingPanel({
         if (!current()) return;
         const available = Boolean(reference && permitsGuidance(data, activeIds.movement));
         setServerSafety(available ? 'available' : data.safety?.status ? 'hold' : 'unknown');
-        if(reference&&(data.safety?.status==='consult'||data.safety?.status==='urgent'||(Array.isArray(data.safety?.restricted_movements)&&data.safety.restricted_movements.includes(activeIds.movement))))onTrustedHold?.();
+        const notice = data.visual_safety_message || data.safety?.escalation_message || '';
+        if (notice) setSafetyNotice(notice);
+        if(data.safety?.status==='consult'||data.safety?.status==='urgent'||(Array.isArray(data.safety?.restricted_movements)&&data.safety.restricted_movements.includes(activeIds.movement)))onTrustedHold?.(notice || 'Current safety restricts this movement.');
         setGuidanceStatus(data.decision?.status ?? 'unknown');
         setResponseToken(currentToken);
         const trustedGuidance = available && ['safe_gate', 'deterministic_fallback', 'adaption_ai'].includes(data.source ?? '');
@@ -199,7 +220,7 @@ export function CoachingPanel({
     } finally {
       if (current()) setLoading(false);
     }
-  }, [activeIds.movement, findings, getToken, language, qualityPct, reps, safetyIntake, reference, onTrustedHold]);
+  }, [activeIds.movement, findings, getToken, language, qualityPct, reps, safetyIntake, reference, onTrustedHold, stopVoice]);
 
   useEffect(() => {
     if (!token) return;
@@ -207,6 +228,36 @@ export function CoachingPanel({
     queueMicrotask(() => { if (active) void fetchCoaching(); });
     return () => { active = false; coachingRequest.current?.abort(); };
   }, [token, fetchCoaching]);
+
+  function requireRecovery() {
+    stopVoice(); chatRequest.current?.abort(); coachingRequest.current?.abort();
+    recoveryRequest.current?.abort(); recoveryRequest.current = null;
+    setChatSessionId(null); setTranscript([]); setCoaching(null); setLoading(false); setChatBusy(false);
+    setServerSafety('unknown'); setGuidanceStatus(''); setResponseToken(null);
+    setVoiceText(''); setVoiceSource(''); setVoiceOptIn(false);
+    setStatusNote(RECOVERY_NOTICE); setRecovery('required');
+  }
+
+  async function refreshRecoverySafety() {
+    const currentToken = getToken?.();
+    if (!currentToken || recoveryRef.current !== 'required' || recoveryRequest.current) return;
+    stopVoice(); setRecovery('checking');
+    const controller = new AbortController(); recoveryRequest.current = controller;
+    const current = () => recoveryRequest.current === controller && !controller.signal.aborted && getToken?.() === currentToken;
+    try {
+      const res = await fetch('/api/safety/check', {
+        method: 'POST', headers: { Authorization: 'Bearer '+currentToken, 'Content-Type': 'application/json' },
+        body: JSON.stringify(safetyIntake ?? {}), signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]),
+      });
+      if (!current()) return;
+      if (!res.ok) { setStatusNote('Safety refresh unavailable. No conversation was restarted.'); setRecovery('required'); return; }
+      const result = recoverySafety(await res.json(), movement);
+      if (!current()) return;
+      if (result.status === 'hold') { setSafetyNotice(result.message); setRecovery('required'); onTrustedHold?.(result.message); return; }
+      setStatusNote(result.message); setRecovery(result.status === 'ready' ? 'ready' : 'required');
+    } catch { if (current()) { setStatusNote('Safety refresh could not be confirmed. Try again or start fresh screening.'); setRecovery('required'); } }
+    finally { if (recoveryRequest.current === controller) recoveryRequest.current = null; }
+  }
 
   function readLocalEvidence() {
     if (!voiceOptIn || voiceBusy || loading || chatBusy) return;
@@ -232,7 +283,7 @@ export function CoachingPanel({
   }
 
   async function handleSpeak() {
-    if (!voiceOptIn || voiceBusy || loading || chatBusy) return;
+    if (!voiceOptIn || voiceBusy || loading || chatBusy || recoveryRef.current !== 'idle') return;
     const currentToken = getToken?.();
     if (!currentToken) { readLocalEvidence(); return; }
     stopVoice();
@@ -251,19 +302,20 @@ export function CoachingPanel({
         language,
         trustedReference: reference,
       });
+      const { language: _l, ...speechContext } = payload;
+      void _l;
       const res = await fetch('/api/voice/speak', {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${currentToken}`,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({
-          ...payload,
-          category: hold ? 'safety_message' : 'assessment_summary',
-        }),
+        body: JSON.stringify(speechTurn(language, chatSessionId, speechContext, hold)),
         signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]),
       });
-      if(reference&&(res.status===409||res.status===401)){onTrustedHold?.();return;}
+      if (controller.signal.aborted || voiceRequest.current !== controller || getToken?.() !== currentToken) return;
+      if (res.status === 404 && chatSessionId) { requireRecovery(); return; }
+      if(res.status===409||res.status===401){stopVoice();onTrustedHold?.('Account or safety context changed. Start a fresh safety check.');return;}
       if (res.ok) {
         const data = (await res.json()) as {
           status?: string;
@@ -271,7 +323,7 @@ export function CoachingPanel({
           audio_base64?: string | null;
           media_type?: string | null;
         } & BackendCoachResponse;
-        if (controller.signal.aborted || getToken?.() !== currentToken) return;
+        if (controller.signal.aborted || voiceRequest.current !== controller || getToken?.() !== currentToken) return;
         const safety = applySafety(data);
         if (safety !== 'available') {
           setCoaching(null);
@@ -309,7 +361,7 @@ export function CoachingPanel({
         } else { setStatusNote('Audio playback is unavailable on this device. The summary is shown as text.'); }
       } else { setVoiceSource('Account voice unavailable'); setVoiceText('The account voice service could not respond. You can read the captured evidence separately.'); setStatusNote('Voice service is unavailable. You can still read the summary.'); }
     } catch {
-      if (!controller.signal.aborted) { audioRef.current?.pause(); audioRef.current = null; setVoiceSource('Audio unavailable · text shown'); setStatusNote('Voice playback could not start. You can still read the summary.'); }
+      if (!controller.signal.aborted && voiceRequest.current === controller && getToken?.() === currentToken) { audioRef.current?.pause(); audioRef.current = null; setVoiceSource('Audio unavailable · text shown'); setStatusNote('Voice playback could not start. You can still read the summary.'); }
     } finally {
       if (voiceRequest.current === controller && !audioRef.current && !speechRef.current) setVoiceBusy(false);
     }
@@ -318,7 +370,7 @@ export function CoachingPanel({
   async function handleAskCoach(question: string) {
     const q = question.trim().slice(0,200);
     const currentToken = getToken?.();
-    if (!q || !currentToken || chatBusy || loading) return;
+    if (!q || !currentToken || chatBusy || loading || recoveryRef.current === 'required' || recoveryRef.current === 'checking') return;
     stopVoice();
     chatRequest.current?.abort();
     const controller = new AbortController();
@@ -337,9 +389,7 @@ export function CoachingPanel({
         trustedReference: reference,
       });
       void _l;
-      const body = chatSessionId
-        ? { language, question: q, conversation_id: chatSessionId }
-        : { language, question: q, context };
+      const body = chatTurn(language, q, chatSessionId, context);
       const res = await fetch('/api/voice/chat', {
         method: 'POST',
         headers: {
@@ -349,19 +399,21 @@ export function CoachingPanel({
         body: JSON.stringify(body),
         signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]),
       });
-      if (controller.signal.aborted || getToken?.() !== currentToken) return;
-      if(reference&&(res.status===409||res.status===401)){onTrustedHold?.();return;}
+      if (controller.signal.aborted || chatRequest.current !== controller || getToken?.() !== currentToken) return;
+      if (res.status === 404) { requireRecovery(); return; }
+      if(res.status===409||res.status===401){stopVoice();onTrustedHold?.('Account or safety context changed. Start a fresh safety check.');return;}
       if (res.ok) {
         const data = (await res.json()) as { conversation_id?: string; text?: string; status?: string } & BackendCoachResponse;
-        if (controller.signal.aborted || getToken?.() !== currentToken) return;
-        if (data.conversation_id) setChatSessionId(data.conversation_id);
+        if (controller.signal.aborted || chatRequest.current !== controller || getToken?.() !== currentToken) return;
+        const id = conversationId(data.conversation_id);
+        if (!id || (chatSessionId && id !== chatSessionId)) { requireRecovery(); return; }
+        setChatSessionId(id); setRecovery('idle'); setStatusNote('');
         const allowed = applySafety(data) === 'available' && data.status !== 'restricted';
         if (!allowed) { setCoaching(null); stopVoice(); }
         const text = allowed ? data.text || 'No response returned.' : data.visual_safety_message || data.safety?.escalation_message || 'Personalized guidance paused. Review the current safety decision.';
         setTranscript(prev => [...prev, entry('assistant', text, allowed ? 'Account coaching' : 'Safety response')]);
       } else {
-        if (res.status === 404) { setChatSessionId(null); setTranscript(prev => [...prev, entry('system', 'Conversation expired or is no longer available. Ask again to start a fresh session.', 'Service status')]); }
-        else setTranscript(prev => [...prev, entry('system', res.status === 401 ? 'Sign in again to continue.' : 'Coach chat is temporarily unavailable.', 'Service status')]);
+        setTranscript(prev => [...prev, entry('system', 'Coach chat is temporarily unavailable. No automatic retry was sent.', 'Service status')]);
       }
     } catch {
       if (!controller.signal.aborted && getToken?.() === currentToken) setTranscript(prev => [...prev, entry('system', 'Unable to reach coach chat.', 'Service status')]);
@@ -398,6 +450,8 @@ export function CoachingPanel({
           {loading && <p className="p4-empty" role="status">Loading your coaching guidance…</p>}
           {statusNote && <p className="p3-callout" role="status">{statusNote}</p>}
           {guidanceStatus === 'insufficient_evidence' && <p className="p4-empty">No trusted assessment evidence is available for personalized exercise recommendations.</p>}
+          {safetyNotice && <p className="p3-callout" role="status">{safetyNotice}</p>}
+          {recovery !== 'idle' && <section className="p4-section" aria-label="Conversation recovery"><h3>Reconnect coaching</h3><p>Old answers and audio are cleared. If symptoms have changed, stop and start a fresh screening rather than reconnecting.</p>{recovery === 'ready' ? <p role="status">Safety refreshed. Ask a new question below. Movement audio stays off until the new response is received.</p> : <button type="button" className="p3-btn" disabled={recovery==='checking'} onClick={()=>void refreshRecoverySafety()}>{recovery==='checking'?'Checking current safety…':'Refresh current safety'}</button>}</section>}
           {hold && !loading && <p className="p4-note">Safety guidance only until the current server decision permits this movement.</p>}
           {visibleCoaching && <section className="p4-section">
             <h3>{visibleCoaching.title}</h3><p>{visibleCoaching.body}</p>
@@ -412,9 +466,9 @@ export function CoachingPanel({
               </details>)}
             </div>}
           </section>}
-          <button type="button" className="p3-btn p4-refresh" disabled={loading || chatBusy || voiceBusy} onClick={() => { void fetchCoaching(); }}>Refresh coaching</button>
+          <button type="button" className="p3-btn p4-refresh" disabled={loading || chatBusy || voiceBusy || recovery !== 'idle'} onClick={() => { void fetchCoaching(); }}>Refresh coaching</button>
         </>}
-        {token && <AdaptivePracticePanel movement={movement} safetyIntake={safetyIntake} language={language} getToken={getToken} reference={trustedReference} contextId={sessionId} busy={loading||chatBusy||voiceBusy} safetyAvailable={!hold} onHold={()=>{setServerSafety('hold');setCoaching(null);stopVoice();chatRequest.current?.abort();setChatBusy(false);onTrustedHold?.();}} />}
+        {token && recovery === 'idle' && <AdaptivePracticePanel movement={movement} safetyIntake={safetyIntake} language={language} getToken={getToken} reference={trustedReference} contextId={sessionId} busy={loading||chatBusy||voiceBusy} safetyAvailable={!hold} onHold={()=>{setServerSafety('hold');setCoaching(null);stopVoice();chatRequest.current?.abort();setChatBusy(false);onTrustedHold?.();}} />}
         {localEvidence && <section className="p4-section"><h3>Captured evidence</h3><p>{localEvidence[language]}</p><p className="p4-note">A factual replay summary, separate from AI recommendations or safety authorization.</p></section>}
         <section className="p4-section p4-voice" aria-label="Audio controls">
           <div className="p4-section-head"><h3><Volume2 size={18} aria-hidden="true" /> Spoken guidance</h3>
@@ -422,7 +476,7 @@ export function CoachingPanel({
           </div>
           <label className="p3-check"><input type="checkbox" checked={voiceOptIn} onChange={event => { setVoiceOptIn(event.target.checked); if (!event.target.checked) stopVoice(); }} /> Enable spoken guidance</label>
           <div className="p4-actions">
-            <button type="button" className="p3-btn primary" disabled={!voiceOptIn || voiceBusy || loading || chatBusy} onClick={() => { void handleSpeak(); }}><Volume2 size={16} aria-hidden="true" /> {voiceBusy ? 'Audio in progress…' : token ? 'Listen to account guidance' : 'Read captured evidence'}</button>
+            <button type="button" className="p3-btn primary" disabled={!voiceOptIn || voiceBusy || loading || chatBusy || recovery !== 'idle'} onClick={() => { void handleSpeak(); }}><Volume2 size={16} aria-hidden="true" /> {voiceBusy ? 'Audio in progress…' : token ? 'Listen to account guidance' : 'Read captured evidence'}</button>
             {token && localEvidence && <button type="button" className="p3-btn" disabled={!voiceOptIn || voiceBusy || loading || chatBusy} onClick={readLocalEvidence}>Read captured evidence</button>}
             <button type="button" className="p3-btn" disabled={!voiceBusy} onClick={stopVoice}><Square size={14} aria-hidden="true" /> Stop audio</button>
           </div>
@@ -432,7 +486,7 @@ export function CoachingPanel({
         </section>
         {token && <div className="sm-dash sm-dash--embedded p4-live-surface">
           <AssistantChatPanel transcript={transcript} conversationId={chatSessionId}
-            sending={chatBusy || loading} disabledForHold={hold} onSendPrompt={question => void handleAskCoach(question)} />
+            sending={chatBusy || loading} recoveryLocked={recovery==='required'||recovery==='checking'} disabledForHold={hold} onSendPrompt={question => void handleAskCoach(question)} />
         </div>}
       </div>
     </section>

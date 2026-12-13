@@ -44,6 +44,11 @@ export function ServiceReadiness() {
       if (!integrations || typeof integrations !== 'object' || Array.isArray(integrations))
         return 'Not confirmed';
       const state = (integrations as Record<string, unknown>)[key];
+      const providerStatus=info?.provider_status;
+      if(providerStatus && typeof providerStatus==='object' && !Array.isArray(providerStatus)) {
+        const detail=(providerStatus as Record<string,unknown>)[key];
+        if(detail && typeof detail==='object' && (detail as Record<string,unknown>).reason==='deployment_controls_required') return 'Live access gated';
+      }
       if (state === 'available') return 'Available';
       if (state === 'degraded') return 'Limited service';
       return state === 'configured'

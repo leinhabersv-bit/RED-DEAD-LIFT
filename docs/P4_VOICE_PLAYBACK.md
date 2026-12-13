@@ -22,16 +22,16 @@ Use one playback controller per signed-in UI. Capture the owner, route, conversa
 
 ## Restricted ElevenLabs smoke
 
-1. Get P5 or the account owner's approval for the exact voice ID, model ID, TTS access, English and Spanish coverage, voice rights, retention, and two billable requests. Use an isolated development runner and a scoped credential. ElevenLabs documents model capabilities and limits on zero retention. [Models](https://elevenlabs.io/docs/api-reference/models/list) · [Create speech](https://elevenlabs.io/docs/api-reference/text-to-speech/convert)
+1. Get the account owner's separate approval for one billable request, the exact voice and model, TTS access, the selected locale, rights, retention, and the credit cap. Use an isolated development runner and a scoped credential. [Models](https://elevenlabs.io/docs/api-reference/models/list) · [Create speech](https://elevenlabs.io/docs/api-reference/text-to-speech/convert)
 2. From the repo root run `.venv/Scripts/python.exe -m backend.scripts.smoke_elevenlabs`. It uses the real application route with a disposable repository and checks the two fixed synthetic messages with provider traffic disabled.
-3. Once approved, set `SAFEMOVE_ENV=development`, `SAFEMOVE_ENABLE_MOCK=0`, `ELEVENLABS_ENABLED=1`, the approved `ELEVENLABS_VOICE_ID` and `ELEVENLABS_MODEL_ID`, and the scoped `ELEVENLABS_API_KEY` in the isolated process. From the same repo root, run the command below. Use a new directory under a private location outside version control. The runner verifies the exact IDs, sends one request per locale through `/api/voice/speak`, and stops on the first failure. No assessment identifying data or free-form text is sent.
+3. Once approved, set `SAFEMOVE_ENV=development`, `SAFEMOVE_ENABLE_MOCK=0`, `ELEVENLABS_ENABLED=1`, the approved `ELEVENLABS_VOICE_ID` and `ELEVENLABS_MODEL_ID`, and the scoped `ELEVENLABS_API_KEY` in the isolated process. Run the command below with the approved locale and a pre-existing private receipt directory outside version control. The runner reserves the approval before sending one fixed synthetic message through `/api/voice/speak`.
 
    ```powershell
-   .venv/Scripts/python.exe -m backend.scripts.smoke_elevenlabs --live --voice '<approved-voice-id>' --model '<approved-model-id>' --output '<new-private-directory>'
+   .venv/Scripts/python.exe -m backend.scripts.smoke_elevenlabs --live --voice '<approved-voice-id>' --model '<approved-model-id>' --locale en --approval '<approval-id>' --receipts '<private-receipt-directory>'
    ```
 
-4. Listen to `en.mp3` and `es.mp3`. Compare against the exact English and Spanish text in the smoke runner. Check that every sentence is audible, the language and pronunciation match, and playback stops cleanly. Record the test outcome and apply the agreed retention to the audio files. If a request fails, record its reason and reconcile usage before a further run.
+4. Listen to the one private MP3 and compare it with the exact text for the selected locale. Check audibility and pronunciation. Record sanitized HTTP outcome, attempts, latency, and approved billing evidence. Apply the agreed retention to the audio file. Preserve the receipt and reconcile usage after a failure or ambiguous result.
 
 ## Deployment behavior
 
-Conversation state and P5 provider admission are worker-local. The backend suite uses independent app instances over one repository to emulate worker routing and replacement. Confirm the same behavior on the agreed deployment target. Deploy without shared conversation storage when starting a new conversation after a boundary is acceptable.
+Conversation state is worker-local. The backend suite uses independent app instances over one repository to emulate worker routing and replacement. See the [provider validation record](OPTIONAL_PROVIDER_VALIDATION.md) for the proposed demo policy and the frontend recovery acceptance test. P2 and P4 sign-off is pending.

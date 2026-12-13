@@ -1,6 +1,6 @@
 # SafeMove external AI integration
 
-P2 exposes coaching explanations, optional speech, and restricted English and Spanish coaching chat. The default configuration uses the labelled Adaption mock and text-only voice fallback. Adaption documentation was checked on December 12, 2026. The [P2 Adaption acceptance audit](P2_ADAPTION_ACCEPTANCE.md) contains the current deployment gate and the two live verification procedures.
+P2 exposes coaching explanations, optional speech, and restricted English and Spanish coaching chat. The default configuration uses the labelled Adaption mock and text-only voice fallback. The [provider validation record](OPTIONAL_PROVIDER_VALIDATION.md) covers the current deployment gate, evidence, and separate approvals.
 
 ## Verified provider documentation
 
@@ -47,9 +47,9 @@ Chat keeps the starting guidance context and previous evaluation and rechecks th
 
 1. Copy the root `.env.example` to an ignored `.env` for local use, or set the values in the backend secret store. For synthetic mode set `SAFEMOVE_ENV=development` and `SAFEMOVE_ENABLE_MOCK=1` alongside `ADAPTION_MODE=mock`. Start from `backend` with `python -m uvicorn app.main:app --host 127.0.0.1 --env-file ../.env` for local use. Configure Supabase authentication for shared environments.
 2. Keep application Adaption traffic disabled for this phase. Run the catalog and synthetic inference procedures in separate explicitly approved processes from the [P2 audit](P2_ADAPTION_ACCEPTANCE.md).
-3. Set `ELEVENLABS_ENABLED=1` only for an approved environment outside mock mode. Configure `ELEVENLABS_API_KEY` with text-to-speech access and set the exact approved `ELEVENLABS_VOICE_ID` and `ELEVENLABS_MODEL_ID`. The request deadline defaults to five seconds. P5's worker-local controls bound concurrency and volume, suppress duplicate synthesis of the same owner/context/category/locale/copy for 15 minutes, and open a circuit after provider failures. Each billable operation makes at most one POST. Set `ELEVENLABS_ZERO_RETENTION=true` only when the account has access to the provider's enterprise option. [ElevenLabs authentication](https://elevenlabs.io/docs/api-reference/authentication) · [ElevenLabs model list](https://elevenlabs.io/docs/api-reference/models/list)
+3. Keep ElevenLabs application traffic disabled. An isolated, approved runner can use `ELEVENLABS_ENABLED=1` with text-to-speech access and the exact approved `ELEVENLABS_VOICE_ID` and `ELEVENLABS_MODEL_ID`. The request deadline defaults to five seconds. Worker-local controls suppress duplicate synthesis for 15 minutes and open a circuit after provider failures. Each billable operation makes at most one POST. Set `ELEVENLABS_ZERO_RETENTION=true` only when the account has the applicable enterprise entitlement. [ElevenLabs authentication](https://elevenlabs.io/docs/api-reference/authentication) · [ElevenLabs model list](https://elevenlabs.io/docs/api-reference/models/list)
 4. Gate provider egress on the applicable approval. Adaption receives locale, task, movement type, and the allowlisted finding and practice codes. ElevenLabs receives server-rendered text and synthesis configuration. Confirm account retention and logging separately.
-5. Use the two-message synthetic smoke procedure after the voice, model, and access are approved. All four categories can be verified offline in both locales. [P4 playback and live verification](P4_VOICE_PLAYBACK.md)
+5. A separately approved synthetic smoke sends one fixed message in one approved locale. All four categories can be verified offline in both locales. [P4 playback and live verification](P4_VOICE_PLAYBACK.md)
 
 ```json
 {

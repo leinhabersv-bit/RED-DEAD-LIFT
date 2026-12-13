@@ -69,7 +69,8 @@ export function EvidenceReport({
   const [trustedReceiptState,setTrustedReceiptState]=useState<{receipt:TrustedReceipt;token:string}|null>(null);
   const trustedReceipt=trustedReceiptState?.token===getToken?.()?trustedReceiptState?.receipt??null:null;
   const [trustedHold,setTrustedHold]=useState(false);
-  const holdGuidance = useCallback(() => setTrustedHold(true), []);
+  const [holdMessage,setHoldMessage]=useState('');
+  const holdGuidance = useCallback((message?:string) => { setTrustedHold(true); if(message)setHoldMessage(message); }, []);
   const approvedReference=trustedReceipt?.status==='measured'&&!trustedReceipt.hold&&!trustedHold?result.trustedReference:null;
   const [playing, setPlaying] = useState(false);
   const [replayNotice, setReplayNotice] = useState('');
@@ -462,7 +463,7 @@ export function EvidenceReport({
         <h2>Coaching &amp; progress</h2>
         <p>Review your session or listen to a summary. Personalized plans require a verified account assessment.</p>
       </div>
-      {trustedHold ? <section className="p3-panel p3-paper"><p className="p3-callout danger">Server safety or evidence context changed. Coaching and practice are paused.</p><button type="button" className="p3-btn" onClick={onReassess}>Start fresh screening</button></section> : !postCaptureReviewed ? <section className="p3-panel p3-paper"><p>Complete the post-capture symptom check before opening guidance or practice logging.</p><button type="button" className="p3-btn" onClick={()=>document.getElementById('p3-post-capture')?.scrollIntoView({block:'start'})}>Review symptoms</button></section> : <div className={getToken?.() ? "p4-review-grid" : "p4-review-grid guest"}>
+      {trustedHold ? <section className="p3-panel p3-paper"><p className="p3-callout danger" role="alert">{holdMessage || 'Server safety or evidence context changed. Coaching and practice are paused.'}</p><button type="button" className="p3-btn" onClick={onReassess}>Start fresh screening</button></section> : !postCaptureReviewed ? <section className="p3-panel p3-paper"><p>Complete the post-capture symptom check before opening guidance or practice logging.</p><button type="button" className="p3-btn" onClick={()=>document.getElementById('p3-post-capture')?.scrollIntoView({block:'start'})}>Review symptoms</button></section> : <div className={getToken?.() ? "p4-review-grid" : "p4-review-grid guest"}>
           <CoachingPanel
             assessmentId={assessmentId}
             sessionId={sessionId}
