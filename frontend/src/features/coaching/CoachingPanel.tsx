@@ -5,7 +5,7 @@ import type { TokenProvider } from '../assessment/p3Api.ts';
 import type { LocalFinding } from '../assessment/p3Types.ts';
 import { AssistantChatPanel } from '../voice/components/AssistantChatPanel.tsx';
 import { AdaptivePracticePanel } from './components/AdaptivePracticePanel.tsx';
-import type { TrustedGuidanceReference } from './practicePlan.ts';
+import { parseTrustedGuidanceReference,type TrustedGuidanceReference } from './practicePlan.ts';
 import type { VoiceTranscriptEntry } from '../voice/types.ts';
 import '../dashboard/dashboard.css';
 import { permitsGuidance, practiceCards, buildGuidanceRequest, buildLocalSessionSummary } from './p4Logic.ts';
@@ -75,10 +75,12 @@ export function CoachingPanel({
   const [chatBusy, setChatBusy] = useState(false);
 
   const token = getToken?.() || null;
+  const reference = parseTrustedGuidanceReference(trustedReference);
+  const referenceKey = reference ? reference.session_id+':'+reference.safety_decision_id+':'+reference.analysis_id : 'local';
   const visibleCoaching = responseToken === token ? coaching : null;
   const hold = responseToken !== token || serverSafety !== 'available';
   function applySafety(data: BackendCoachResponse) {
-    const status = permitsGuidance(data, movement) ? 'available' : data.safety?.status ? 'hold' : 'unknown';
+    const status = reference && permitsGuidance(data, movement) ? 'available' : data.safety?.status ? 'hold' : 'unknown';
     setServerSafety(status);
     setGuidanceStatus(data.decision?.status ?? 'unknown');
     setResponseToken(getToken?.() || null);
@@ -92,9 +94,9 @@ export function CoachingPanel({
     if ('speechSynthesis' in window) window.speechSynthesis.cancel();
     setVoiceBusy(false);
   }, []);
-  const [context, setContext] = useState({ token, language, sessionId });
-  if (context.token !== token || context.language !== language || context.sessionId !== sessionId) {
-    setContext({ token, language, sessionId });
+  const [context, setContext] = useState({ token, language, sessionId, referenceKey });
+  if (context.token !== token || context.language !== language || context.sessionId !== sessionId || context.referenceKey !== referenceKey) {
+    setContext({ token, language, sessionId, referenceKey });
     setCoaching(null); setLoading(false); setStatusNote(''); setVoiceBusy(false);
     setTranscript([]); setChatSessionId(null); setChatBusy(false); setVoiceOptIn(false);
     setVoiceText(''); setVoiceSource(''); setServerSafety('unknown'); setResponseToken(null); setGuidanceStatus('');
@@ -106,7 +108,7 @@ export function CoachingPanel({
     audioRef.current = null;
     speechRef.current = null;
     window.speechSynthesis?.cancel();
-  }, [token, language, sessionId]);
+  }, [token, language, sessionId, referenceKey]);
 
   useEffect(() => {
     const urgent = (event: Event) => {
@@ -151,6 +153,7 @@ export function CoachingPanel({
       findings,
       safetyIntake,
       language,
+      trustedReference: reference,
     });
 
     try {
@@ -161,7 +164,7 @@ export function CoachingPanel({
       if (res.ok) {
         const data = (await res.json()) as BackendCoachResponse;
         if (!current()) return;
-        const available = permitsGuidance(data, activeIds.movement);
+        const available = Boolean(reference && permitsGuidance(data, activeIds.movement));
         setServerSafety(available ? 'available' : data.safety?.status ? 'hold' : 'unknown');
         setGuidanceStatus(data.decision?.status ?? 'unknown');
         setResponseToken(currentToken);
@@ -175,7 +178,7 @@ export function CoachingPanel({
             'No assessment-specific guidance is available.',
           safetyNote: data.visual_safety_message || data.safety?.escalation_message || '',
           explanations: trustedGuidance ? (data.explanations ?? []).map((e) => e.text) : [],
-          recommendations: practiceCards(data, activeIds.movement),
+          recommendations: trustedGuidance ? practiceCards(data, activeIds.movement) : [],
         });
       } else {
         setStatusNote(
@@ -191,7 +194,7 @@ export function CoachingPanel({
     } finally {
       if (current()) setLoading(false);
     }
-  }, [activeIds.movement, findings, getToken, language, qualityPct, reps, safetyIntake]);
+  }, [activeIds.movement, findings, getToken, language, qualityPct, reps, safetyIntake, trustedReference]);
 
   useEffect(() => {
     if (!token) return;
@@ -241,6 +244,7 @@ export function CoachingPanel({
         findings,
         safetyIntake,
         language,
+        trustedReference: reference,
       });
       const res = await fetch('/api/voice/speak', {
         method: 'POST',
@@ -322,6 +326,7 @@ export function CoachingPanel({
         findings,
         safetyIntake,
         language,
+        trustedReference: reference,
       });
       void _l;
       const body = chatSessionId
@@ -400,7 +405,7 @@ export function CoachingPanel({
           </section>}
           <button type="button" className="p3-btn p4-refresh" disabled={loading || chatBusy || voiceBusy} onClick={() => { void fetchCoaching(); }}>Refresh coaching</button>
         </>}
-        <AdaptivePracticePanel movement={movement} safetyIntake={safetyIntake} language={language} getToken={getToken} reference={trustedReference} contextId={sessionId} busy={loading||chatBusy||voiceBusy} onHold={()=>{setServerSafety('hold');setCoaching(null);stopVoice();chatRequest.current?.abort();setChatBusy(false);}} />
+        <AdaptivePracticePanel movement={movement} safetyIntake={safetyIntake} language={language} getToken={getToken} reference={trustedReference} contextId={sessionId} busy={loading||chatBusy||voiceBusy} safetyAvailable={!hold} onHold={()=>{setServerSafety('hold');setCoaching(null);stopVoice();chatRequest.current?.abort();setChatBusy(false);}} />
         {localEvidence && <section className="p4-section"><h3>Captured evidence</h3><p>{localEvidence[language]}</p><p className="p4-note">A factual replay summary, separate from AI recommendations or safety authorization.</p></section>}
         <section className="p4-section p4-voice" aria-label="Audio controls">
           <div className="p4-section-head"><h3><Volume2 size={18} aria-hidden="true" /> Spoken guidance</h3>

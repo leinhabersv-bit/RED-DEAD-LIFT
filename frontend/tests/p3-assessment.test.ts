@@ -731,3 +731,26 @@ test('V14 metric explorer preserves gaps, original timestamps and exact extrema'
   assert.equal(measurementTrace(input.samples,'right_knee_degrees',180),null);
   assert.equal(measurementTrace([...input.samples].reverse(),'left_knee_degrees',180),null);
 });
+
+import { parseCompletionReceipt,parseForecastResponse,parseTrustedGuidanceReference } from '../src/features/assessment/trustedAssessment.ts';
+test('V14 receipt validation requires matched IDs, real movement and a current alert snapshot',()=>{
+  const ref=parseTrustedGuidanceReference({session_id:'c125e8bd-dcf5-4b9e-82f0-a287f7e7d1db',safety_decision_id:'882ba403-b711-4c25-8f21-235da4c673ab',analysis_id:'b51cd283-af92-4c9c-8bdc-11409c60d0d4',data_mode:'real'})!;
+  const reportId='caae9726-4a37-4e4c-9a42-2ce9bfa3b22b';
+  const raw={report_id:reportId,assessment:{report_id:reportId,session_id:ref.session_id,analysis_id:ref.analysis_id,completed_at:'2026-12-13T00:00:00Z',observation_status:'measured',safety_status:'eligible',allowed_movements:['squat'],movements:[{movement:'squat',data_mode:'real',score:70,confidence:.9,joint_metrics:[]}]},comparisons:[],alerts:{alerts:[],current_alert_ids:[],highest_current_severity:null},dual_verification:{movement_improved_with_symptom_alert:false}};
+  assert.equal(parseCompletionReceipt(raw,ref,'squat')?.score,70);
+  assert.equal(parseCompletionReceipt({...raw,assessment:{...raw.assessment,session_id:ref.analysis_id}},ref,'squat'),null);
+  assert.equal(parseCompletionReceipt({...raw,assessment:{...raw.assessment,observation_status:'abstained'}},ref,'squat'),null);
+  assert.equal(parseCompletionReceipt({...raw,dual_verification:{movement_improved_with_symptom_alert:true}},ref,'squat')?.hold,true);
+  assert.equal(parseCompletionReceipt({...raw,alerts:{}},ref,'squat'),null);
+  assert.equal(parseCompletionReceipt(raw,ref,'lunge'),null);
+});
+test('V14 forecast parser separates predicted results from observed values and abstentions',()=>{
+  const ref=parseTrustedGuidanceReference({session_id:'c125e8bd-dcf5-4b9e-82f0-a287f7e7d1db',safety_decision_id:'882ba403-b711-4c25-8f21-235da4c673ab',analysis_id:'b51cd283-af92-4c9c-8bdc-11409c60d0d4',data_mode:'real'})!;
+  const angle={joint:'knee',side:'left',angle_degrees:95,confidence:.8,origin:'predicted'};
+  const raw={session_id:ref.session_id,movement:'squat',prediction_id:'caae9726-4a37-4e4c-9a42-2ce9bfa3b22b',generated_at:'2026-12-13T00:00:00Z',outcome:'predicted',horizon_ms:1000,data_mode:'real',confidence:.85,points:[{offset_ms:500,joint_angles:[angle],confidence:.85,origin:'predicted'}],deterioration:null};
+  assert.equal(parseForecastResponse(raw,ref,'squat',1000)?.status,'predicted');
+  assert.equal(parseForecastResponse({...raw,data_mode:'synthetic'},ref,'squat',1000),null);
+  assert.equal(parseForecastResponse({...raw,points:[{...raw.points[0],offset_ms:1100}]},ref,'squat',1000),null);
+  assert.equal(parseForecastResponse({...raw,points:[{...raw.points[0],joint_angles:[{...angle,origin:'estimated'}]}]},ref,'squat',1000),null);
+  assert.equal(parseForecastResponse({...raw,outcome:'abstained',reason:'Insufficient evidence',confidence:null},ref,'squat',1000)?.status,'abstained');
+});

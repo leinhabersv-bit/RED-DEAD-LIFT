@@ -14,6 +14,8 @@ import { RepetitionEvidence } from './RepetitionEvidence.tsx';
 import { LocalGhostComparison } from '../coaching/components/LocalGhostComparison.tsx';
 import type { LocalBaseline } from './localComparison.ts';
 import { MetricEvidenceExplorer } from './MetricEvidenceExplorer.tsx';
+import { TrustedAssessmentPanel } from './TrustedAssessmentPanel.tsx';
+import type { TrustedReceipt } from './trustedAssessment.ts';
 import { captureEvidenceDigest, printableCaptureEvidence, spokenCaptureEvidence } from './captureEvidenceDigest.ts';
 
 const SKELETON_LINKS: Array<[number, number]> = [
@@ -64,6 +66,9 @@ export function EvidenceReport({
 }: EvidenceReportProps) {
   const [index, setIndex] = useState(0);
   const [postCaptureReviewed,setPostCaptureReviewed]=useState(false);
+  const [trustedReceipt,setTrustedReceipt]=useState<TrustedReceipt|null>(null);
+  const [trustedHold,setTrustedHold]=useState(false);
+  const approvedReference=trustedReceipt?.status==='measured'&&!trustedReceipt.hold&&!trustedHold?result.trustedReference:null;
   const [playing, setPlaying] = useState(false);
   const [replayNotice, setReplayNotice] = useState('');
   const [handoffNotice, setHandoffNotice] = useState('');
@@ -427,14 +432,15 @@ export function EvidenceReport({
       <MetricEvidenceExplorer samples={measurements.samples} activeMs={frame?.timestamp_ms} onJump={jumpToTimestamp}/>
       {movement === 'squat' && view === 'side' && <div className="p3-judge-grid p3-live-evidence-grid">
         <RepetitionEvidence result={result} onJump={jumpToTimestamp} />
-        {postCaptureReviewed ? <LocalGhostComparison key={sessionId} result={result} baseline={baseline} onBaseline={onKeepBaseline} onClear={onClearBaseline} onJump={jumpToTimestamp} /> : <section className="p3-panel p3-paper"><h2>Ghost-Fit comparison</h2><p>Complete the post-capture symptom check before comparing or retaining a baseline.</p><button type="button" className="p3-btn" onClick={()=>document.getElementById('p3-post-capture')?.scrollIntoView({block:'start'})}>Review symptoms</button></section>}
+        {postCaptureReviewed && !trustedHold ? <LocalGhostComparison key={sessionId} result={result} baseline={baseline} onBaseline={onKeepBaseline} onClear={onClearBaseline} onJump={jumpToTimestamp} /> : <section className="p3-panel p3-paper"><h2>Ghost-Fit comparison</h2><p>Complete the post-capture symptom check before comparing or retaining a baseline.</p><button type="button" className="p3-btn" onClick={()=>document.getElementById('p3-post-capture')?.scrollIntoView({block:'start'})}>Review symptoms</button></section>}
       </div>}
+      <TrustedAssessmentPanel reference={result.trustedReference} movement={movement} reviewed={postCaptureReviewed} getToken={getToken} onReceipt={setTrustedReceipt} held={trustedHold} onHold={()=>setTrustedHold(true)}/>
       <div className="p4-review-heading">
         <span className="p3-cap">After the assessment</span>
         <h2>Coaching &amp; progress</h2>
         <p>Account guidance and saved history are separate from the temporary camera evidence above. A local replay does not authorize personalized exercise recommendations.</p>
       </div>
-      {!postCaptureReviewed ? <section className="p3-panel p3-paper"><p>Complete the post-capture symptom check before opening guidance or practice logging.</p><button type="button" className="p3-btn" onClick={()=>document.getElementById('p3-post-capture')?.scrollIntoView({block:'start'})}>Review symptoms</button></section> : <div className="p4-review-grid">
+      {trustedHold ? <section className="p3-panel p3-paper"><p className="p3-callout danger">Server safety or evidence context changed. Coaching and practice are paused.</p><button type="button" className="p3-btn" onClick={onReassess}>Start fresh screening</button></section> : !postCaptureReviewed ? <section className="p3-panel p3-paper"><p>Complete the post-capture symptom check before opening guidance or practice logging.</p><button type="button" className="p3-btn" onClick={()=>document.getElementById('p3-post-capture')?.scrollIntoView({block:'start'})}>Review symptoms</button></section> : <div className="p4-review-grid">
           <CoachingPanel
             assessmentId={assessmentId}
             sessionId={sessionId}
@@ -444,10 +450,12 @@ export function EvidenceReport({
             reps={result.reps}
             qualityPct={quality}
             localEvidence={readout}
+            trustedReference={approvedReference}
             getToken={getToken}
           />
 
           <ProgressPanel
+            key={trustedReceipt?.reportId??sessionId}
             assessmentId={assessmentId}
             sessionId={sessionId}
             movement={movement}

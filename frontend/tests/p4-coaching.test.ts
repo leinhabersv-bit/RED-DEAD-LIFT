@@ -322,3 +322,9 @@ test('V14 practice plan accepts complete server guidance only with trusted real 
   assert.equal(parseTrustedGuidanceReference({...reference,session_id:'p3-local'}),null);
   assert.equal(parsePracticePlan({...envelope,decision:{...envelope.decision,status:'insufficient_evidence'},plan:null},'squat',null).status,'insufficient_evidence');
 });
+
+test('V14 guidance payload only includes the complete real server reference, not local IDs',()=>{
+  const reference=parseTrustedGuidanceReference({session_id:'c125e8bd-dcf5-4b9e-82f0-a287f7e7d1db',safety_decision_id:'882ba403-b711-4c25-8f21-235da4c673ab',analysis_id:'b51cd283-af92-4c9c-8bdc-11409c60d0d4',data_mode:'real'})!;
+  assert.deepEqual(buildGuidanceRequest({movement:'squat',trustedReference:reference}),{safety_intake:{},language:'en',...reference});
+  assert.deepEqual(buildGuidanceRequest({movement:'squat',trustedReference:{...reference,analysis_id:'local-replay'}}),{safety_intake:{},language:'en'});
+});

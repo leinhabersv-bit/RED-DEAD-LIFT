@@ -95,6 +95,8 @@ export interface AssessmentBundle {
 }
 
 export interface CompletedAssessment {
+  /** Only populated by a future verified, owner-bound capture producer. Public replay must leave this absent. */
+  trustedReference?: import('./trustedAssessment.ts').TrustedGuidanceReference;
   movement: Movement;
   view: LocalView;
   reps: number;

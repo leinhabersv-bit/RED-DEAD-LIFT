@@ -1,17 +1,11 @@
 import type { Movement } from '../../types/contracts.ts';
 import { permitsGuidance } from './p4Logic.ts';
+import { parseTrustedGuidanceReference,type TrustedGuidanceReference } from '../assessment/trustedAssessment.ts';
+export { parseTrustedGuidanceReference,type TrustedGuidanceReference } from '../assessment/trustedAssessment.ts';
 
-const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const object=(v:unknown):Record<string,unknown>|null=>v!==null&&typeof v==='object'&&!Array.isArray(v)?v as Record<string,unknown>:null;
 const text=(v:unknown):v is string=>typeof v==='string'&&v.trim().length>0&&v.length<=3000;
 const list=(v:unknown):v is string[]=>Array.isArray(v)&&v.length>0&&v.length<=50&&v.every(text);
-/** Only pass a reference supplied by a future owner-bound capture producer, never a local replay ID. */
-export type TrustedGuidanceReference={session_id:string;safety_decision_id:string;analysis_id:string;data_mode:'real'};
-export function parseTrustedGuidanceReference(value:unknown):TrustedGuidanceReference|null {
-  const v=object(value);
-  if(!v||v.data_mode!=='real'||![v.session_id,v.safety_decision_id,v.analysis_id].every(x=>typeof x==='string'&&UUID.test(x)))return null;
-  return {session_id:v.session_id as string,safety_decision_id:v.safety_decision_id as string,analysis_id:v.analysis_id as string,data_mode:'real'};
-}
 export type ApprovedActivity={id:string;name:string;objective:string;instructions:string[];amount:string;rest:string;progression:string[];restrictions:string[];findingCodes:string[]};
 export type PlanView={status:'available'|'blocked'|'insufficient_evidence'|'no_matching_practice'|'unverified';message:string;reason:string|null;activities:ApprovedActivity[]};
 const withheld=(message:string):PlanView=>({status:'unverified',message,reason:null,activities:[]});

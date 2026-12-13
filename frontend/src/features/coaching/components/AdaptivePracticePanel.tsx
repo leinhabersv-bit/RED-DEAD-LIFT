@@ -4,8 +4,8 @@ import type { Movement } from '../../../types/contracts.ts';
 import type { TokenProvider } from '../../assessment/p3Api.ts';
 import { parsePracticePlan,parseTrustedGuidanceReference,type TrustedGuidanceReference,type PlanView } from '../practicePlan.ts';
 
-export function AdaptivePracticePanel({movement,safetyIntake,language,getToken,reference,contextId,onHold,busy}:{
-  movement:Movement;safetyIntake?:Record<string,unknown>;language:'en'|'es';getToken?:TokenProvider;reference?:TrustedGuidanceReference|null;contextId:string;onHold:()=>void;busy:boolean;
+export function AdaptivePracticePanel({movement,safetyIntake,language,getToken,reference,contextId,onHold,busy,safetyAvailable}:{
+  movement:Movement;safetyIntake?:Record<string,unknown>;language:'en'|'es';getToken?:TokenProvider;reference?:TrustedGuidanceReference|null;contextId:string;onHold:()=>void;busy:boolean;safetyAvailable:boolean;
 }) {
   const token=getToken?.()||null;
   const [result,setResult]=useState<PlanView|null>(null),[loading,setLoading]=useState(false),[error,setError]=useState('');
@@ -17,7 +17,7 @@ export function AdaptivePracticePanel({movement,safetyIntake,language,getToken,r
   const currentResult=resultContext?.token===token&&resultContext?.contextId===contextId&&resultContext?.language===language&&resultContext?.refKey===refKey?result:null;
   async function check(){
     const currentToken=getToken?.();
-    if(!currentToken||busy||loading||request.current)return;
+    if(!currentToken||busy||loading||request.current||(verified&&!safetyAvailable))return;
     const controller=new AbortController();request.current=controller;
     setLoading(true);setResult(null);setError('');
     const current=()=>request.current===controller&&!controller.signal.aborted&&getToken?.()===currentToken;
@@ -35,6 +35,7 @@ export function AdaptivePracticePanel({movement,safetyIntake,language,getToken,r
     }catch{if(current())setError('The plan service could not be reached. No plan was generated.');}
     finally{if(request.current===controller){request.current=null;setLoading(false);}}
   }
+  useEffect(()=>{if(!safetyAvailable&&verified){request.current?.abort();request.current=null;setResult(null);setLoading(false);}},[safetyAvailable,refKey]);
   // A backgrounded page must not retain an actionable plan as if its authorization were still fresh.
   useEffect(()=>{
     const hide=()=>{if(document.hidden){request.current?.abort();request.current=null;setResult(null);setLoading(false);}};
@@ -45,10 +46,10 @@ export function AdaptivePracticePanel({movement,safetyIntake,language,getToken,r
     <p>Check the server for approved corrective activities, instructions, amounts, rest and safety restrictions. The local replay is not a plan authorization.</p>
     {!token?<p className="p4-empty">Sign in to check account plan availability. No exercise plan is generated for a guest replay.</p>:<>
       {!verified&&<p className="p4-note">The current camera flow does not issue a trusted analysis ID. The server can explain eligibility but cannot authorize an assessment-specific plan.</p>}
-      <button type="button" className="p3-btn" disabled={busy||loading} onClick={()=>void check()}>{loading?'Checking server…':verified?'Request approved plan':'Check plan availability'}</button>
+      <button type="button" className="p3-btn" disabled={busy||loading||Boolean(verified&&!safetyAvailable)} onClick={()=>void check()}>{loading?'Checking server…':verified?'Request approved plan':'Check plan availability'}</button>
       {error&&<p className="p3-callout" role="status">{error}</p>}
       {currentResult&&<div role="status"><p><strong>{currentResult.status.replaceAll('_',' ')}</strong> · {currentResult.message}</p>{currentResult.reason&&<p className="p4-note">{currentResult.reason.replaceAll('_',' ')}</p>}</div>}
-      {currentResult?.status==='available'&&verified&&<div className="p3-plan-activities"><p className="p3-callout">Review only. A new safety recheck is required before starting practice. Stop if discomfort develops.</p>{currentResult.activities.map(a=><details className="p4-practice-card" key={a.id}><summary>{a.name} · {a.amount}</summary><p>{a.objective}</p><ol>{a.instructions.map((item,i)=><li key={i}>{item}</li>)}</ol><p><strong>Rest:</strong> {a.rest}</p><p><strong>Progression conditions</strong></p><ul>{a.progression.map((item,i)=><li key={i}>{item}</li>)}</ul><p><strong>Safety restrictions</strong></p><ul>{a.restrictions.map((item,i)=><li key={i}>{item}</li>)}</ul><p className="p4-note">Matched findings: {a.findingCodes.join(', ')}</p></details>)}</div>}
+      {currentResult?.status==='available'&&verified&&safetyAvailable&&<div className="p3-plan-activities"><p className="p3-callout">Review only. A new safety recheck is required before starting practice. Stop if discomfort develops.</p>{currentResult.activities.map(a=><details className="p4-practice-card" key={a.id}><summary>{a.name} · {a.amount}</summary><p>{a.objective}</p><ol>{a.instructions.map((item,i)=><li key={i}>{item}</li>)}</ol><p><strong>Rest:</strong> {a.rest}</p><p><strong>Progression conditions</strong></p><ul>{a.progression.map((item,i)=><li key={i}>{item}</li>)}</ul><p><strong>Safety restrictions</strong></p><ul>{a.restrictions.map((item,i)=><li key={i}>{item}</li>)}</ul><p className="p4-note">Matched findings: {a.findingCodes.join(', ')}</p></details>)}</div>}
     </>}
   </section>;
 }
