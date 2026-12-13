@@ -1,13 +1,12 @@
 """Stateless review of numeric measurements from the public camera replay."""
 
-from math import acos, degrees, hypot
-
 from fastapi import APIRouter, HTTPException, Response
 
 from ..schemas.contracts import (
-    ReplayJoint, ReplayMeasurementRange, ReplayMeasurements, ReplayMeasureRequest,
+    ReplayMeasurementRange, ReplayMeasurements, ReplayMeasureRequest,
     ReplayMeasureResult, ReplayReview, ReplayReviewRequest, ReplaySample, ReplayValues,
 )
+from .pose_geometry import knee_angle, visible
 
 router = APIRouter()
 
@@ -33,22 +32,6 @@ def review_replay(data: ReplayReviewRequest, response: Response) -> ReplayReview
         longest_gap_ms=max(gaps),
         measurements=ReplayMeasurements(**measurements),
     )
-
-
-def visible(joint: ReplayJoint | None) -> bool:
-    return joint is not None and joint.visibility >= 0.65 and 0 < joint.x < 1 and 0 < joint.y < 1
-
-
-def knee_angle(hip: ReplayJoint | None, knee: ReplayJoint | None, ankle: ReplayJoint | None, aspect: float) -> int | None:
-    if hip is None or knee is None or ankle is None or not all(map(visible, (hip, knee, ankle))):
-        return None
-    first = ((hip.x - knee.x) * aspect, hip.y - knee.y)
-    second = ((ankle.x - knee.x) * aspect, ankle.y - knee.y)
-    length = hypot(*first) * hypot(*second)
-    if length < 1e-8:
-        return None
-    cosine = (first[0] * second[0] + first[1] * second[1]) / length
-    return round(degrees(acos(max(-1, min(1, cosine)))))
 
 
 def squat_repetitions(samples: list[ReplaySample]) -> list[int]:
