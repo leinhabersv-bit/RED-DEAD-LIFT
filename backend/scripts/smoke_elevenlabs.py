@@ -1,9 +1,10 @@
-"""Exercise two fixed synthetic safety messages through the voice route."""
+"""Verify bilingual text offline or synthesize one approved synthetic safety message."""
 
 import argparse
 from base64 import b64decode
 import os
 from pathlib import Path
+import re
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
@@ -47,33 +48,50 @@ def run(args: argparse.Namespace) -> int:
     provider = ElevenLabsSpeech.from_env()
     if (os.getenv("SAFEMOVE_ENV") != "development" or provider.status.state != "configured"
             or provider.settings.voice_id != args.voice or provider.settings.model_id != args.model
-            or args.output is None):
-        print("Live smoke requires development settings, the exact approved voice and model, and a private output directory.")
+            or args.locale is None or args.receipts is None or not args.approval
+            or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,79}", args.approval)):
+        print("Live smoke requires development settings, the approved voice, model, locale and approval ID, and a private receipt directory.")
         return 2
+    stem = args.receipts / f"elevenlabs-synthesis-{args.approval}"
     try:
-        args.output.mkdir()
-    except OSError:
-        print("Use a new output directory under a private location. Provider attempts 0.")
+        with stem.with_suffix(".used").open("x", encoding="utf-8") as receipt:
+            receipt.write("Reserved before send. Keep this receipt even if the outcome is unknown.\n")
+            receipt.flush()
+            os.fsync(receipt.fileno())
+    except FileExistsError:
+        print("Synthesis approval already consumed. Provider attempts: 0.")
         return 2
-    provider.executor = ProviderExecutor(budgets={"elevenlabs": RequestBudget(max_requests=2)})
+    except OSError:
+        print("Receipt reservation failed. Provider attempts: 0.")
+        return 2
+    provider.executor = ProviderExecutor(budgets={"elevenlabs": RequestBudget(max_requests=1)})
 
     with patch.dict(os.environ, {"SAFEMOVE_ENABLE_MOCK": "1"}), isolated_client(provider) as client:
-        for language in MESSAGES:
-            result = client.post("/api/voice/speak", json={**PAYLOAD, "language": language}).json()
-            if result["status"] != "audio" or result["text"] != MESSAGES[language]:
-                print(f"{language} smoke stopped. Status {result['status']}, reason {result['reason']}.")
-                return 1
-            (args.output / f"{language}.mp3").write_bytes(b64decode(result["audio_base64"], validate=True))
-    print("Received both MP3s. Compare them with the verified English and Spanish text before sign-off.")
+        result = client.post("/api/voice/speak", json={**PAYLOAD, "language": args.locale}).json()
+    observation = provider.executor.availability(provider.settings)
+    if result["status"] != "audio" or result["text"] != MESSAGES[args.locale]:
+        http_status = observation.failure.http_status if observation.failure else None
+        print(f"Synthesis unverified ({result['reason']}). Attempts {observation.attempts}, HTTP {http_status or 'unknown'}.")
+        print("Reconcile the consumed receipt before any new approval.")
+        return 1
+    try:
+        with stem.with_suffix(".mp3").open("xb") as output:
+            output.write(b64decode(result["audio_base64"], validate=True))
+    except OSError:
+        print("One POST succeeded but the private audio artifact could not be saved. Reconcile the consumed receipt.")
+        return 1
+    print(f"Received one {args.locale} MP3. HTTP 200, one POST in {observation.latency_ms} ms. Compare it with the approved text before sign-off.")
     return 0
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--live", action="store_true", help="Execute the approved, billable two-message smoke.")
+    parser.add_argument("--live", action="store_true", help="Execute one approved, billable synthesis.")
     parser.add_argument("--voice", help="Exact approved ElevenLabs voice ID.")
     parser.add_argument("--model", help="Exact approved ElevenLabs model ID.")
-    parser.add_argument("--output", type=Path, help="New directory under a private local path for the two MP3s.")
+    parser.add_argument("--locale", choices=tuple(MESSAGES), help="One approved synthetic message locale.")
+    parser.add_argument("--approval", help="Recorded synthesis approval ID from the account owner.")
+    parser.add_argument("--receipts", type=Path, help="Pre-existing private receipt directory on the authorized runner.")
     return run(parser.parse_args())
 
 

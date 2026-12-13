@@ -62,6 +62,26 @@ def unexpected_provider_call(_request):
     pytest.fail("This route should not make an external request.")
 
 
+def test_application_elevenlabs_cannot_be_enabled_with_worker_local_controls(monkeypatch):
+    monkeypatch.setenv("SAFEMOVE_ENV", "development")
+    monkeypatch.setenv("SAFEMOVE_ENABLE_MOCK", "0")
+    monkeypatch.setenv("ELEVENLABS_ENABLED", "1")
+    monkeypatch.setenv("ELEVENLABS_API_KEY", "synthetic-key")
+    monkeypatch.setenv("ELEVENLABS_VOICE_ID", "demo-voice")
+    monkeypatch.setenv("ELEVENLABS_MODEL_ID", "synthetic-tts")
+    monkeypatch.setattr("httpx.AsyncHTTPTransport.handle_async_request", lambda _, req: unexpected_provider_call(req))
+    app = create_app(repository=InMemoryUserIntelligenceRepository())
+    monkeypatch.setenv("SAFEMOVE_ENABLE_MOCK", "1")  # Use the synthetic user after startup.
+    with TestClient(app) as client:
+        status = client.get("/api/info").json()["provider_status"]["elevenlabs"]
+        assert status["state"] == "unconfigured" and status["reason"] == "deployment_controls_required"
+        result = client.post("/api/voice/speak", json={"category": "safety_message", "safety_intake": {
+            **INTAKE, "red_flags": {**FLAGS, "chest_pain": True},
+        }}).json()
+        assert result["status"] == "text_fallback" and result["reason"] == "deployment_controls_required"
+        assert result["text"] and result["visual_safety_message"] and result["audio_base64"] is None
+
+
 def selection(request):
     context = json.loads(json.loads(request.content)["messages"][1]["content"])
     return {"selections": [dict(option, emphasis="focus") for option in reversed(context["options"])]}
@@ -313,6 +333,65 @@ def test_mocked_adaption_wall_clock_timeout_falls_back():
         replay = client.post("/api/coach/explain", json=client.squat_reference).json()
         assert replay["provider"]["reason"] == "duplicate_operation"
     assert calls == 1
+
+
+@pytest.mark.parametrize("provider_name", ["adaption", "elevenlabs"])
+def test_provider_recovers_after_outage_without_replaying_old_operations(provider_name):
+    clock = 100.0
+    calls = []
+
+    def handler(request):
+        calls.append(request.method)
+        if len(calls) <= 3:
+            return httpx.Response(503, headers={"Retry-After": "45"})
+        if provider_name == "adaption":
+            return completion(selection(request))
+        return httpx.Response(200, content=MOCK_MP3, headers={"Content-Type": "audio/mpeg"})
+
+    executor = ProviderExecutor(clock=lambda: clock)
+    if provider_name == "adaption":
+        providers = {"coaching_provider": mocked_coach(handler, executor=executor)}
+        path, extras, outcome_key, fallback, recovered = (
+            "/api/coach/explain", {}, "source", "deterministic_fallback", "adaption_ai",
+        )
+    else:
+        providers = {"speech_provider": mocked_speech(handler, executor=executor)}
+        path, extras, outcome_key, fallback, recovered = (
+            "/api/voice/speak", {"category": "coaching_cue"}, "status", "text_fallback", "audio",
+        )
+    with app_with_profile(**providers) as client:
+        original = client.squat_reference
+        for reference in (original, *(seed_squat(client, ANALYSES[0], INTAKE) for _ in range(2))):
+            response = client.post(path, json={**reference, **extras}).json()
+            assert response[outcome_key] == fallback and response["provider"]["reason"] == "unavailable"
+            assert response["visual_safety_message"]
+
+        next_reference = seed_squat(client, ANALYSES[0], INTAKE)
+        clock += 44
+        blocked = client.post(path, json={**next_reference, **extras}).json()
+        assert blocked[outcome_key] == fallback and blocked["provider"]["reason"] == "circuit_open"
+        clock += 1
+        duplicate = client.post(path, json={**original, **extras}).json()
+        assert duplicate[outcome_key] == fallback and duplicate["provider"]["reason"] == "duplicate_operation"
+        assert client.post(path, json={**next_reference, **extras}).json()[outcome_key] == recovered
+    assert calls == ["POST"] * 4
+    assert executor.metrics(provider_name).circuit == "closed"
+
+
+def test_adaption_discards_valid_output_when_safety_changes_during_inference():
+    repository = InMemoryUserIntelligenceRepository()
+    with TestClient(create_app(repository=repository)) as writer:
+        def handler(request):
+            pain = {**PROFILE_DATA["pain"], "red_flags": {**FLAGS, "unable_to_bear_weight": True}}
+            assert writer.post("/api/pain", json=pain).status_code == 201
+            return completion(selection(request))
+
+        provider = mocked_coach(handler)
+        with app_with_profile(repository=repository, coaching_provider=provider) as client:
+            reply = client.post("/api/coach/recommend", json=client.squat_reference).json()
+    assert provider.executor.metrics("adaption").counters["attempts"] == 1
+    assert reply["safety"]["status"] == "urgent" and reply["source"] == "safe_gate"
+    assert reply["visual_safety_message"] and reply["explanations"] == reply["recommendations"] == []
 
 
 @pytest.mark.parametrize("change", ["urgent", "consult", "stopped", "caution", "movement_restricted",
