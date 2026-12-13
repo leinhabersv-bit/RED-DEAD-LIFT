@@ -838,3 +838,20 @@
   .p3-root .p3-metric-explorer .p3-trace-frame { padding:6px; }
   .p3-root .p3-metric-explorer .p4-section-head { display:grid; grid-template-columns:minmax(0,1fr); }
 }
+
+.p3-root .p3-live-feedback {
+  display:grid;
+  gap:4px;
+  padding:12px 16px;
+  background:#2b2018;
+  color:#ffdbac;
+  border-left:4px solid #db9f66;
+  line-height:1.35;
+}
+.p3-root .p3-live-feedback strong { color:#fff3df; font-size:1.05rem; }
+.p3-root .p3-live-feedback[data-ready="true"] { background:#18342b; border-color:#90ce99; color:#ceffda; }
+.p3-root .p3-live-feedback small { color:#f2dec8; }
+.p3-root .p3-camera-controls .p3-finish { min-height:50px; }
+@media (max-width: 760px) {
+  .p3-root .p3-camera-controls .p3-finish + button:last-child { grid-column:1/-1; }
+}

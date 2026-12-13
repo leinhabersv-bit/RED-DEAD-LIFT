@@ -366,12 +366,39 @@ export function smoothVisibleLandmarks(
   });
 }
 
+export function reviewBlocker(
+  frames: readonly LocalFrame[],
+  quality: { observed: number; accepted: number },
+): string | null {
+  if (frames.length < 12) return `Collecting usable frames · ${frames.length}/12`;
+  if (frames[frames.length - 1].timestamp_ms - frames[0].timestamp_ms < 1000)
+    return 'Keep tracking until the usable frames span one second.';
+  const percent = captureQualityPercent(quality.observed, quality.accepted) ?? 0;
+  if (percent < 65) return `Tracking at ${percent}% · Stay in view until it reaches 65%.`;
+  return null;
+}
+
 export function captureIsReviewable(
   frames: readonly LocalFrame[],
   quality: { observed: number; accepted: number },
 ): boolean {
-  return frames.length >= 12 && frames[frames.length - 1].timestamp_ms - frames[0].timestamp_ms >= 1000 &&
-    (captureQualityPercent(quality.observed, quality.accepted) ?? 0) >= 65;
+  return reviewBlocker(frames, quality) === null;
+}
+
+// Describe changes in the camera image only. These are not form scores.
+export function motionCue(previous: LocalFrame | undefined, current: LocalFrame, movement: Movement) {
+  if (!previous || current.timestamp_ms - previous.timestamp_ms > 500) return '';
+  const ids = movement === 'deadlift' ? [11, 12] : [23, 24];
+  const shifts = ids.flatMap(id => {
+    const before = previous.landmarks[id], after = current.landmarks[id];
+    return pointQuality(before) >= MIN_VISIBILITY && pointQuality(after) >= MIN_VISIBILITY
+      ? [after.y - before.y] : [];
+  });
+  if (!shifts.length) return '';
+  const change = shifts.reduce((sum, y) => sum + y, 0) / shifts.length;
+  if (Math.abs(change) < 0.015) return '';
+  const part = movement === 'deadlift' ? 'Shoulders' : 'Hips';
+  return part + (change > 0 ? ' moving down' : ' moving up');
 }
 
 export function inspectPosition(points: NormalizedPoint[], view: LocalView, aspect: number) {

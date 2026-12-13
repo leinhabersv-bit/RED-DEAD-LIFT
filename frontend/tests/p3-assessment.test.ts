@@ -5,6 +5,8 @@ import {
   appendReplay,
   captureQualityPercent,
   captureIsReviewable,
+  reviewBlocker,
+  motionCue,
   estimateKneeAnglePreview,
   evaluateLocalSafety,
   inspectCapture,
@@ -216,6 +218,15 @@ test('locked tracking side does not switch to the other leg', () => {
   assert.equal(inspectCapture(pts, 'side', 'right').usable, true);
 });
 
+test('live movement feedback describes visible changes and ignores tracking gaps', () => {
+  const start = { timestamp_ms: 0, landmarks: sampleSquatPose(0), aspect: 1.6, angle: null, phase: 'UNKNOWN' };
+  const bottom = { ...start, timestamp_ms: 300, landmarks: sampleSquatPose(1.5) };
+  assert.equal(motionCue(start, bottom, 'squat'), 'Hips moving down');
+  assert.equal(motionCue(bottom, { ...start, timestamp_ms: 600 }, 'squat'), 'Hips moving up');
+  assert.equal(motionCue(start, { ...bottom, landmarks: [] }, 'jump'), '');
+  assert.equal(motionCue(start, { ...bottom, timestamp_ms: 800 }, 'deadlift'), '');
+});
+
 test('poor capture coverage or a short window withholds the dossier', () => {
   const frames = Array.from({ length: 13 }, (_, i) => ({
     timestamp_ms: i * 90,
@@ -224,6 +235,11 @@ test('poor capture coverage or a short window withholds the dossier', () => {
     angle: null,
     phase: 'UNKNOWN',
   }));
+  const good = { observed: 100, accepted: 65 };
+  assert.match(reviewBlocker(frames.slice(0, 8), good)!, /8\/12/);
+  assert.match(reviewBlocker(frames.slice(0, 12), good)!, /one second/);
+  assert.match(reviewBlocker(frames, { observed: 100, accepted: 50 })!, /65%/);
+  assert.equal(reviewBlocker(frames, good), null);
   assert.equal(captureIsReviewable(frames, { observed: 150, accepted: 50 }), false);
   assert.equal(captureIsReviewable(frames.slice(0, 5), { observed: 150, accepted: 140 }), false);
   assert.equal(captureIsReviewable(frames, { observed: 150, accepted: 140 }), true);

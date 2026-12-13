@@ -7,6 +7,8 @@ import {
   appendReplay,
   CAPTURE_LIMIT_MS,
   captureIsReviewable,
+  reviewBlocker,
+  motionCue,
   captureQualityPercent,
   estimateKneeAnglePreview,
   inspectCapture,
@@ -98,6 +100,8 @@ function CameraCapture({
   const [elapsedSec, setElapsedSec] = useState(0);
   const [framesCount, setFramesCount] = useState(0);
   const [captureQuality, setCaptureQuality] = useState<number | null>(null);
+  const [progressHint, setProgressHint] = useState('');
+  const [motion, setMotion] = useState('');
   const [reviewable, setReviewable] = useState(false);
   const reviewableRef = useRef(false);
   const [previewAngle, setPreviewAngle] = useState<number | null>(null);
@@ -181,6 +185,8 @@ function CameraCapture({
     setCalibration(calRef.current);
     setElapsedSec(0);
     setFramesCount(0);
+    setProgressHint('');
+    setMotion('');
     setCaptureQuality(null);
     reviewableRef.current = false;
     setReviewable(false);
@@ -271,6 +277,12 @@ function CameraCapture({
     setFramesCount(framesRef.current.length);
     setCaptureQuality(captureQualityPercent(qualityRef.current.observed, qualityRef.current.accepted));
     setReviewable(nextReviewable);
+    const frames = framesRef.current;
+    const latest = frames.at(-1);
+    setProgressHint(reviewBlocker(frames, qualityRef.current) ?? '');
+    setMotion(accepted && latest
+      ? motionCue(frames.findLast(f => latest.timestamp_ms - f.timestamp_ms >= 200), latest, movement)
+      : '');
   }
 
   async function startLiveCamera() {
@@ -507,13 +519,16 @@ function CameraCapture({
 
   const mm = String(Math.floor(elapsedSec / 60)).padStart(2, '0');
   const ss = String(elapsedSec % 60).padStart(2, '0');
-  const captureHint = reviewable
-    ? 'Ready for server analysis. Select Finish & View Evidence when you are done.'
-    : capturing || framesCount > 0
-      ? `${framesCount} of at least 12 usable frames${captureQuality === null ? '' : ` · ${captureQuality}% tracking accepted`}. Keep your whole body visible for at least one second. Analysis requires at least 65% accepted tracking.`
-      : running
-        ? 'Stand in the recommended view until calibration locks. Then select Start Capture.'
-        : 'Enable the camera to begin calibration.';
+  const liveHint = paused ? 'Tracking paused. Resume to check your framing.'
+    : guidance || (!calibration.ready ? `Hold steady · Calibrating ${calibration.progress}%`
+      : diagnostic ? 'Framing looks good. Continue to screening to record an assessment.'
+      : !capturing ? 'Framing looks good. Select Start Capture before moving.'
+      : motion || 'Tracking your movement');
+  const nextStep = diagnostic ? 'Setup only · No recording or review here.'
+    : reviewable ? 'Ready for review · Finish to analyze your movement.'
+    : capturing ? progressHint || 'Collecting usable frames · 0/12'
+    : running ? 'Preview only · Capture has not started.'
+    : '';
 
   const modeKind = diagnostic ? 'setup' : 'live';
   const framingLabel = paused ? 'Paused' : calibration.ready
@@ -624,8 +639,28 @@ function CameraCapture({
               </div>
             </div>
 
+            {(cameraReady || reviewable || diagnostic) && (
+              <div className="p3-live-feedback" data-ready={reviewable && !isError}>
+                {cameraReady && <strong>{liveHint}</strong>}
+                <span role="status">{finishing ? 'Calculating measurements…' : isError && reviewable ? 'Analysis failed. Retry with the same capture.' : nextStep}</span>
+                {capturing && <small>Live cues describe tracking and motion. Form correctness is not scored.</small>}
+              </div>
+            )}
             <div className="p3-viewport-foot p3-camera-controls">
               <div className="p3-controls-group">
+                {diagnostic && onContinueToScreening && (
+                  <button type="button" className="p3-btn primary" onClick={() => {
+                    stopAll();
+                    onContinueToScreening();
+                  }}>
+                    Continue to safety screening <ArrowRight size={16} aria-hidden="true" />
+                  </button>
+                )}
+                {!diagnostic && (capturing || reviewable || finishing) && (
+                  <button type="button" className="p3-btn primary p3-finish" disabled={finishing || !reviewable || !allowLive} onClick={handleFinish}>
+                    {finishing ? 'Analyzing…' : isError ? 'Retry analysis' : 'Finish & Review'} <ArrowRight size={16} aria-hidden="true" />
+                  </button>
+                )}
                 {!running && (allowLive || diagnostic) && (
                   <select
                     aria-label="Camera selection"
@@ -689,10 +724,14 @@ function CameraCapture({
                     className="p3-btn"
                     onClick={() => {
                       stopAll();
-                      setStatusMsg(diagnostic ? 'Camera preview stopped.' : captureIsReviewable(framesRef.current, qualityRef.current) ? 'Capture stopped. Your evidence is ready.' : 'Capture stopped before enough usable frames were retained. Retry capture when you are ready.');
+                      const ready = captureIsReviewable(framesRef.current, qualityRef.current);
+                      setStatusMsg(diagnostic ? 'Camera preview stopped.'
+                        : ready ? 'Camera stopped. Select Finish & Review to analyze your capture.'
+                        : !capturing ? 'Preview stopped. Enable the camera and select Start Capture to record.'
+                        : 'Insufficient tracking. Retry and keep your whole body visible for at least one second.');
                     }}
                   >
-                    {!cameraReady ? 'Cancel startup' : 'Stop'}
+                    {!cameraReady ? 'Cancel startup' : diagnostic ? 'Stop preview' : reviewable ? 'Stop camera' : 'Stop'}
                   </button>
                 )}
               </div>
@@ -714,21 +753,7 @@ function CameraCapture({
             <div role="status">
               <h2>Capture status</h2>
               <p>{!diagnostic && !allowLive ? 'Camera access is unavailable. Return to safety screening or restore your signed-in session.' : statusMsg}</p>
-              {!diagnostic && allowLive && !finishing && !isError && (running || framesCount > 0) && <p>{captureHint}</p>}
             </div>
-            {diagnostic && onContinueToScreening && (
-              <button type="button" className="p3-btn primary" onClick={() => {
-                stopAll();
-                onContinueToScreening();
-              }}>
-                Continue to safety screening <ArrowRight size={16} aria-hidden="true" />
-              </button>
-            )}
-            {!diagnostic && (
-              <button type="button" className="p3-btn primary" disabled={finishing || !reviewable || !allowLive} onClick={handleFinish}>
-                {finishing ? 'Analyzing captured landmarks…' : isError ? 'Retry analysis' : 'Finish & View Evidence'} <ArrowRight size={16} aria-hidden="true" />
-              </button>
-            )}
           </div>
         </div>
 
