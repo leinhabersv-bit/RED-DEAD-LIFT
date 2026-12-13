@@ -352,3 +352,21 @@ test('conversation recovery does not treat missing or restrictive safety as auth
   assert.equal(recoverySafety({...safety, restricted_movements: [['squat']]}, 'squat').status, 'unknown');
   assert.equal(recoverySafety({...safety, allowed_movements: ['squat', null]}, 'squat').status, 'unknown');
 });
+
+test('symptom trend details preserve valid zeroes and reject invalid dates and scores', () => {
+  const recorded_at = '2026-01-09T10:00:00Z';
+  const [trend] = normalizePainTrendsPayload({trends:[{region:'knee',points:[
+    {recorded_at,intensity:0},{recorded_at,intensity:11},{recorded_at:'bad',intensity:2},null,
+  ]}]});
+  assert.deepEqual(trend.points, [{ recordedAt: recorded_at, intensity: 0 }]);
+});
+
+test('session history includes every movement and withholds abstained metrics', () => {
+  const [session] = normalizeProgressPayload({ assessments: [{ assessment: { session_id:'s1', movements: [
+    { movement:'squat', score:0, confidence:0.9, joint_metrics:[{name:'knee_flexion',side:'right',value:78,unit:'degrees'}] },
+    { movement:'jump', abstention_reason:'poor_tracking', score:80 },
+  ] } }] }).sessions;
+  assert.equal(session.movementLabel, 'squat, jump');
+  assert.deepEqual(session.observations?.[0].details, ['Score · 0', 'Confidence · 90%', 'right knee flexion 78 degrees']);
+  assert.deepEqual(session.observations?.[1].details, ['No measurement · poor tracking']);
+});

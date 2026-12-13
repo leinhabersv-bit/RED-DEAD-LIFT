@@ -3,7 +3,7 @@ import { BodyPainMap } from './BodyPainMap.tsx';
 import { mapBodyRegion, type TokenProvider } from '../../assessment/p3Api.ts';
 import '../../dashboard/dashboard.css';
 
-const regions = ['head','neck','shoulder','upper_arm','elbow','forearm','wrist','hand','chest','abdomen','upper_back','lower_back','hip','groin','thigh','knee','lower_leg','ankle','foot','other'] as const;
+import { regions, sides } from '../../assessment/bodyRegions.ts';
 const flags = [
   ['chest_pain','Chest pain'],
   ['difficulty_breathing','Difficulty breathing'],
@@ -11,7 +11,14 @@ const flags = [
   ['new_numbness_or_weakness','New numbness or weakness'],
   ['unable_to_bear_weight','Unable to bear weight'],
 ] as const;
-type SavedPain = { id: string; region: string; side: string; intensity: number; recorded_at: string };
+type SavedPain = {
+  location_details?: string;
+  pain_type?: string;
+  onset?: string;
+  progression?: string;
+  duration_minutes?: number;
+  activity_related_symptoms?: { timing?: string; activity?: string; symptoms?: string };
+  id: string; region: string; side: string; intensity: number; recorded_at: string };
 const label = (value: string) => value.replace(/_/g, ' ');
 
 export function AccountSymptomCheckIn({ getToken, onStart, onRefresh }: {
@@ -65,9 +72,14 @@ export function AccountSymptomCheckIn({ getToken, onStart, onRefresh }: {
       const response = await fetch('/api/pain', {
         method: 'POST', headers: { Authorization: `Bearer ${currentToken}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          region, side, intensity, duration_minutes: duration, pain_type: 'unknown',
-          onset: 'unknown', progression,
-          activity_related_symptoms: { timing: 'unknown' }, red_flags: redFlags,
+          region, side, intensity, duration_minutes: duration, pain_type: data.get('pain_type'),
+          location_details: String(data.get('location') ?? '').trim() || null,
+          onset: data.get('onset'), progression,
+          activity_related_symptoms: {
+            timing: data.get('timing'),
+            activity: String(data.get('activity') ?? '').trim() || null,
+            symptoms: String(data.get('symptoms') ?? '').trim() || null,
+          }, red_flags: redFlags,
         }),
         signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]),
       });
@@ -134,12 +146,27 @@ export function AccountSymptomCheckIn({ getToken, onStart, onRefresh }: {
         </label>
         <label className="p3-field">Side
           <select required value={side} onChange={event => setSide(event.target.value)}>
-            <option value="">Select a side</option>{['left','right','bilateral','midline','not_applicable','unknown'].map(value => <option key={value} value={value}>{label(value)}</option>)}
+            <option value="">Select a side</option>{sides.map(value => <option key={value} value={value}>{label(value)}</option>)}
           </select>
         </label>
         <label className="p3-field">Intensity (0–10)<input name="intensity" type="number" min={0} max={10} step={1} inputMode="numeric" required /></label>
         <label className="p3-field">Duration (minutes)<input name="duration" type="number" min={0} step={1} inputMode="numeric" required /></label>
         <label className="p3-field">Symptom change<select name="progression" defaultValue="" required><option value="">Select an answer</option>{['improving','unchanged','worsening','fluctuating','unknown'].map(value => <option key={value} value={value}>{value}</option>)}</select></label>
+        <details className="p4-readings">
+          <summary>Add symptom details (optional)</summary>
+          <label className="p3-field">Exact location<input name="location" maxLength={120} /></label>
+          <label className="p3-field">Pain type<select name="pain_type" defaultValue="unknown">
+            {['unknown','aching','sharp','burning','throbbing','tingling','cramping','other'].map(v => <option key={v} value={v}>{v}</option>)}
+          </select></label>
+          <label className="p3-field">How it started<select name="onset" defaultValue="unknown">
+            {['unknown','sudden','gradual'].map(v => <option key={v} value={v}>{v}</option>)}
+          </select></label>
+          <label className="p3-field">When you felt it<select name="timing" defaultValue="unknown">
+            {['unknown','during_activity','after_activity','during_and_after_activity','unrelated'].map(v => <option key={v} value={v}>{label(v)}</option>)}
+          </select></label>
+          <label className="p3-field">Activity<input name="activity" maxLength={120} /></label>
+          <label className="p3-field">Related symptoms<textarea name="symptoms" maxLength={500} /></label>
+        </details>
         <h4>Urgent symptom questions</h4>
         {flags.map(([key, title]) => <label className="p3-field" key={key}>{title}
           <select required value={answers[key] ?? ''} onChange={event => setAnswers(previous => ({ ...previous, [key]: event.target.value }))}>
@@ -155,7 +182,12 @@ export function AccountSymptomCheckIn({ getToken, onStart, onRefresh }: {
     {note && <p role="status" className="p4-note">{note}</p>}
     <button type="button" className="p3-btn" disabled={busy || historyBusy} onClick={() => { void loadHistory(); }}>{historyBusy ? 'Loading…' : 'Check saved symptom history'}</button>
     {history !== null && <div>
-      {history.length === 0 ? <p className="p4-note">No saved symptom reports.</p> : <ul className="p4-record-list">{history.map(item => <li key={item.id}><div><strong>{label(item.region)} · {label(item.side)}</strong><p className="p4-note">{item.intensity}/10 · {new Date(item.recorded_at).toLocaleString()}</p></div></li>)}</ul>}
+      {history.length === 0 ? <p className="p4-note">No saved symptom reports.</p> : <ul className="p4-record-list">{history.map(item => <li key={item.id}><div><strong>{label(item.region)} · {label(item.side)}</strong><p className="p4-note">{item.intensity}/10 · {new Date(item.recorded_at).toLocaleString()}</p>
+        <p className="p4-note">{[item.pain_type, item.onset, item.progression, item.activity_related_symptoms?.timing]
+          .filter((v): v is string => typeof v === 'string' && v !== 'unknown').map(label).join(' · ')}
+          {item.duration_minutes != null && ` · ${item.duration_minutes} min`}</p>
+        <p>{[item.location_details, item.activity_related_symptoms?.activity, item.activity_related_symptoms?.symptoms].filter(Boolean).join(' · ')}</p>
+      </div></li>)}</ul>}
       {uncertain && <button type="button" className="p3-btn" onClick={() => { setUncertain(false); setNote('Retry only if the report is not in saved history.'); }}>I checked; the report is absent</button>}
     </div>}
   </section>;

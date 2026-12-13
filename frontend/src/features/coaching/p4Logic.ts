@@ -32,6 +32,7 @@ export interface NormalizedProgressSession {
   detailLabel: string;
   dateLabel: string;
   limitations?: string[];
+  observations?: { movement: string; details: string[] }[];
 }
 
 export interface NormalizedAlertItem {
@@ -44,6 +45,7 @@ export interface NormalizedAlertItem {
 }
 
 export interface NormalizedPainTrend {
+  points: { recordedAt: string; intensity: number }[];
   region: string;
   status: string;
   change: number | null;
@@ -180,6 +182,39 @@ export function sortAlertsBySeverityAndDate(alerts: SafetyAlert[]): SafetyAlert[
   });
 }
 
+function savedObservation(raw: unknown) {
+  if (!raw || typeof raw !== 'object') return [];
+  const row = raw as Record<string, unknown>;
+  if (typeof row.movement !== 'string' || !isValidMovement(row.movement)) return [];
+  const details: string[] = [];
+  const text = (value: unknown) => typeof value === 'string' ? value.replaceAll('_', ' ') : '';
+  if (row.abstention_reason) {
+    details.push('No measurement · ' + text(row.abstention_reason));
+  } else {
+    const percent = (value: unknown, label: string) => {
+      if (typeof value === 'number' && value >= 0 && value <= 100) details.push(label + ' · ' + value + '%');
+    };
+    if (typeof row.score === 'number' && row.score >= 0 && row.score <= 100) details.push('Score · ' + row.score);
+    if (typeof row.confidence === 'number' && row.confidence >= 0 && row.confidence <= 1)
+      percent(Math.round(row.confidence * 100), 'Confidence');
+    percent(row.asymmetry_percent, 'Asymmetry');
+    percent(row.repetition_consistency_percent, 'Repetition consistency');
+    if (Array.isArray(row.joint_metrics)) {
+      for (const metric of row.joint_metrics) {
+        if (text(metric?.name) && text(metric.unit) && Number.isFinite(metric.value))
+          details.push([text(metric.side), text(metric.name), metric.value, text(metric.unit)].join(' '));
+      }
+    }
+  }
+  if (row.conditions && typeof row.conditions === 'object') {
+    const c = row.conditions as Record<string, unknown>;
+    const setup = [text(c.camera_view), text(c.protocol), text(c.scoring_version)].filter(Boolean);
+    if (setup.length) details.push('Setup · ' + setup.join(' · '));
+  }
+  if (row.data_mode) details.push('Source · ' + text(row.data_mode));
+  return [{ movement: row.movement, details }];
+}
+
 export function normalizeProgressPayload(raw: unknown): {
   sessions: NormalizedProgressSession[];
   practiceSummary: string | null;
@@ -203,6 +238,7 @@ export function normalizeProgressPayload(raw: unknown): {
         comparisons?: Array<{ movement?: string; status?: string; score_difference?: number | null; limitations?: string[] }>;
       };
       const a = e.assessment;
+      const observations = Array.isArray(a?.movements) ? a.movements.flatMap(savedObservation) : [];
       const mv = a?.movements?.[0];
       const comp = e.comparisons?.find(item => item.movement === mv?.movement || (!item.movement && e.comparisons?.length === 1));
       const scoreDiff =
@@ -214,9 +250,10 @@ export function normalizeProgressPayload(raw: unknown): {
       return {
         sessionId: a?.session_id || '',
         reportId: a?.report_id,
-        movementLabel: mv?.movement || 'assessment',
+        observations,
+        movementLabel: observations.map(item => item.movement).join(', ') || 'assessment',
         safetyStatus: a?.safety_status || 'Unknown',
-        detailLabel: scoreDiff,
+        detailLabel: observations.length > 1 ? observations.length + ' movements' : scoreDiff,
         dateLabel: a?.completed_at || "",
         limitations: comp?.limitations ?? [],
       };
@@ -304,9 +341,13 @@ export function normalizeAlertsPayload(raw: unknown): NormalizedAlertItem[] {
 
 export function normalizePainTrendsPayload(raw: unknown): NormalizedPainTrend[] {
   if (!raw || typeof raw !== 'object') return [];
-  const obj = raw as { trends?: Array<{ region?: string; side?: string; reason_code?: string; status?: string; change?: number | null; span_days?: number }> };
+  const obj = raw as { trends?: Array<{ points?: unknown; region?: string; side?: string; reason_code?: string; status?: string; change?: number | null; span_days?: number }> };
   if (!Array.isArray(obj.trends)) return [];
   return obj.trends.map((t) => ({
+    points: Array.isArray(t.points) ? t.points.flatMap(point =>
+      typeof point?.recorded_at === 'string' && Number.isFinite(Date.parse(point.recorded_at)) &&
+      Number.isInteger(point.intensity) && point.intensity >= 0 && point.intensity <= 10
+        ? [{ recordedAt: String(point.recorded_at), intensity: Number(point.intensity) }] : []) : [],
     region: (t.region || 'other').replace(/_/g, ' '),
     side: t.side?.replace(/_/g, ' '),
     reason: t.reason_code?.replace(/_/g, ' '),
@@ -342,14 +383,19 @@ type GuidanceEnvelope = {
 export function permitsGuidance(data: GuidanceEnvelope, movement: Movement): boolean {
   const safety = data.safety;
   return (safety?.status === 'eligible' || safety?.status === 'caution') &&
-    Array.isArray(safety.allowed_movements) && safety.allowed_movements.includes(movement) &&
-    Array.isArray(safety.restricted_movements) && !safety.restricted_movements.includes(movement) &&
+    Array.isArray(safety.allowed_movements) && safety.allowed_movements.every(isValidMovement) && safety.allowed_movements.includes(movement) &&
+    Array.isArray(safety.restricted_movements) && safety.restricted_movements.every(isValidMovement) && !safety.restricted_movements.includes(movement) &&
     data.decision?.status === 'available' && data.decision.movement === movement;
 }
 
 export function practiceCards(data: GuidanceEnvelope & { source?: string; recommendations?: unknown }, movement: Movement) {
-  if (!permitsGuidance(data, movement) || !['adaption_ai', 'deterministic_fallback', 'safe_gate'].includes(data.source ?? '') ||
-      !Array.isArray(data.recommendations)) return [];
+  if (!['adaption_ai', 'deterministic_fallback', 'safe_gate'].includes(data.source ?? '')) return [];
+  return verifiedPracticeCards(data, movement);
+}
+
+// The rules-only recommendations endpoint has no external provider field.
+export function verifiedPracticeCards(data: GuidanceEnvelope & { recommendations?: unknown }, movement: Movement) {
+  if (!permitsGuidance(data, movement) || !Array.isArray(data.recommendations)) return [];
   return data.recommendations.flatMap(row => {
     if (!row || ![row.practice_name, row.observation, row.focus, row.reason].every(text => typeof text === 'string' && text.trim())) return [];
     return [{ name: String(row.practice_name), observation: String(row.observation), focus: String(row.focus), reason: String(row.reason) }];

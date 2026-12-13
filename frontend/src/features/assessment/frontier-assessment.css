@@ -948,3 +948,15 @@
   .p3-root .p3-intake .p3-screen-head :is(.p3-cap,p) { display:none; }
   .p3-root .p3-intake .p3-screen-head h1 { margin:0; font-size:1.7rem; }
 }
+
+.p3-root .p4-guidance-options {
+  min-width:0;
+  border:0;
+  border-top:1px solid #bea07c;
+  padding:10px 0 0;
+  margin:0;
+}
+.p3-root .p4-guidance-options legend { font-weight:800; padding-right:12px; }
+.p3-root .p4-guidance-options .p3-btn { flex:1 1 170px; min-height:46px; }
+.p3-root .p4-readings summary { padding:12px 0; font-weight:700; cursor:pointer; color:#79221b; }
+.p3-root .p4-readings p { display:flex; flex-wrap:wrap; gap:6px 18px; justify-content:space-between; border-top:1px solid #cdb28e; padding:8px 0; font-variant-numeric:tabular-nums; }

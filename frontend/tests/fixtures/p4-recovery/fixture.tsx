@@ -23,6 +23,10 @@ window.fetch=async(input,init)=>{
   const path=url.pathname,body=JSON.parse(typeof init?.body==='string'?init.body:'{}') as Record<string,unknown>;
   calls.push({path,body});
   if(path==='/api/coach/recommend')return json({...envelope,source:'safe_gate',summary:'Fixture-only guidance',recommendations:[],explanations:[]});
+  if(path==='/api/coach/explain')return json({...envelope,source:'safe_gate',summary:'Explanation from the fixture',explanations:[]});
+  if(path==='/api/recommendations')return json({...envelope,recommendations:[{
+    practice_name:'Test practice option',observation:'Observed change',focus:'Control',reason:'Fixture evidence',
+  }]});
   if(path==='/api/voice/chat'){
     if(body.conversation_id)return json({detail:'Conversation unavailable. Start a new conversation with a fresh safety intake.'},404);
     const index=Math.min(fresh++,ids.length-1);

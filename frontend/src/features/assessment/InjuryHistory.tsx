@@ -1,3 +1,4 @@
+import { regions, sides } from './bodyRegions.ts';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 
 const recovery = ['recovering', 'recovered', 'ongoing', 'unknown'];
@@ -12,6 +13,34 @@ type Props = {
   disabled: boolean;
   onSaving: (saving: boolean) => void;
 };
+
+function InjuryStatus({ row, disabled }: { row?: Injury; disabled: boolean }) {
+  return (
+      <div className="p3-row2">
+        <label className="p3-field">Recovery status<select name="recovery" disabled={disabled} defaultValue={row?.recovery_status ?? 'unknown'}>
+          {recovery.map(value => <option key={value} value={value}>{value}</option>)}
+        </select></label>
+        <label className="p3-field">Recorded clearance<select name="clearance" disabled={disabled} defaultValue={row?.professional_clearance_status ?? 'unknown'}>
+          {clearance.map(value => <option key={value} value={value}>{value.replaceAll('_', ' ')}</option>)}
+        </select></label>
+      </div>
+  );
+}
+
+function InjuryFields({ row }: { row?: Injury }) {
+  return <>
+    <label className="p3-field">Injury description<input name="injury_type" defaultValue={row?.injury_type} maxLength={120} required pattern=".*\S.*" /></label>
+    <label className="p3-field">Injury date<input type="date" name="injury_date" defaultValue={row?.injury_date} required /></label>
+    <label className="p3-field">Body region<select name="region" defaultValue={row?.region ?? ''} required>
+      <option value="">Choose region</option>
+      {regions.map(v => <option key={v} value={v}>{v.replaceAll('_', ' ')}</option>)}
+    </select></label>
+    <label className="p3-field">Side<select name="side" defaultValue={row?.side ?? ''} required>
+      <option value="">Choose side</option>
+      {sides.map(v => <option key={v} value={v}>{v.replaceAll('_', ' ')}</option>)}
+    </select></label>
+  </>;
+}
 
 export function InjuryHistory({ request, invalidate, disabled, onSaving }: Props) {
   const [records, setRecords] = useState<Injury[] | null>(null);
@@ -28,19 +57,33 @@ export function InjuryHistory({ request, invalidate, disabled, onSaving }: Props
     setPending(true);
     setMessage('');
     try {
-      if (record && event) {
+      if (event) {
         const form = new FormData(event.currentTarget);
         const patch = {
+          region: form.get('region'), side: form.get('side'),
+          injury_date: form.get('injury_date'), injury_type: String(form.get('injury_type')).trim(),
           recovery_status: form.get('recovery'),
           professional_clearance_status: form.get('clearance'),
         };
-        if (patch.recovery_status === record.recovery_status && patch.professional_clearance_status === record.professional_clearance_status) {
+        const changes = Object.fromEntries(Object.entries(patch).filter(
+          ([key, value]) => record?.[key as keyof Injury] !== value,
+        ));
+        if (!Object.keys(changes).length) {
           setMessage('No changes to save.');
           return;
         }
         invalidate();
         onSaving(true);
-        const saved = await request<Injury>(controller.signal, '/api/injury-history/' + encodeURIComponent(record.id), 'PATCH', patch);
+        if (!record) {
+          const target = event.currentTarget;
+          const created = await request<Injury>(controller.signal, '/api/injury-history', 'POST', patch);
+          if (!created?.id) throw new Error('Incomplete response');
+          setRecords(previous => [created, ...(previous ?? [])]);
+          setMessage('Injury saved. Run a fresh safety check before continuing.');
+          target.reset();
+          return;
+        }
+        const saved = await request<Injury>(controller.signal, '/api/injury-history/' + encodeURIComponent(record.id), 'PATCH', changes);
         if (saved.id !== record.id) throw new Error('Unexpected injury record.');
         setRecords(previous => previous?.map(item => item.id === saved.id ? saved : item) ?? null);
         setMessage('History updated. Run a fresh safety check before continuing.');
@@ -52,13 +95,13 @@ export function InjuryHistory({ request, invalidate, disabled, onSaving }: Props
     } catch {
       if (!controller.signal.aborted) {
         setRecords(null);
-        setMessage(record ? 'Update unconfirmed. Reload your history before retrying.' : 'Unable to load history. Try again.');
+        setMessage(event ? 'Update unconfirmed. Reload your history before retrying.' : 'Unable to load history. Try again.');
       }
     } finally {
       active.current = null;
       if (!controller.signal.aborted) {
         setPending(false);
-        if (record) onSaving(false);
+        if (event) onSaving(false);
       }
     }
   }
@@ -71,18 +114,25 @@ export function InjuryHistory({ request, invalidate, disabled, onSaving }: Props
     {pending && <p role="status">Checking your records…</p>}
     {message && <p role="status">{message}</p>}
     {!pending && !records && <button type="button" className="p3-btn" disabled={disabled} onClick={() => void run()}>Reload history</button>}
-    {records?.length === 0 && <p>No injuries saved. You can add a record during onboarding.</p>}
+    {records && <details className="p4-readings">
+      <summary>Add an injury</summary>
+      <form className="p3-account-form" onSubmit={event => void run(undefined,event)}>
+        <fieldset disabled={pending || disabled}>
+          <InjuryFields />
+          <InjuryStatus disabled={pending || disabled} />
+          <button className="p3-btn">Save injury</button>
+        </fieldset>
+      </form>
+    </details>}
+    {records?.length === 0 && <p>No injuries saved.</p>}
     {records?.map(row => <form key={row.id} className="p3-account-form" onSubmit={event => void run(row, event)}>
       <h3 style={{ overflowWrap: 'anywhere' }}>{row.injury_type}</h3>
+      <details className="p4-readings">
+        <summary>Edit injury details</summary>
+        <InjuryFields row={row} />
+      </details>
       <p>{row.injury_date} · {row.side} · {row.region.replaceAll('_', ' ')}</p>
-      <div className="p3-row2">
-        <label className="p3-field">Recovery status<select name="recovery" disabled={pending || disabled} defaultValue={row.recovery_status}>
-          {recovery.map(value => <option key={value} value={value}>{value}</option>)}
-        </select></label>
-        <label className="p3-field">Recorded clearance<select name="clearance" disabled={pending || disabled} defaultValue={row.professional_clearance_status}>
-          {clearance.map(value => <option key={value} value={value}>{value.replaceAll('_', ' ')}</option>)}
-        </select></label>
-      </div>
+      <InjuryStatus row={row} disabled={pending || disabled} />
       <button className="p3-btn" disabled={pending || disabled}>Update injury record</button>
     </form>)}
   </details>;

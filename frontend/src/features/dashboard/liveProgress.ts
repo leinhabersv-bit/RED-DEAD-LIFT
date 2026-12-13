@@ -38,7 +38,7 @@ export function currentAlertSnapshot(raw: unknown): { ids: string[]; severity: '
   if (!ids.every(id => typeof id === 'string' && id.length > 0) ||
       !(severity === null || severity === 'urgent' || severity === 'consult' || severity === 'caution')) return null;
   const alerts = envelope.alerts.map(record);
-  if (alerts.some(alert => !alert || typeof alert.id !== 'string' || !['urgent','consult','caution'].includes(String(alert.severity)))) return null;
+  if (alerts.some(alert => !alert || typeof alert.id !== 'string' || typeof alert.severity !== 'string' || !['urgent','consult','caution'].includes(alert.severity))) return null;
   const current = alerts.filter(alert => alert && ids.includes(alert.id));
   if (ids.some(id => !current.some(alert => alert?.id === id))) return null;
   const expected = current.some(alert => alert?.severity === 'urgent') ? 'urgent' :

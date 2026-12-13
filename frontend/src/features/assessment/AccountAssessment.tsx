@@ -164,6 +164,13 @@ function SignedInSafety({ owner, onSafetyDecision, onProfileSaved }: { owner: st
   async function saveProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
+    const goals = String(form.get('goals') ?? '').split('\n').map(goal => goal.trim()).filter(Boolean);
+    if (goals.length > 10 || goals.some(goal => goal.length > 120)) {
+      const field = event.currentTarget.querySelector('textarea');
+      field?.setCustomValidity('Enter up to 10 goals, each 120 characters or fewer.');
+      field?.reportValidity();
+      return;
+    }
     const controller = begin();
     if (!controller) return;
     setDecision(null);
@@ -176,7 +183,7 @@ function SignedInSafety({ owner, onSafetyDecision, onProfileSaved }: { owner: st
         training_experience: form.get('experience'),
         training_days_per_week: Number(form.get('trainingDays')),
         primary_sport: String(form.get('sport')).trim() || null,
-        ...(!profile && { fitness_goals: [] }),
+        fitness_goals: goals,
       });
       if (controller.signal.aborted) return;
       setProfile(saved);
@@ -238,6 +245,16 @@ function SignedInSafety({ owner, onSafetyDecision, onProfileSaved }: { owner: st
           <label className="p3-field">Usual activity<select name="activity" defaultValue={profile?.activity_level}><option value="sedentary">Sedentary</option><option value="light">Light</option><option value="moderate">Moderate</option><option value="high">High</option><option value="very_high">Very high</option></select></label>
           <label className="p3-field">Training experience<select name="experience" defaultValue={profile?.training_experience}><option value="none">None</option><option value="beginner">Beginner</option><option value="intermediate">Intermediate</option><option value="advanced">Advanced</option></select></label>
           <label className="p3-field">Primary sport<input name="sport" defaultValue={profile?.primary_sport ?? ''} maxLength={120} /></label>
+          <label className="p3-field">Fitness goals (one per line)
+            <textarea name="goals" onInput={event => event.currentTarget.setCustomValidity('')} rows={3} defaultValue={profile?.fitness_goals?.join('\n') ?? ''} />
+          </label>
+          {profile?.sport_dna && <section className="p3-callout">
+            <h3>How your sport shapes screening</h3>
+            <p>{profile.sport_dna.message}</p>
+            {profile.sport_dna.candidates.map(item => <p key={item.movement}>
+              <strong>{item.movement}</strong> · {item.explanation}
+            </p>)}
+          </section>}
           <button type="submit" className="p3-btn" disabled={busy || savingHistory}>Save profile</button>
         </form>}
       </details>

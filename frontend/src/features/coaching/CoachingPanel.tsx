@@ -8,7 +8,7 @@ import { AdaptivePracticePanel } from './components/AdaptivePracticePanel.tsx';
 import { parseTrustedGuidanceReference,type TrustedGuidanceReference } from './practicePlan.ts';
 import type { VoiceTranscriptEntry } from '../voice/types.ts';
 import '../dashboard/dashboard.css';
-import { permitsGuidance, practiceCards, buildGuidanceRequest, buildLocalSessionSummary } from './p4Logic.ts';
+import { permitsGuidance, practiceCards, verifiedPracticeCards, buildGuidanceRequest, buildLocalSessionSummary } from './p4Logic.ts';
 import { chatTurn, speechTurn, conversationId, recoverySafety, RECOVERY_NOTICE, type RecoveryStage } from './conversationRecovery.ts';
 
 interface BackendCoachResponse {
@@ -144,7 +144,7 @@ export function CoachingPanel({
     return () => { window.removeEventListener('safemove:voice-cue', urgent); window.removeEventListener('safemove:voice-stop', stopVoice); document.removeEventListener('visibilitychange', onHide); };
   }, [stopVoice, setRecovery, onTrustedHold]);
 
-  const fetchCoaching = useCallback(async () => {
+  const fetchCoaching = useCallback(async (mode: 'combined' | 'explain' | 'practice' = 'combined') => {
     if (recoveryRef.current !== 'idle') return;
     stopVoice(); chatRequest.current?.abort(); setChatBusy(false); setTranscript([]);
     const currentToken = getToken?.();
@@ -181,7 +181,9 @@ export function CoachingPanel({
     });
 
     try {
-      const res = await fetch('/api/coach/recommend', {
+      const endpoint = mode === 'practice' ? '/api/recommendations'
+        : mode === 'explain' ? '/api/coach/explain' : '/api/coach/recommend';
+      const res = await fetch(endpoint, {
         method: 'POST', headers, body: JSON.stringify(payload), signal: reqSignal,
       });
       if (!current()) return;
@@ -190,6 +192,7 @@ export function CoachingPanel({
         const data = (await res.json()) as BackendCoachResponse;
         if (!current()) return;
         const available = Boolean(reference && permitsGuidance(data, activeIds.movement));
+        const practiceOnly = mode === 'practice';
         setServerSafety(available ? 'available' : data.safety?.status ? 'hold' : 'unknown');
         const notice = data.visual_safety_message || data.safety?.escalation_message || '';
         if (notice) setSafetyNotice(notice);
@@ -198,15 +201,17 @@ export function CoachingPanel({
         setResponseToken(currentToken);
         const trustedGuidance = available && ['safe_gate', 'deterministic_fallback', 'adaption_ai'].includes(data.source ?? '');
         setCoaching({
-          title:
+          title: practiceOnly ? 'Practice options' : mode === 'explain' ? 'Understanding your assessment' :
             data.source === 'adaption_ai' && trustedGuidance ? 'Adaption AI coaching' : data.source === 'deterministic_fallback' ? 'Rule-based guidance' : data.source === 'mock' ? 'Synthetic provider response' : 'Safety and evidence guidance',
           body:
-            (trustedGuidance ? data.summary : data.visual_safety_message) ||
+            (practiceOnly ? data.decision?.message : trustedGuidance ? data.summary : data.visual_safety_message) ||
             data.decision?.message ||
             'No assessment-specific guidance is available.',
           safetyNote: data.visual_safety_message || data.safety?.escalation_message || '',
           explanations: trustedGuidance ? (data.explanations ?? []).map((e) => e.text) : [],
-          recommendations: trustedGuidance ? practiceCards(data, activeIds.movement) : [],
+          recommendations: available && practiceOnly
+            ? verifiedPracticeCards(data, activeIds.movement)
+            : trustedGuidance ? practiceCards(data, activeIds.movement) : [],
         });
       } else {
         setStatusNote(
@@ -485,7 +490,13 @@ export function CoachingPanel({
               </details>)}
             </div>}
           </section>}
-          <button type="button" className="p3-btn p4-refresh" disabled={loading || chatBusy || voiceBusy || recovery !== 'idle'} onClick={() => { void fetchCoaching(); }}>Refresh coaching</button>
+          <fieldset className="p4-actions p4-guidance-options" disabled={loading || chatBusy || voiceBusy || recovery !== 'idle'}>
+            <legend>Coaching options</legend>
+            <button type="button" className="p3-btn p4-refresh" onClick={() => void fetchCoaching()}>Refresh coaching</button>
+            <button type="button" className="p3-btn" onClick={() => void fetchCoaching('explain')}>Explain my results</button>
+            <button type="button" className="p3-btn" onClick={() => void fetchCoaching('practice')}>Check practice options</button>
+          </fieldset>
+          {chatSessionId && <p className="p4-note">Choosing another coaching option clears this conversation.</p>}
         </>}
         {token && recovery === 'idle' && <AdaptivePracticePanel movement={movement} safetyIntake={safetyIntake} language={language} getToken={getToken} reference={trustedReference} contextId={sessionId} busy={loading||chatBusy||voiceBusy} safetyAvailable={!hold} onHold={()=>{setServerSafety('hold');setCoaching(null);stopVoice();chatRequest.current?.abort();setChatBusy(false);onTrustedHold?.();}} />}
         {localEvidence && <section className="p4-section"><h3>Captured evidence</h3><p>{localEvidence[language]}</p><p className="p4-note">A factual replay summary, separate from AI recommendations or safety authorization.</p></section>}

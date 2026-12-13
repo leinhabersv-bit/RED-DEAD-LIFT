@@ -54,11 +54,12 @@ export function ProgressPanel({
   const currentAlertIds = currentAlerts?.ids ?? null;
   const [dualWarning, setDualWarning] = useState(false);
   const [practicePercent, setPracticePercent] = useState('');
+  const [practiceNotes, setPracticeNotes] = useState('');
   const [pendingPractice, setPendingPractice] = useState<PracticeReceipt | null>(null);
   const requestRef = useRef<AbortController | null>(null);
   const actionRef = useRef(false);
 
-  const fetchDashboard = useCallback(async () => {
+  const fetchDashboard = useCallback(async (refreshSafety = false) => {
     const currentToken = getToken?.();
     requestRef.current?.abort();
     setSyncedToken(null);
@@ -69,7 +70,12 @@ export function ProgressPanel({
     setLoading(true);
     setStatusNote('');
     try {
-      const response = await fetch('/api/progress', { headers: { Authorization: `Bearer ${currentToken}` }, signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]) });
+      const options: RequestInit = {
+        headers: { Authorization: `Bearer ${currentToken}` },
+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]),
+        cache: 'no-store',
+      };
+      const response = await fetch('/api/progress', options);
       if (!current()) return;
       if (!response.ok) {
         setStatusNote(response.status === 401 ? 'Sign in again to sync progress history.' : 'Account history could not be refreshed. Any previous results are out of date.');
@@ -78,6 +84,26 @@ export function ProgressPanel({
       const raw = await response.json() as Record<string, unknown>;
       if (!current()) return;
       if (!raw || !Array.isArray(raw.assessments) || !Array.isArray(raw.movement_trends)) throw new Error('Unexpected progress response');
+      // Initial progress already includes both snapshots. An explicit refresh
+      // asks for current alerts and individual symptom readings as well.
+      if (refreshSafety) {
+        const [alerts, trends] = await Promise.all([
+          fetch('/api/alerts', options), fetch('/api/pain/trends', options),
+        ]);
+        if (!current()) return;
+        if (!alerts.ok || !trends.ok) throw new Error('Safety refresh incomplete');
+        const [latestAlerts, latestTrends] = await Promise.all([alerts.json(), trends.json()]);
+        if (!current()) return;
+        const previous = currentAlertSnapshot(raw);
+        const latest = currentAlertSnapshot({ alerts: latestAlerts });
+        if (!latest || !previous || previous.severity !== latest.severity ||
+            previous.ids.length !== latest.ids.length || previous.ids.some(id => !latest.ids.includes(id))) {
+          setStatusNote('Safety records changed during refresh. Refresh again before logging practice.');
+          return;
+        }
+        raw.alerts = latestAlerts;
+        raw.pain_trends = latestTrends;
+      }
       const parsed = normalizeProgressPayload(raw);
       const dual = raw.dual_verification as { current_symptom_alert_ids?: unknown; movement_improved_with_symptom_alert?: boolean } | undefined;
       const snapshot = currentAlertSnapshot(raw);
@@ -108,7 +134,7 @@ export function ProgressPanel({
       setDataToken(null);
       setCurrentAlerts(null);
       setPendingPractice(null);
-      setPracticePercent('');
+      setPracticePercent(''); setPracticeNotes('');
       void fetchDashboard();
     });
     return () => { active = false; requestRef.current?.abort(); };
@@ -156,7 +182,7 @@ export function ProgressPanel({
     const receipt = pendingPractice ?? {
       id: typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : toAssessmentUuid(`practice-${Date.now()}`),
       movement: activeIds.movement, completion_percent: percent,
-      notes: 'Self-reported past practice; not a verified exercise assessment.',
+      notes: practiceNotes.trim() || 'Self-reported past practice.',
       recorded_at: new Date(Date.now() - 1000).toISOString(),
     };
     setPendingPractice(receipt);
@@ -167,7 +193,7 @@ export function ProgressPanel({
       });
       if (getToken?.() !== currentToken) return;
       if (res.ok) {
-        setPendingPractice(null); setPracticePercent('');
+        setPendingPractice(null); setPracticePercent(''); setPracticeNotes('');
         await fetchDashboard();
         if (getToken?.() === currentToken) setStatusNote('Self-reported practice logged.');
       } else setStatusNote('Practice was not confirmed. Retry the same receipt to avoid duplicates.');
@@ -217,7 +243,15 @@ export function ProgressPanel({
           {visible && sessions.length > 0 ? <section className="p4-section">
             <h3>Saved sessions</h3>
             <ul className="p4-record-list">{sessions.map(entry => <li key={entry.sessionId}>
-              <div><strong>{entry.movementLabel}</strong><p className="p4-note">{entry.safetyStatus} · {entry.detailLabel}</p><time dateTime={entry.dateLabel}>{Number.isFinite(Date.parse(entry.dateLabel)) ? new Date(entry.dateLabel).toLocaleString() : "Date unavailable"}</time>{entry.limitations?.length ? <p className="p4-note">{entry.limitations.join('; ')}</p> : null}</div>
+              <div><strong>{entry.movementLabel}</strong><p className="p4-note">{entry.safetyStatus} · {entry.detailLabel}</p><time dateTime={entry.dateLabel}>{Number.isFinite(Date.parse(entry.dateLabel)) ? new Date(entry.dateLabel).toLocaleString() : "Date unavailable"}</time>{entry.limitations?.length ? <p className="p4-note">{entry.limitations.join(' · ')}</p> : null}
+                {entry.observations?.some(item => item.details.length) && <details className="p4-readings">
+                  <summary>Session measurements</summary>
+                  {entry.observations.map((item,i) => <div key={i}>
+                    <strong>{item.movement}</strong>
+                    {item.details.map((line,j) => <p key={j}>{line}</p>)}
+                  </div>)}
+                </details>}
+              </div>
               {entry.reportId && <button type="button" className="p3-btn" onClick={async () => {
                 const outcome = await downloadAssessmentPdf(entry.reportId!, getToken);
                 if (getToken?.() === token) setStatusNote(outcome.message);
@@ -228,15 +262,35 @@ export function ProgressPanel({
           {visible && practiceSummary && <p className="p4-note">{practiceSummary} (self-reported)</p>}
           {visible && interpretation && <p className="p4-note">{interpretation}</p>}
           {visible && painTrends.length > 0 && <section className="p4-section"><h3>Reported discomfort</h3>
-            <ul className="p4-record-list">{painTrends.map((trend, idx) => <li key={`${trend.region}-${idx}`}><div><strong>{trend.region}{trend.side ? ' · ' + trend.side : ''}</strong><p className="p4-note">{trend.status}{trend.change != null ? ' · Change: ' + trend.change : ''}</p>{trend.reason && <p className="p4-note">{trend.reason}</p>}</div><span className="p4-note">{trend.spanDays} days</span></li>)}</ul>
+            <p className="p4-note">Reported intensity ranges from 0 to 10. Changes need professional interpretation.</p>
+            <ul className="p4-record-list">{painTrends.map((trend, idx) => (
+              <li key={`${trend.region}-${idx}`}>
+                <div>
+                  <strong>{trend.region}{trend.side ? ' · ' + trend.side : ''}</strong>
+                  <p className="p4-note">{trend.status}{trend.change != null ? ' · Change ' + trend.change : ''}</p>
+                  {trend.reason && <p className="p4-note">{trend.reason}</p>}
+                  {trend.points.length > 0 && <details className="p4-readings">
+                    <summary>View readings ({trend.points.length})</summary>
+                    {trend.points.map((point, i) => <p key={i}>
+                      <time dateTime={point.recordedAt}>{new Date(point.recordedAt).toLocaleString()}</time>
+                      <strong>{point.intensity}/10</strong>
+                    </p>)}
+                  </details>}
+                </div>
+                <span className="p4-note">{trend.spanDays} days</span>
+              </li>
+            ))}</ul>
           </section>}
           <div className="p4-actions">
-            <button type="button" className="p3-btn" disabled={loading || actionBusy} onClick={() => { void fetchDashboard(); }}>Refresh progress</button>
+            <button type="button" className="p3-btn" disabled={loading || actionBusy} onClick={() => { void fetchDashboard(true); }}>Refresh progress</button>
           </div>
           {!localSummary && <Suspense fallback={<p className="p4-note">Loading symptom check-in…</p>}><AccountSymptomCheckIn getToken={getToken} onStart={() => { requestRef.current?.abort(); setSyncedToken(null); setLoading(false); }} onRefresh={fetchDashboard} /></Suspense>}
           {localSummary && <section className="p4-section"><h3>Log past practice</h3><p className="p4-note">Self-report the portion actually completed. This is not a recommendation or medical clearance.</p>
             {safetyHold && <p className="p4-note">Logging is paused until current safety information is available and any active hold is reviewed.</p>}
             <label className="p3-field">Completion (%)<input type="number" min={0} max={100} step={1} value={practicePercent} disabled={Boolean(pendingPractice) || actionBusy || safetyHold} onChange={event => setPracticePercent(event.target.value)} /></label>
+            <label className="p3-field">Practice notes (optional)
+              <textarea value={practiceNotes} maxLength={500} disabled={Boolean(pendingPractice) || actionBusy || safetyHold} onChange={event => setPracticeNotes(event.target.value)} />
+            </label>
             <button type="button" className="p3-btn primary" disabled={loading || actionBusy || safetyHold || practicePercent === '' || !Number.isInteger(Number(practicePercent)) || Number(practicePercent) < 0 || Number(practicePercent) > 100} onClick={() => { void handleLogPractice(); }}><PlusCircle size={16} aria-hidden="true" /> {pendingPractice ? 'Retry same receipt' : 'Save self-reported practice'}</button>
           </section>}
         </>}

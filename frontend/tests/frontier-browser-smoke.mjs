@@ -136,6 +136,12 @@ try {
   // Exercise P4's real rendered component against in-page, credential-free fixtures.
   await call('Page.navigate',{url:url+'/p4-recovery/'});
   await wait(contains('Fixture-only guidance'),'coaching fixture ready');
+  await click('Explain my results');
+  await wait(contains('Explanation from the fixture'),'explanation response');
+  await click('Check practice options');
+  await wait(contains('Test practice option'),'practice response');
+  await click('Refresh coaching');
+  await wait(contains('Fixture-only guidance'),'combined response');
   await click('Why was my knee flagged?');
   await wait(contains('First fixture answer'),'first conversation');
   await click('Enable spoken guidance','label');
