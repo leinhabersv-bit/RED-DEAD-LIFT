@@ -110,7 +110,7 @@ try {
         const rect = selector => document.querySelector(selector).getBoundingClientRect()
         const art = rect('.hero-visual img')
         return {
-          centered: Math.abs(art.left + art.width / 2 - innerWidth / 2) <= 2,
+          centered: Math.abs(art.left + art.width / 2 - document.documentElement.clientWidth / 2) <= 2,
           titleClear: rect('.hero h1').bottom < art.top,
           captionClear: rect('.hero .intro').top >= art.bottom,
           actionVisible: rect('.hero-actions a').bottom <= innerHeight
