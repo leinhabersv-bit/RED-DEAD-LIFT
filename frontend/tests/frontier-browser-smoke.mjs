@@ -105,6 +105,19 @@ try {
     await evaluate('document.fonts.ready.then(()=>true)');
     const homeOverflow=await evaluate('Math.max(document.documentElement.scrollWidth,document.body.scrollWidth)-innerWidth');
     assert.ok(homeOverflow<=2,'Homepage overflows viewport by '+homeOverflow+'px at '+width);
+    if (width <= 780) {
+      const hero = await evaluate(`(() => {
+        const rect = selector => document.querySelector(selector).getBoundingClientRect()
+        const art = rect('.hero-visual img')
+        return {
+          centered: Math.abs(art.left + art.width / 2 - innerWidth / 2) <= 2,
+          titleClear: rect('.hero h1').bottom < art.top,
+          captionClear: rect('.hero .intro').top >= art.bottom,
+          actionVisible: rect('.hero-actions a').bottom <= innerHeight
+        }
+      })()`)
+      for (const [check, passed] of Object.entries(hero)) assert.ok(passed, 'Hero '+check+' at '+width)
+    }
     await click('Start assessment','a');
     await wait('!!document.querySelector(".p3-pick-first select")','direct exercise picker');
     assert.ok(await evaluate('document.querySelector(".p3-pick-first select").getBoundingClientRect().bottom < innerHeight'));

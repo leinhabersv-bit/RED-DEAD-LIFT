@@ -124,10 +124,10 @@ function App() {
               <h1>Red Dead<br /><em>Lift.</em></h1>
             </div>
             <figure className="hero-visual">
-              <img src="/frontier-deadlift.webp" srcSet="/frontier-deadlift-480.webp 480w, /frontier-deadlift-768.webp 768w, /frontier-deadlift-1152.webp 1152w, /frontier-deadlift.webp 1500w" sizes="(max-width: 780px) 100vw, 74vw" alt="Western illustration of a lifter gripping a barbell at sundown" width="1500" height="1000" fetchPriority="high" />
+              <img src="/frontier-deadlift.webp" srcSet="/frontier-deadlift-480.webp 480w, /frontier-deadlift-768.webp 768w, /frontier-deadlift-1152.webp 1152w, /frontier-deadlift.webp 1500w" sizes="(max-width: 780px) 114vw, 74vw" alt="Western illustration of a lifter gripping a barbell at sundown" width="1500" height="1000" fetchPriority="high" />
             </figure>
             <div className="hero-copy hero-details">
-              <p className="intro"><span className="hero-intro-full">Choose an exercise, complete a safety check and record one movement. See your joint angles and replay right away.</span><span className="hero-intro-compact">Record a movement. See your angles.</span></p>
+              <p className="intro"><span className="hero-intro-full">Choose an exercise, complete a safety check and record one movement. See your joint angles and replay right away.</span><span className="hero-intro-compact">Record your movement.<br />See your joint angles in replay.</span></p>
               <div className="hero-actions">
                 <Link className="button button-accent" to="/assessment?start=1" viewTransition onPointerEnter={warmAssessment} onFocus={warmAssessment}>
                   Start assessment <ArrowRight size={18} aria-hidden="true" />
