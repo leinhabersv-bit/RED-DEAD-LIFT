@@ -40,7 +40,7 @@ class TrackingEvidence:
 class Measurement:
     name: str
     value: float
-    unit: Literal["degrees", "count", "milliseconds", "percent", "meters", "image_heights"]
+    unit: Literal["degrees", "count", "milliseconds", "percent", "meters", "image_heights", "steps_per_minute"]
     origin: Literal["observed", "estimated"]
     side: Side | None = None
 
@@ -51,6 +51,7 @@ class PhaseEvent:
     timestamp_ms: int
     repetition: int
     side: Side | None = None
+    origin: Literal["observed", "estimated"] | None = None
 
 
 @dataclass(frozen=True, slots=True)

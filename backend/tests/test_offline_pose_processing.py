@@ -138,7 +138,7 @@ def test_candidate_golden_keyframes_normalize_without_fabricating_measurements(c
         assert events["landing"] - events["takeoff"] == case["oracle"]["flight_duration_ms"]
     result = analyze_offline(capture(movement=case["movement"], protocol=case["protocol"], view=case["view"]),
                              frames, coordinates="normalized")
-    if case["movement"] == "lunge":
+    if case["movement"] in ("lunge", "running"):
         assert isinstance(result, AbstainedEvidence)
     else:
         assert result == UnavailableAnalysis("unsupported_analyzer")
