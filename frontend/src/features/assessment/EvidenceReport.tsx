@@ -13,6 +13,7 @@ import type { CompletedAssessment } from './p3Types.ts';
 import { RepetitionEvidence } from './RepetitionEvidence.tsx';
 import { LocalGhostComparison } from '../coaching/components/LocalGhostComparison.tsx';
 import type { LocalBaseline } from './localComparison.ts';
+import { MetricEvidenceExplorer } from './MetricEvidenceExplorer.tsx';
 import { captureEvidenceDigest, printableCaptureEvidence, spokenCaptureEvidence } from './captureEvidenceDigest.ts';
 
 const SKELETON_LINKS: Array<[number, number]> = [
@@ -119,7 +120,7 @@ export function EvidenceReport({
 
   function jumpToTimestamp(ts: number) {
     if (!frames.length) return;
-    const best = nearestFrameIndex(frames, ts);
+    const best = nearestFrameIndex(frames, ts, 0);
     setPlaying(false);
     if (best === null) { setReplayNotice('Evidence for this timestamp is no longer retained.'); return; }
     setReplayNotice('');
@@ -327,7 +328,7 @@ export function EvidenceReport({
                 <span>Min Knee Angle</span>
                 <strong>{minKnee}</strong>
               </div>
-              {movement === 'squat' && <div className="p3-metric-box">
+              {movement === 'squat' && view === 'side' && <div className="p3-metric-box">
                 <span>Estimated squat reps</span>
                 <strong>{validAngles.length > 0 ? result.reps : '—'}</strong>
               </div>}
@@ -369,7 +370,7 @@ export function EvidenceReport({
             <ul className="p3-findings-list">
               {movement !== 'squat' && !result.findings.length ? <li><span>Exercise-specific findings are not available from this replay. Review the measured ranges and limitations above.</span></li> : result.findings.length === 0 ? (
                 <li>
-                  <span>No complete squat repetitions were detected.</span>
+                  <span>{view==='side'?'No complete squat repetitions were detected.':'Repetition detection is unavailable for this camera view.'}</span>
                 </li>
               ) : (
                 result.findings.map((f, idx) => (
@@ -423,6 +424,7 @@ export function EvidenceReport({
 
         </aside>
       </div>
+      <MetricEvidenceExplorer samples={measurements.samples} activeMs={frame?.timestamp_ms} onJump={jumpToTimestamp}/>
       {movement === 'squat' && view === 'side' && <div className="p3-judge-grid p3-live-evidence-grid">
         <RepetitionEvidence result={result} onJump={jumpToTimestamp} />
         {postCaptureReviewed ? <LocalGhostComparison key={sessionId} result={result} baseline={baseline} onBaseline={onKeepBaseline} onClear={onClearBaseline} onJump={jumpToTimestamp} /> : <section className="p3-panel p3-paper"><h2>Ghost-Fit comparison</h2><p>Complete the post-capture symptom check before comparing or retaining a baseline.</p><button type="button" className="p3-btn" onClick={()=>document.getElementById('p3-post-capture')?.scrollIntoView({block:'start'})}>Review symptoms</button></section>}

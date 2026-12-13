@@ -718,3 +718,16 @@ test('V14 judge cases reuse measured consistency logic and withhold conclusions 
   assert.equal(evaluateFieldCase(2,true)?.status,'symptom_hold');
   assert.equal(evaluateFieldCase(-1,false),null);
 });
+
+import { measurementTrace } from '../src/features/assessment/measurementTrace.ts';
+test('V14 metric explorer preserves gaps, original timestamps and exact extrema',()=>{
+  const input=v14MeasuredFixture([160,120,null,90,100,120,160],[]);
+  input.samples[5].timestamp_ms=1000; input.samples[6].timestamp_ms=1100;
+  const trace=measurementTrace(input.samples,'left_knee_degrees',180)!;
+  assert.equal(trace.observed,6);assert.equal(trace.total,7);
+  assert.deepEqual(trace.runs.map(r=>r.map(p=>p.timestampMs)),[[0,100],[300,400],[1000,1100]]);
+  assert.deepEqual(trace.minimum,{timestampMs:300,value:90});
+  assert.deepEqual(trace.maximum,{timestampMs:0,value:160});
+  assert.equal(measurementTrace(input.samples,'right_knee_degrees',180),null);
+  assert.equal(measurementTrace([...input.samples].reverse(),'left_knee_degrees',180),null);
+});

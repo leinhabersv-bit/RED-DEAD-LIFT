@@ -4,6 +4,8 @@ import type { Movement } from '../../types/contracts.ts';
 import type { TokenProvider } from '../assessment/p3Api.ts';
 import type { LocalFinding } from '../assessment/p3Types.ts';
 import { AssistantChatPanel } from '../voice/components/AssistantChatPanel.tsx';
+import { AdaptivePracticePanel } from './components/AdaptivePracticePanel.tsx';
+import type { TrustedGuidanceReference } from './practicePlan.ts';
 import type { VoiceTranscriptEntry } from '../voice/types.ts';
 import '../dashboard/dashboard.css';
 import { permitsGuidance, practiceCards, buildGuidanceRequest, buildLocalSessionSummary } from './p4Logic.ts';
@@ -28,6 +30,7 @@ export interface CoachingPanelProps {
   reps?: number;
   qualityPct?: number | null;
   localEvidence?: Record<'en'|'es',string>;
+  trustedReference?: TrustedGuidanceReference | null;
   getToken?: TokenProvider;
 }
 
@@ -40,6 +43,7 @@ export function CoachingPanel({
   reps,
   qualityPct,
   localEvidence,
+  trustedReference,
   getToken,
 }: CoachingPanelProps) {
   const activeIds = { assessmentId, sessionId, movement };
@@ -396,6 +400,7 @@ export function CoachingPanel({
           </section>}
           <button type="button" className="p3-btn p4-refresh" disabled={loading || chatBusy || voiceBusy} onClick={() => { void fetchCoaching(); }}>Refresh coaching</button>
         </>}
+        <AdaptivePracticePanel movement={movement} safetyIntake={safetyIntake} language={language} getToken={getToken} reference={trustedReference} contextId={sessionId} busy={loading||chatBusy||voiceBusy} onHold={()=>{setServerSafety('hold');setCoaching(null);stopVoice();chatRequest.current?.abort();setChatBusy(false);}} />
         {localEvidence && <section className="p4-section"><h3>Captured evidence</h3><p>{localEvidence[language]}</p><p className="p4-note">A factual replay summary, separate from AI recommendations or safety authorization.</p></section>}
         <section className="p4-section p4-voice" aria-label="Audio controls">
           <div className="p4-section-head"><h3><Volume2 size={18} aria-hidden="true" /> Spoken guidance</h3>
