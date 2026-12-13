@@ -69,9 +69,10 @@ export function RedDeadLiftApp({
     const requested = params.get('movement');
     return MOVEMENTS_META.find(item => item.id === requested);
   });
-  const [screen, setScreen] = useState<Screen>(preferredMovement ? 1 : 0);
+  const entry = preferredMovement || new URLSearchParams(window.location.search).get('start') === '1' ? 1 : 0;
+  const [screen, setScreen] = useState<Screen>(entry);
   const [localBaseline, setLocalBaseline] = useState<LocalBaseline | null>(null);
-  const [unlocked, setUnlocked] = useState<Screen>(preferredMovement ? 1 : 0);
+  const [unlocked, setUnlocked] = useState<Screen>(entry);
   const [onboardingStep, setOnboardingStep] = useState<1 | 2 | 3>(1);
   const [draft, setDraft] = useState<OnboardingDraft>(INITIAL_DRAFT);
   const draftEdited = useRef(false);
@@ -481,8 +482,8 @@ export function RedDeadLiftApp({
             </div>
 
             <ServiceReadiness />
-            <section className="p3-protocol" aria-labelledby="assessment-guide-title">
-              <h2 id="assessment-guide-title">How assessment works</h2>
+            <details className="p3-protocol review-section">
+              <summary>How assessment works</summary>
               <ol className="p3-protocol-strip">
                 <li>
                   <img className="protocol-art" src={highPass} alt="" loading="lazy" decoding="async" />
@@ -505,7 +506,7 @@ export function RedDeadLiftApp({
                   <p>Review server-calculated angles, compare observed squat repetitions and revisit your own baseline.</p>
                 </li>
               </ol>
-            </section>
+            </details>
           </section>
         )}
 
@@ -544,13 +545,13 @@ export function RedDeadLiftApp({
         {screen === 1 && localBaseline && !accountOpen && !cameraCheck && <div className="p3-baseline-notice" role="status"><span>Baseline retained in this tab only. Complete a fresh safety check for the follow-up.</span><button type="button" className="p3-btn" onClick={() => setLocalBaseline(null)}>Delete baseline</button></div>}
         {screen === 1 && onboardingStep === 1 && !accountOpen && !cameraCheck && (
           <label className="p3-pick-first">
-            <strong>What would you like to check?</strong>
+            <strong>Choose your exercise</strong>
             <select value={preferredMovement?.id ?? ''} disabled={busy} onChange={event => {
               const next = MOVEMENTS_META.find(item => item.id === event.target.value);
               if (next?.id !== 'squat') setLocalBaseline(null);
               setPreferredMovement(next);
             }}>
-              <option value="">Choose after screening</option>
+              <option value="">Select exercise (optional)</option>
               {MOVEMENTS_META.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
             </select>
           </label>

@@ -55,7 +55,8 @@ export function OnboardingFlow({
   useEffect(() => {
     if (previousStep.current === substep) return;
     previousStep.current = substep;
-    stepHeading.current?.focus();
+    stepHeading.current?.focus({ preventScroll: true });
+    window.scrollTo({top:0, behavior:"instant"});
   }, [substep]);
 
   const [today] = useState(() => new Date().toISOString().slice(0, 10));
@@ -160,7 +161,7 @@ export function OnboardingFlow({
 
             <div className="p3-row2">
               <div className="p3-field">
-                <label htmlFor="p3-sport">Primary Sport or Activity</label>
+                <label htmlFor="p3-sport">Sport or activity</label>
                 <input
                   id="p3-sport"
                   name="sport"
@@ -178,7 +179,7 @@ export function OnboardingFlow({
                 </datalist>
               </div>
               <div className="p3-field">
-                <label htmlFor="p3-exp">{draft.trainingExperience !== undefined ? 'Saved training experience' : 'Training experience (months)'}</label>
+                <label htmlFor="p3-exp">{draft.trainingExperience !== undefined ? 'Saved training experience' : 'Months trained'}</label>
                 {draft.trainingExperience !== undefined ? <select id="p3-exp" value={draft.trainingExperience} onChange={e => patch('trainingExperience', e.target.value as OnboardingDraft['trainingExperience'])}>{['none','beginner','intermediate','advanced'].map(value => <option key={value} value={value}>{value}</option>)}</select> : <input
                   id="p3-exp"
                   name="experienceMonths"
@@ -194,7 +195,7 @@ export function OnboardingFlow({
 
             <div className="p3-row2">
               <div className="p3-field">
-                <label htmlFor="p3-age">Age (years){signedIn ? " · required" : " · optional"}</label>
+                <label htmlFor="p3-age">Age{signedIn ? " · required" : " · optional"}</label>
                 <input
                   id="p3-age"
                   required={signedIn}
@@ -208,7 +209,7 @@ export function OnboardingFlow({
                 />
               </div>
               <div className="p3-field">
-                <label htmlFor="p3-freq">Training days per week</label>
+                <label htmlFor="p3-freq">Days per week</label>
                 <select
                   id="p3-freq"
                   value={draft.sessionsPerWeek}
@@ -219,8 +220,9 @@ export function OnboardingFlow({
               </div>
             </div>
 
-            <div className="p3-field">
-              <label htmlFor="p3-goals">Movement Goals (optional, comma-separated)</label>
+            <details className="p3-field intake-goals" open={draft.fitnessGoals?.length ? true : undefined}>
+              <summary>Training goals (optional)</summary>
+              <label htmlFor="p3-goals">Separate goals with commas</label>
               <input
                 id="p3-goals"
                 value={goalsText}
@@ -230,15 +232,15 @@ export function OnboardingFlow({
                 placeholder="e.g. Squat depth, Knee stability"
                 onChange={(e) => { setGoalsText(e.target.value); patch('fitnessGoals', e.target.value.split(',').map(g => g.trim()).filter(Boolean).slice(0,10)); }}
               />
-            </div>
+            </details>
 
             {localError && <p className="p3-callout danger" role="alert">{localError}</p>}
             <div className="p3-actions p3-step-actions">
               <button type="button" className="p3-btn" onClick={onBackToLanding}>
-                ← Overview
+                Overview
               </button>
               <button type="submit" className="p3-btn primary">
-                Next: Injuries &amp; Body Map →
+                Next: Injuries →
               </button>
             </div>
           </div>

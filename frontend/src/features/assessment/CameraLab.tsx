@@ -115,7 +115,6 @@ function CameraCapture({
   const [motion, setMotion] = useState('');
   const [reviewable, setReviewable] = useState(false);
   const gapRef = useRef<{ since: number; missed: number } | null>(null);
-  const handsFree = useRef(false);
   const [autoEnd, setAutoEnd] = useState(true);
   const reviewableRef = useRef(false);
   const [previewAngle, setPreviewAngle] = useState<number | null>(null);
@@ -153,7 +152,6 @@ function CameraCapture({
     setRunning(false);
     setCameraReady(false);
     cancelStart();
-    handsFree.current = false;
     captureStartRef.current = null;
     gapRef.current = null;
     setCapturing(false);
@@ -290,7 +288,7 @@ function CameraCapture({
       }
       nextReviewable = captureIsReviewable(framesRef.current, qualityRef.current);
       if (autoEnd && nextReviewable && accepted && returnedToStart(framesRef.current, movement)) {
-        endTake('Back at your starting height. Camera stopped automatically. Select Finish & Review.');
+        endTake('Camera stopped automatically.');
         return;
       }
     }
@@ -395,7 +393,6 @@ function CameraCapture({
       modelRef.current = detector;
       setCameraReady(true);
       if (automatic && !diagnostic) {
-        handsFree.current = true;
         armedRef.current = { since: null, requestedAt: null };
         setArmed(true);
         document.querySelector('.p3-viewport[data-mode="live"]')?.scrollIntoView({ block: 'start' });
@@ -532,7 +529,7 @@ function CameraCapture({
 
 
   function endTake(message: string) {
-    if (handsFree.current && captureStartRef.current !== null &&
+    if (!diagnostic && captureStartRef.current !== null &&
         captureIsReviewable(framesRef.current, qualityRef.current)) {
       void handleFinish();
       return;
@@ -713,7 +710,7 @@ function CameraCapture({
                 </strong>
               </div>
               <div className="p3-telemetry-cell">
-                <span className="p3-cap">Quality / Frames</span>
+                <span className="p3-cap">Tracking / Frames</span>
                 <strong className="p3-mono">{qualityLabel} · {retainedFramesLabel}</strong>
               </div>
             </div>
@@ -730,7 +727,7 @@ function CameraCapture({
               <label className="p3-check p3-auto-end">
                 <input type="checkbox" checked={autoEnd} onChange={event => setAutoEnd(event.target.checked)} />
                 <span><strong>Auto-stop after one movement</strong><br />
-                  Pause at your starting height for a moment to finish. Turn off for multiple reps.
+                  Turn off for multiple reps.
                 </span>
               </label>
             )}
@@ -739,7 +736,7 @@ function CameraCapture({
                 <button type="button" className="p3-btn primary" onClick={() => void startLiveCamera(true)}>
                   {isError ? 'Try hands-free again' : 'Start hands-free'} <ArrowRight size={18} aria-hidden="true" />
                 </button>
-                <p>{autoEnd && movement !== 'running' ? 'Pause at your starting height to finish.' : 'Step out of view to finish.'} We’ll send joint coordinates for analysis and open your results automatically. Video stays on your device.</p>
+                <p>{autoEnd && movement !== 'running' ? 'Pause at your starting height to finish.' : 'Step out of view to finish.'} Results open automatically. Video stays on your device.</p>
               </div>
             )}
             <div className="p3-viewport-foot p3-camera-controls">
@@ -788,7 +785,6 @@ function CameraCapture({
                     disabled={!cameraReady || paused}
                     onClick={() => {
                       if (armedRef.current) {
-                        handsFree.current = false;
                         cancelStart();
                         setStatusMsg('Start cancelled. Camera preview is still on.');
                         return;
@@ -807,7 +803,6 @@ function CameraCapture({
                     type="button"
                     className="p3-btn"
                     onClick={() => {
-                      handsFree.current = false;
                       cancelStart();
                       const next = !paused;
                       pausedRef.current = next;
@@ -821,20 +816,18 @@ function CameraCapture({
                     {paused ? 'Resume tracking' : 'Pause tracking'}
                   </button>
                 )}
-                {running && (
+                {running && !reviewable && (
                   <button
                     type="button"
                     className="p3-btn"
                     onClick={() => {
                       stopAll();
-                      const ready = captureIsReviewable(framesRef.current, qualityRef.current);
                       setStatusMsg(diagnostic ? 'Camera preview stopped.'
-                        : ready ? 'Camera stopped. Select Finish & Review to analyze your capture.'
                         : !capturing ? 'Preview stopped. Enable the camera and select Start Capture to record.'
                         : 'Insufficient tracking. Retry and keep your whole body visible for at least one second.');
                     }}
                   >
-                    {!cameraReady ? 'Cancel startup' : diagnostic ? 'Stop preview' : reviewable ? 'Stop camera' : 'Stop'}
+                    {!cameraReady ? 'Cancel startup' : diagnostic ? 'Stop preview' : 'Stop'}
                   </button>
                 )}
               </div>

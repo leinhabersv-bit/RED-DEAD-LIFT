@@ -105,7 +105,10 @@ try {
     await evaluate('document.fonts.ready.then(()=>true)');
     const homeOverflow=await evaluate('Math.max(document.documentElement.scrollWidth,document.body.scrollWidth)-innerWidth');
     assert.ok(homeOverflow<=2,'Homepage overflows viewport by '+homeOverflow+'px at '+width);
-    await click('Open assessment','a');
+    await click('Start assessment','a');
+    await wait('!!document.querySelector(".p3-pick-first select")','direct exercise picker');
+    assert.ok(await evaluate('document.querySelector(".p3-pick-first select").getBoundingClientRect().bottom < innerHeight'));
+    await call('Page.navigate',{url:url+'/assessment'});
     await wait(contains('How assessment works'),'assessment overview');
     await click('Service status','summary');
     await wait(contains('Measurement API'),'service details');

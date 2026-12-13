@@ -1,3 +1,4 @@
+import { formReview } from './formReview.ts';
 import type { ReplayValues } from '../../types/contracts.ts';
 import type { CompletedAssessment } from './p3Types.ts';
 import { squatObservations, validRepetitionBoundaries, type RepObservation, type KneeSide } from './repetitionEvidence.ts';
@@ -35,7 +36,7 @@ export function captureEvidenceDigest(result: CompletedAssessment) {
     movement:result.movement, name:movementNames[result.movement], view:result.view,
     durationMs, sampleCount:ordered?samples.length:0,
     acceptedPct:captureQualityPercent(result.captureQuality.observed,result.captureQuality.accepted),
-    metrics,reps,cycles,
+    metrics,reps,cycles,review:formReview(result,reps),
   };
 }
 export type CaptureEvidenceDigest = ReturnType<typeof captureEvidenceDigest>;
@@ -64,6 +65,7 @@ export function printableCaptureEvidence(d:CaptureEvidenceDigest) {
 *{box-sizing:border-box}body{margin:0;background:#f1ece2;color:#272019;font:15px/1.6 system-ui,sans-serif}main{max-width:860px;margin:24px auto;padding:32px;background:#fffdf7;border:1px solid #c8b69b}header{border-bottom:4px solid #9b2b22;padding-bottom:20px;margin-bottom:24px}h1,h2{font-family:Georgia,serif;line-height:1.15}h1{font-size:34px;margin:8px 0}h2{font-size:22px;margin-top:28px}.kicker{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:1.8px;color:#8a211e}.label{border-left:4px solid #9b2b22;background:#f5e9d8;padding:12px}table{border-collapse:collapse;width:100%;font-size:14px}td,th{padding:10px;text-align:left;border-bottom:1px solid #ded4c4}th{background:#efe7d9;font-size:12px;text-transform:uppercase}dl{display:grid;grid-template-columns:1fr 1fr;gap:12px}dl div{border:1px solid #ded4c4;padding:12px}dt{font-size:12px;text-transform:uppercase}dd{margin:5px 0 0;font-size:22px;font-weight:700}footer{border-top:1px solid #bba98f;padding-top:12px;margin-top:24px;font-size:12px;color:#635547}@media(max-width:520px){main{padding:18px;margin:0}td,th{padding:6px;font-size:12px}}@media print{body,main{background:white}main{border:0;margin:0;padding:0}tr,dl div{break-inside:avoid}h2{break-after:avoid}.screen-only{display:none}}</style></head><body><main><header><span class="kicker">RED DEAD LIFT · FRONTIER</span><h1>Movement evidence record</h1><p>${esc(d.name.en)} · ${esc(d.view)} view</p></header>
 <p class="label"><strong>Temporary local replay.</strong> Based on server-calculated 2D measurements; not a trusted account assessment or a medical report. No score or injury prediction is supplied.</p>
 <dl><div><dt>Retained measurement samples</dt><dd>${d.sampleCount}</dd></div><div><dt>Accepted tracking</dt><dd>${d.acceptedPct===null?'Unavailable':d.acceptedPct+'%'}</dd></div><div><dt>Measurement duration</dt><dd>${d.durationMs===null?'Unavailable':esc((d.durationMs/1000).toFixed(2))+' s'}</dd></div><div><dt>Server-detected squat repetitions</dt><dd>${d.reps===null?'Not available':d.reps}</dd></div></dl>
+<h2>${esc(d.review.title)}</h2><p>${esc(d.review.detail)}</p>
 <h2>Projected measurements</h2>${metricRows?`<table><thead><tr><th>Measurement</th><th>Observed range</th><th>Samples</th></tr></thead><tbody>${metricRows}</tbody></table>`:'<p>No sufficient measured range available.</p>'}
 ${cycleRows?`<h2>Repetition evidence</h2><table><thead><tr><th>Knee / rep</th><th>Minimum</th><th>Bottom timestamp</th><th>Observed cycle</th></tr></thead><tbody>${cycleRows}</tbody></table>`:''}
 <h2>Interpretation limits</h2><p>Measurements depend on camera angle, framing and visible joints. Tracking acceptance is not an accuracy or safety score. Changes in angle or cycle duration do not prove fatigue, unsafe movement or recovery. Missing evidence is not estimated. Stop if discomfort occurs and seek appropriate professional review.</p>

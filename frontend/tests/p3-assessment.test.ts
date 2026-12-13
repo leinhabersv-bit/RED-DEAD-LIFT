@@ -806,3 +806,20 @@ test('one squat ends after returning to standing, never from stillness alone', (
   const jump = frames.map(f => ({ ...f, landmarks: f.landmarks.map(p => ({ ...p, y: 1 - p.y })) }));
   assert.equal(returnedToStart(jump, 'jump'), true);
 });
+
+test('Form review distinguishes missing phases, tracking gaps and recognized squats', () => {
+  const review = (angles: (number|null)[], ends: number[] = []) => captureEvidenceDigest({
+    movement:'squat', view:'side', reps:ends.length, frames:[], findings:[],
+    measurements:v14MeasuredFixture(angles,ends), captureQuality:{accepted:8,observed:9},
+  });
+  const recognized = review([170,160,140,115,90,100,120,145,160],[800]);
+  assert.equal(recognized.review.time, 400);
+  assert.match(printableCaptureEvidence(recognized), /1 full squat detected/);
+  assert.match(review([170,160,140,115,90,100,120,145,160],[800,800]).review.title,/unavailable/);
+  assert.match(review([169,170,169]).review.detail,/No clear bending/);
+  assert.match(review([120,95,160]).review.detail,/standing start/);
+  assert.match(review([170,140,115,160]).review.detail,/115°/);
+  assert.match(review([170,140,95,110]).review.detail,/return to standing/);
+  assert.match(review([170,null,95,160]).review.detail,/gaps/);
+  assert.match(review([null,null]).review.title,/unavailable/);
+});

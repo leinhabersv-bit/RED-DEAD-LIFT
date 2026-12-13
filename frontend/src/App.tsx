@@ -126,10 +126,10 @@ function App() {
               <img src="/frontier-deadlift.webp" srcSet="/frontier-deadlift-480.webp 480w, /frontier-deadlift-768.webp 768w, /frontier-deadlift-1152.webp 1152w, /frontier-deadlift.webp 1500w" sizes="(max-width: 780px) 100vw, 74vw" alt="Western illustration of a lifter gripping a barbell at sundown" width="1500" height="1000" fetchPriority="high" />
             </figure>
             <div className="hero-copy hero-details">
-              <p className="intro"><span className="hero-intro-full">Notice changes in how you move. Capture your form, inspect the evidence, and put personal safety before performance.</span><span className="hero-intro-compact">Understand your movement. Put safety first.</span></p>
+              <p className="intro"><span className="hero-intro-full">Choose an exercise, complete a safety check and record one movement. See your joint angles and replay right away.</span><span className="hero-intro-compact">Pick an exercise. Record. See your angles.</span></p>
               <div className="hero-actions">
-                <Link className="button button-accent" to="/assessment" viewTransition onPointerEnter={warmAssessment} onFocus={warmAssessment}>
-                  Open assessment <ArrowRight size={18} aria-hidden="true" />
+                <Link className="button button-accent" to="/assessment?start=1" viewTransition onPointerEnter={warmAssessment} onFocus={warmAssessment}>
+                  Start assessment <ArrowRight size={18} aria-hidden="true" />
                 </Link>
                 <button className="button button-outline" onClick={() => openSetup()}>
                   View setup guide

@@ -484,7 +484,7 @@ html.frontier-pull-active { overflow-x: clip; }
     background: linear-gradient(180deg,#100e0d 0%,#100e0d60 5%,transparent 16%,transparent 78%,#100e0d55 88%,#100e0d 100%);
   }
   .frontier-home .hero-details { align-self: auto; gap: 10px; padding: 0; }
-  .frontier-home .hero .intro { font-size: .94rem; line-height: 1.45; max-width: none; text-shadow: none; }
+  .frontier-home .hero .intro { font-size: .94rem; line-height: 1.45; max-width: none; text-shadow: 0 1px 4px #000; padding-top: 10px; }
   .frontier-home .hero-actions { grid-template-columns: minmax(0,1fr); gap: 3px; }
   .frontier-home .hero-actions .button-accent { min-height: 48px; border-color: #b64033; }
   .frontier-home .hero-actions .button-outline { min-height: 44px; text-decoration: none; }
