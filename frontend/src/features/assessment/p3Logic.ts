@@ -373,6 +373,66 @@ export function smoothVisibleLandmarks(
   });
 }
 
+// Defer missed observations at the end of a usable take. If tracking
+// resumes, count the entire gap. Otherwise end at the last usable frame.
+export function captureBoundary(
+  gap: { since: number; missed: number } | null,
+  now: number,
+  accepted: boolean,
+  quality: { observed: number; accepted: number },
+) {
+  if (!accepted) {
+    const since = gap?.since ?? now;
+    return { stop: now - since >= 1800, gap: { since, missed: (gap?.missed ?? 0) + 1 } };
+  }
+  const resumed = { observed: quality.observed + (gap?.missed ?? 0) + 1, accepted: quality.accepted + 1 };
+  return { stop: (captureQualityPercent(resumed.observed, resumed.accepted) ?? 0) < 65, gap: null };
+}
+
+// A return to the initial height is a recording cue only. Rep counts and
+// measurements still come from the server. Running ends on exit or timeout.
+export function returnedToStart(frames: readonly LocalFrame[], movement: Movement): boolean {
+  if (movement === 'running' || frames.length < 12) return false;
+  const start = frames[0];
+  const candidates = movement === 'deadlift' ? [11, 12] : [23, 24];
+  const id = candidates.reduce((a, b) =>
+    pointQuality(start.landmarks[a]) >= pointQuality(start.landmarks[b]) ? a : b);
+  const origin = start.landmarks[id];
+  if (pointQuality(origin) < MIN_VISIBILITY) return false;
+  let excursionStart: number | null = null;
+  let moved = false;
+  let returnedAt: number | null = null;
+  let previous = start.timestamp_ms;
+  for (const frame of frames) {
+    const point = frame.landmarks[id];
+    const time = frame.timestamp_ms;
+    if (time - previous > 500) {
+      returnedAt = null;
+      excursionStart = null;
+    }
+    previous = time;
+    if (pointQuality(point) < MIN_VISIBILITY) {
+      returnedAt = null;
+      excursionStart = null;
+      continue;
+    }
+    const delta = (point.y - origin.y) * (movement === 'jump' ? -1 : 1);
+    // Require multiple samples to avoid treating one noisy landmark as a rep.
+    if (delta >= 0.055) {
+      excursionStart ??= time;
+      if (time - excursionStart >= 100) moved = true;
+    } else {
+      excursionStart = null;
+    }
+    if (moved && Math.abs(delta) <= 0.025) {
+      returnedAt ??= time;
+    } else {
+      returnedAt = null;
+    }
+  }
+  return returnedAt !== null && previous - returnedAt >= 1200;
+}
+
 export function reviewBlocker(
   frames: readonly LocalFrame[],
   quality: { observed: number; accepted: number },

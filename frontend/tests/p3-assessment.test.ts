@@ -6,6 +6,8 @@ import {
   captureQualityPercent,
   captureIsReviewable,
   captureCountdown,
+  captureBoundary,
+  returnedToStart,
   reviewBlocker,
   motionCue,
   estimateKneeAnglePreview,
@@ -770,4 +772,37 @@ test('hands-free start waits for lock and restarts after losing framing', () => 
   const recovered = captureCountdown(lost.since, 9000, true);
   assert.equal(recovered.seconds, 3);
   assert.equal(captureCountdown(recovered.since, 12000, true).seconds, 0);
+});
+
+test('a walk back ends a reviewable take without counting trailing lost frames', () => {
+  const quality = { observed: 20, accepted: 16 };
+  let result = captureBoundary(null, 2000, false, quality);
+  for (let time = 2100; time < 3800; time += 100) {
+    result = captureBoundary(result.gap, time, false, quality);
+    assert.equal(result.stop, false);
+  }
+  assert.equal(captureBoundary(result.gap, 3800, false, quality).stop, true);
+  assert.equal(captureBoundary(result.gap, 3800, true, quality).stop, true);
+  assert.deepEqual(quality, { observed: 20, accepted: 16 });
+  const brief = captureBoundary(null, 2000, false, quality);
+  assert.deepEqual(captureBoundary(brief.gap, 2100, true, quality), { stop: false, gap: null });
+});
+
+test('one squat ends after returning to standing, never from stillness alone', () => {
+  const frames = Array.from({ length: 45 }, (_, i) => ({
+    timestamp_ms: i * 100,
+    landmarks: sampleSquatPose(Math.min(i / 10, 3)),
+    aspect: 1.6, angle: null, phase: 'UNKNOWN',
+  }));
+  assert.equal(returnedToStart(frames.slice(0, 30), 'squat'), false);
+  assert.equal(returnedToStart(frames, 'squat'), true);
+  assert.equal(returnedToStart(frames, 'deadlift'), true);
+  assert.equal(returnedToStart(frames, 'lunge'), true);
+  assert.equal(returnedToStart(frames, 'running'), false);
+  assert.equal(returnedToStart(frames, 'jump'), false);
+  assert.equal(returnedToStart(frames.map(f => ({ ...f, landmarks: sampleSquatPose(0) })), 'squat'), false);
+  const glitch = frames.map((f, i) => ({ ...f, landmarks: sampleSquatPose(i === 6 ? 1.5 : 0) }));
+  assert.equal(returnedToStart(glitch, 'squat'), false);
+  const jump = frames.map(f => ({ ...f, landmarks: f.landmarks.map(p => ({ ...p, y: 1 - p.y })) }));
+  assert.equal(returnedToStart(jump, 'jump'), true);
 });

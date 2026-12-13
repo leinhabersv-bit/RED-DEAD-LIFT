@@ -884,3 +884,10 @@
   letter-spacing:.08em;
   white-space:nowrap;
 }
+.p3-root .p3-workbench .p3-auto-end {
+  margin:0;
+  padding:12px 16px;
+  color:#ffecd2;
+  background:#281e17;
+  line-height:1.4;
+}

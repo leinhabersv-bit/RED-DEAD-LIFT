@@ -8,6 +8,8 @@ import {
   CAPTURE_LIMIT_MS,
   captureIsReviewable,
   captureCountdown,
+  captureBoundary,
+  returnedToStart,
   reviewBlocker,
   motionCue,
   captureQualityPercent,
@@ -112,6 +114,8 @@ function CameraCapture({
   const [progressHint, setProgressHint] = useState('');
   const [motion, setMotion] = useState('');
   const [reviewable, setReviewable] = useState(false);
+  const gapRef = useRef<{ since: number; missed: number } | null>(null);
+  const [autoEnd, setAutoEnd] = useState(true);
   const reviewableRef = useRef(false);
   const [previewAngle, setPreviewAngle] = useState<number | null>(null);
   const [perfTelemetry, setPerfTelemetry] = useState<{ fps: number; inferMs: number } | null>(null);
@@ -149,6 +153,7 @@ function CameraCapture({
     setCameraReady(false);
     cancelStart();
     captureStartRef.current = null;
+    gapRef.current = null;
     setCapturing(false);
     setFinishing(false);
     setPaused(false);
@@ -231,7 +236,9 @@ function CameraCapture({
     const issue = dim ? 'Too dark for reliable tracking. Light yourself from the camera side.' : position.guidance;
     const captureStart = captureStartRef.current;
     const prevReady = calRef.current.ready;
-    const nextCal = dynamicCapture && captureStart !== null && calRef.current.ready
+    // Once recording, validate each frame without charging a second
+    // calibration period for a brief occlusion.
+    const nextCal = captureStart !== null && calRef.current.ready
       ? calRef.current
       : nextCalibration(calRef.current, elapsedMs, issue ? 0 : insp.quality);
     const accepted = nextCal.ready && !issue && insp.usable;
@@ -256,7 +263,17 @@ function CameraCapture({
     let nextReviewable = false;
     let captureElapsed = 0;
     if (!diagnostic && captureStart !== null) {
-      qualityRef.current.observed += 1;
+      if (reviewableRef.current) {
+        const boundary = captureBoundary(gapRef.current, elapsedMs, accepted, qualityRef.current);
+        if (boundary.stop) {
+          stopAll();
+          setStatusMsg('Tracking ended. Your usable take is ready for review.');
+          return;
+        }
+        if (accepted) qualityRef.current.observed += gapRef.current?.missed ?? 0;
+        gapRef.current = boundary.gap;
+      }
+      if (!gapRef.current) qualityRef.current.observed += 1;
       captureElapsed = elapsedMs - captureStart;
       if (accepted) qualityRef.current.accepted += 1;
       if (accepted && captureElapsed - lastSampleAtRef.current >= 80) {
@@ -271,6 +288,11 @@ function CameraCapture({
         });
       }
       nextReviewable = captureIsReviewable(framesRef.current, qualityRef.current);
+      if (autoEnd && nextReviewable && accepted && returnedToStart(framesRef.current, movement)) {
+        stopAll();
+        setStatusMsg('Back at your starting height. Camera stopped automatically. Select Finish & Review.');
+        return;
+      }
     }
 
     // Throttle React HUD state updates to ~5 Hz unless calibration/reviewable state transitions
@@ -347,6 +369,7 @@ function CameraCapture({
       track.addEventListener('ended', () => {
         if (tok !== tokenRef.current) return;
         stopAll();
+        if (reviewableRef.current) { setStatusMsg('Camera disconnected. Your take is ready for review.'); return; }
         setIsError(true);
         setStatusMsg('The camera disconnected. Check your device or camera permissions, then retry.');
       }, { once: true });
@@ -441,7 +464,15 @@ function CameraCapture({
               const out = detector.detectForVideo(v, now);
               return { out, inferMs: performance.now() - t0 };
             }
-            catch { stopAll(); resetCapture(); setIsError(true); setStatusMsg('Pose tracking failed. Retry capture.'); return null; }
+            catch {
+              stopAll();
+              if (!reviewableRef.current) {
+                resetCapture();
+                setIsError(true);
+              }
+              setStatusMsg(reviewableRef.current ? 'Tracking stopped. Your take is ready for review.' : 'Pose tracking failed. Retry capture.');
+              return null;
+            }
           })();
           if (!res) return;
           lastFresh = performance.now();
@@ -464,12 +495,13 @@ function CameraCapture({
           );
         } else if (now - lastFresh > 2000) {
           stopAll();
+          if (reviewableRef.current) { setStatusMsg('Camera stopped. Your take is ready for review.'); return; }
           resetCapture();
           setIsError(true);
           setStatusMsg('Camera stopped delivering frames. Check the connection and retry capture.');
           return;
         }
-        rafRef.current = requestAnimationFrame(tick);
+        if (tok === tokenRef.current) rafRef.current = requestAnimationFrame(tick);
       };
       rafRef.current = requestAnimationFrame(tick);
     } catch (err) {
@@ -551,14 +583,16 @@ function CameraCapture({
       : !capturing ? 'Framing looks good. Select Start Capture before moving.'
       : motion || 'Tracking your movement');
   const nextStep = diagnostic ? 'Setup only · No recording or review here.'
-    : reviewable ? 'Ready for review · Finish to analyze your movement.'
+    : reviewable && !running ? 'Take saved in this tab · Select Finish & Review.'
+    : reviewable && autoEnd && movement !== 'running' ? 'Take ready · Pause at your starting height or step out of frame to finish.'
+    : reviewable ? 'Take ready · Leave the frame to stop automatically.'
     : capturing ? progressHint || 'Collecting usable frames · 0/12'
     : armed ? 'Hands-free start · No more taps needed.'
     : running ? 'Tap Start Capture now, then step back into view.'
     : '';
 
   const modeKind = diagnostic ? 'setup' : 'live';
-  const framingLabel = paused ? 'Paused' : calibration.ready
+  const framingLabel = paused ? 'Paused' : cameraReady && guidance ? 'Adjust' : calibration.ready
     ? 'Locked'
     : running
       ? inspection.usable
@@ -641,7 +675,7 @@ function CameraCapture({
                 {perfTelemetry && perfTelemetry.inferMs > 0 ? ` (${perfTelemetry.inferMs}ms)` : ''}
               </span>
               <span className="p3-hud-br">
-                {paused ? 'TRACKING PAUSED' : !running ? 'AWAITING CAPTURE' : calibration.ready ? 'CALIBRATION: LOCKED' : `CALIBRATING ${calibration.progress}%`}
+                {paused ? 'TRACKING PAUSED' : !running ? 'AWAITING CAPTURE' : guidance ? 'ADJUST FRAMING' : calibration.ready ? 'CALIBRATION: LOCKED' : `CALIBRATING ${calibration.progress}%`}
               </span>
             </div>
 
@@ -675,6 +709,14 @@ function CameraCapture({
                 {capturing && <small>Live cues describe tracking and motion. Form correctness is not scored.</small>}
               </div>
             )}
+            {!diagnostic && !running && !reviewable && movement !== 'running' && (
+              <label className="p3-check p3-auto-end">
+                <input type="checkbox" checked={autoEnd} onChange={event => setAutoEnd(event.target.checked)} />
+                <span><strong>Auto-stop after one movement</strong><br />
+                  Pause at your starting height for a moment to finish. Turn off for multiple reps.
+                </span>
+              </label>
+            )}
             <div className="p3-viewport-foot p3-camera-controls">
               <div className="p3-controls-group">
                 {diagnostic && onContinueToScreening && (
@@ -707,7 +749,7 @@ function CameraCapture({
                 {!running && (allowLive || diagnostic) && (
                   <button
                     type="button"
-                    className="p3-btn primary"
+                    className={reviewable ? "p3-btn" : "p3-btn primary"}
                     disabled={finishing || (diagnostic && !consent)}
                     onClick={startLiveCamera}
                   >
