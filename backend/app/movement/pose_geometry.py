@@ -27,8 +27,14 @@ def knee_angle(hip: ImageJoint | None, knee: ImageJoint | None, ankle: ImageJoin
         return None
     first = ((hip.x - knee.x) * aspect, hip.y - knee.y)
     second = ((ankle.x - knee.x) * aspect, ankle.y - knee.y)
+    angle = included_angle_degrees(first, second)
+    return round(angle) if angle is not None else None
+
+
+def included_angle_degrees(first: tuple[float, float], second: tuple[float, float]) -> float | None:
+    """Return the unsigned angle between two vectors in a common image plane."""
     length = hypot(*first) * hypot(*second)
     if length < 1e-8:
         return None
     cosine = (first[0] * second[0] + first[1] * second[1]) / length
-    return round(degrees(acos(max(-1, min(1, cosine)))))
+    return degrees(acos(max(-1, min(1, cosine))))
