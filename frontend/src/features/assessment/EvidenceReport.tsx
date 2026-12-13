@@ -10,6 +10,13 @@ import {
 import type { ReplayReview } from '../../types/contracts.ts';
 import { captureQualityPercent, MOVEMENTS_META, nearestFrameIndex } from './p3Logic.ts';
 import type { CompletedAssessment } from './p3Types.ts';
+import { RepetitionEvidence } from './RepetitionEvidence.tsx';
+import { LocalGhostComparison } from '../coaching/components/LocalGhostComparison.tsx';
+import type { LocalBaseline } from './localComparison.ts';
+import { MetricEvidenceExplorer } from './MetricEvidenceExplorer.tsx';
+import { TrustedAssessmentPanel } from './TrustedAssessmentPanel.tsx';
+import type { TrustedReceipt } from './trustedAssessment.ts';
+import { captureEvidenceDigest, printableCaptureEvidence, spokenCaptureEvidence } from './captureEvidenceDigest.ts';
 
 const SKELETON_LINKS: Array<[number, number]> = [
   [11, 12],
@@ -36,6 +43,10 @@ interface EvidenceReportProps {
   result: CompletedAssessment;
   safetyIntake?: Record<string, unknown>;
   getToken?: TokenProvider;
+  baseline: LocalBaseline | null;
+  onKeepBaseline: (value: LocalBaseline) => void;
+  onClearBaseline: () => void;
+  onReviewStop: (kind:'reported'|'uncertain')=>void;
   onReassess: () => void;
   onChangeMovement: () => void;
 }
@@ -46,10 +57,19 @@ export function EvidenceReport({
   result,
   safetyIntake,
   getToken,
+  baseline,
+  onKeepBaseline,
+  onClearBaseline,
+  onReviewStop,
   onReassess,
   onChangeMovement,
 }: EvidenceReportProps) {
   const [index, setIndex] = useState(0);
+  const [postCaptureReviewed,setPostCaptureReviewed]=useState(false);
+  const [trustedReceiptState,setTrustedReceiptState]=useState<{receipt:TrustedReceipt;token:string}|null>(null);
+  const trustedReceipt=trustedReceiptState?.token===getToken?.()?trustedReceiptState?.receipt??null:null;
+  const [trustedHold,setTrustedHold]=useState(false);
+  const approvedReference=trustedReceipt?.status==='measured'&&!trustedReceipt.hold&&!trustedHold?result.trustedReference:null;
   const [playing, setPlaying] = useState(false);
   const [replayNotice, setReplayNotice] = useState('');
   const [handoffNotice, setHandoffNotice] = useState('');
@@ -72,6 +92,8 @@ export function EvidenceReport({
 
 
   const { frames, movement, view, measurements } = result;
+  const digest = useMemo(() => captureEvidenceDigest(result), [result]);
+  const readout = useMemo(() => ({ en: spokenCaptureEvidence(digest,'en'), es: spokenCaptureEvidence(digest,'es') }),[digest]);
   const motion = useMemo(() => movement === 'running' || movement === 'jump' || (movement === 'lunge' && view === 'front')
     ? summarizeMotion(measurements.samples)
     : null, [movement, view, measurements]);
@@ -104,11 +126,20 @@ export function EvidenceReport({
 
   function jumpToTimestamp(ts: number) {
     if (!frames.length) return;
-    const best = nearestFrameIndex(frames, ts);
+    const best = nearestFrameIndex(frames, ts, 0);
     setPlaying(false);
     if (best === null) { setReplayNotice('Evidence for this timestamp is no longer retained.'); return; }
     setReplayNotice('');
     setIndex(best);
+    document.getElementById('p3-replay-evidence')?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' });
+  }
+
+  function downloadReadableReport() {
+    const url = URL.createObjectURL(new Blob([printableCaptureEvidence(digest)], {type:'text/html;charset=utf-8'}));
+    const link = document.createElement('a');
+    link.href = url; link.download = `red-dead-lift-${movement}-evidence.html`;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 3000);
   }
 
   function handleExport() {
@@ -152,8 +183,13 @@ export function EvidenceReport({
         </div>
       </div>
 
+      <section className="p3-panel p3-paper p3-post-capture" id="p3-post-capture" aria-label="Post-capture symptom check">
+        <div><span className="p4-chat-kicker">Safety comes first</span><h2>How did the capture feel?</h2><p>Did you experience new or worsening discomfort or other concerning symptoms during or after this capture? Your answer takes priority over the movement measurements. This check does not establish medical clearance.</p><p className="p4-note">For chest pain, fainting, severe difficulty breathing, new numbness or weakness, or inability to bear weight, stop and seek urgent medical evaluation. If signed in, reporting discomfort requests a server safety hold; uncertainty alone stays local.</p></div>
+        {postCaptureReviewed ? <p role="status" className="p4-note">You reported no new or worsening symptoms. The local review is available; this is not clearance to exercise.</p> : <button type="button" className="p3-btn primary" onClick={()=>setPostCaptureReviewed(true)}>No new or worsening symptoms</button>}
+        <div className="p3-actions"><button type="button" className="p3-btn stop" onClick={()=>onReviewStop('reported')}>Yes, stop and review safety</button><button type="button" className="p3-btn" onClick={()=>onReviewStop('uncertain')}>Not sure, pause screening</button></div>
+      </section>
       <div className="p3-lab-layout">
-        <div className="p3-viewport p3-paper">
+        <div className="p3-viewport p3-paper" id="p3-replay-evidence">
           <div className="p3-viewport-head">
             <h2 className="p3-view-title"><Film size={18} aria-hidden="true" /> Landmark replay</h2>
             <span className="p3-pill">
@@ -298,7 +334,7 @@ export function EvidenceReport({
                 <span>Min Knee Angle</span>
                 <strong>{minKnee}</strong>
               </div>
-              {movement === 'squat' && <div className="p3-metric-box">
+              {movement === 'squat' && view === 'side' && <div className="p3-metric-box">
                 <span>Estimated squat reps</span>
                 <strong>{validAngles.length > 0 ? result.reps : '—'}</strong>
               </div>}
@@ -338,9 +374,9 @@ export function EvidenceReport({
           <div className="p3-panel p3-paper p3-dossier">
             <h2>Findings</h2>
             <ul className="p3-findings-list">
-              {movement !== 'squat' && !result.findings.length ? null : result.findings.length === 0 ? (
+              {movement !== 'squat' && !result.findings.length ? <li><span>Exercise-specific findings are not available from this replay. Review the measured ranges and limitations above.</span></li> : result.findings.length === 0 ? (
                 <li>
-                  <span>No complete squat repetitions were detected.</span>
+                  <span>{view==='side'?'No complete squat repetitions were detected.':'Repetition detection is unavailable for this camera view.'}</span>
                 </li>
               ) : (
                 result.findings.map((f, idx) => (
@@ -367,14 +403,16 @@ export function EvidenceReport({
 
           <div className="p3-panel p3-paper">
             <h2>Assessment record</h2>
-            <p>This is a temporary replay with server-calculated 2D measurements, not a saved account assessment. Trusted analysis and account report generation are not available in this capture flow. Export your record before leaving.</p>
+            <p>This is a temporary replay with server-calculated 2D measurements, not a saved account assessment. Trusted analysis and account report generation are not available in this capture flow. Export your record before leaving. The printable report contains only aggregate evidence, while the JSON also includes landmark frames.</p>
             <div className="p3-actions">
               <button type="button" className="p3-btn primary" onClick={handleExport}>
                 <Download size={16} aria-hidden="true" /> Export Record (JSON)
               </button>
+              <button type="button" className="p3-btn" onClick={downloadReadableReport}><Download size={16} aria-hidden="true"/> Download printable evidence report</button>
               <button
                 type="button"
                 className="p3-btn"
+                disabled={!postCaptureReviewed}
                 onClick={() => {
                   setHandoffNotice('Opening account guidance. The local replay has not been saved or verified as trusted analysis.');
                   document.getElementById('p4-coaching')?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' });
@@ -382,22 +420,28 @@ export function EvidenceReport({
               >
                 View coaching guidance
               </button>
-              <button type="button" className="p3-btn" onClick={onReassess}>
+              <button type="button" className="p3-btn" disabled={!postCaptureReviewed} onClick={onReassess}>
                 New safety check & reassess
               </button>
-              <button type="button" className="p3-btn" onClick={onChangeMovement}>Choose another exercise</button>
+              <button type="button" className="p3-btn" disabled={!postCaptureReviewed} onClick={onChangeMovement}>Choose another exercise</button>
             </div>
             {handoffNotice && <p className="p3-callout ok" role="status">{handoffNotice}</p>}
           </div>
 
         </aside>
       </div>
+      <MetricEvidenceExplorer samples={measurements.samples} activeMs={frame?.timestamp_ms} onJump={jumpToTimestamp}/>
+      {movement === 'squat' && view === 'side' && <div className="p3-judge-grid p3-live-evidence-grid">
+        <RepetitionEvidence result={result} onJump={jumpToTimestamp} />
+        {postCaptureReviewed && !trustedHold ? <LocalGhostComparison key={sessionId} result={result} baseline={baseline} onBaseline={onKeepBaseline} onClear={onClearBaseline} onJump={jumpToTimestamp} /> : <section className="p3-panel p3-paper"><h2>Ghost-Fit comparison</h2><p>Complete the post-capture symptom check before comparing or retaining a baseline.</p><button type="button" className="p3-btn" onClick={()=>document.getElementById('p3-post-capture')?.scrollIntoView({block:'start'})}>Review symptoms</button></section>}
+      </div>}
+      <TrustedAssessmentPanel reference={result.trustedReference} movement={movement} reviewed={postCaptureReviewed} getToken={getToken} onReceipt={receipt=>{const token=getToken?.();if(token)setTrustedReceiptState({receipt,token});}} held={trustedHold} onHold={()=>setTrustedHold(true)}/>
       <div className="p4-review-heading">
         <span className="p3-cap">After the assessment</span>
         <h2>Coaching &amp; progress</h2>
-        <p>Review your guidance and recorded history.</p>
+        <p>Account guidance and saved history are separate from the temporary camera evidence above. A local replay does not authorize personalized exercise recommendations.</p>
       </div>
-      <div className="p4-review-grid">
+      {trustedHold ? <section className="p3-panel p3-paper"><p className="p3-callout danger">Server safety or evidence context changed. Coaching and practice are paused.</p><button type="button" className="p3-btn" onClick={onReassess}>Start fresh screening</button></section> : !postCaptureReviewed ? <section className="p3-panel p3-paper"><p>Complete the post-capture symptom check before opening guidance or practice logging.</p><button type="button" className="p3-btn" onClick={()=>document.getElementById('p3-post-capture')?.scrollIntoView({block:'start'})}>Review symptoms</button></section> : <div className="p4-review-grid">
           <CoachingPanel
             assessmentId={assessmentId}
             sessionId={sessionId}
@@ -406,10 +450,14 @@ export function EvidenceReport({
             findings={result.findings}
             reps={result.reps}
             qualityPct={quality}
+            localEvidence={readout}
+            trustedReference={approvedReference}
+            onTrustedHold={()=>setTrustedHold(true)}
             getToken={getToken}
           />
 
           <ProgressPanel
+            key={trustedReceipt?.reportId??sessionId}
             assessmentId={assessmentId}
             sessionId={sessionId}
             movement={movement}
@@ -417,7 +465,7 @@ export function EvidenceReport({
             qualityPct={quality}
             getToken={getToken}
           />
-      </div>
+      </div>}
     </section>
   );
 }

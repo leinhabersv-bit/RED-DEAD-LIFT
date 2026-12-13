@@ -7,6 +7,9 @@ import { OnboardingFlow } from '../onboarding/OnboardingFlow.tsx';
 import { AccountAssessment } from './AccountAssessment.tsx';
 import { CameraLab } from './CameraLab.tsx';
 import { EvidenceReport } from './EvidenceReport.tsx';
+import { JudgeWalkthrough } from '../coaching/components/JudgeWalkthrough.tsx';
+import { ServiceReadiness } from './ServiceReadiness.tsx';
+import type { LocalBaseline } from './localComparison.ts';
 import {
   fetchSignedInProfile,
   persistDiscomfortStop,
@@ -63,10 +66,13 @@ export function RedDeadLiftApp({
   onGoHome?: () => void;
 } = {}) {
   const [preferredMovement, setPreferredMovement] = useState(() => {
-    const requested = new URLSearchParams(window.location.search).get('movement');
+    const params = new URLSearchParams(window.location.search);
+    const requested = params.get('case')==='example' ? null : params.get('movement');
     return MOVEMENTS_META.find(item => item.id === requested);
   });
   const [screen, setScreen] = useState<Screen>(preferredMovement ? 1 : 0);
+  const [caseOpen, setCaseOpen] = useState(() => new URLSearchParams(window.location.search).get('case') === 'example');
+  const [localBaseline, setLocalBaseline] = useState<LocalBaseline | null>(null);
   const [unlocked, setUnlocked] = useState<Screen>(preferredMovement ? 1 : 0);
   const [onboardingStep, setOnboardingStep] = useState<1 | 2 | 3>(1);
   const [draft, setDraft] = useState<OnboardingDraft>(INITIAL_DRAFT);
@@ -123,6 +129,8 @@ export function RedDeadLiftApp({
           draftEdited.current = false;
           setDraft({ ...INITIAL_DRAFT, painRegions: [] });
           setBundle(null);
+          setLocalBaseline(null);
+          // The illustrative case holds no account information; keep a directly opened example visible.
           setCompleted(null);
           setMovementChosen(false);
           setCameraCheck(false);
@@ -135,6 +143,7 @@ export function RedDeadLiftApp({
           setScreen(0);
         }
         if (state.status !== 'authenticated') {
+          if (state.status === 'unavailable' || state.status === 'rejected') setLocalBaseline(null);
           authTokenRef.current = null;
           if (mounted) setAuthToken(null);
           return;
@@ -200,7 +209,7 @@ export function RedDeadLiftApp({
 
   const reviewSafetyIntake = useMemo(() => toBackendSafetyIntake(draft), [draft]);
   const mainRef = useRef<HTMLElement>(null);
-  const chapter = accountOpen ? 'account' : cameraCheck ? 'camera' : screen;
+  const chapter = accountOpen ? 'account' : cameraCheck ? 'camera' : caseOpen ? 'example' : screen;
   const previousChapter = useRef(chapter);
 
   useEffect(() => {
@@ -229,11 +238,16 @@ export function RedDeadLiftApp({
   }
 
   function openCameraCheck() {
+    setLocalBaseline(null);
+    setCaseOpen(false);
     setDiagnosticMovement(null);
     setCameraCheck(true);
   }
 
   function navigate(next: Screen) {
+    if (screen === 5 && next > 0 && next < 5) { reassess(null, next === 3); return; }
+    setCaseOpen(false);
+    if (next === 0 || next === 1) setLocalBaseline(null);
     setAccountOpen(false);
     setCameraCheck(false);
     if (next === 1 || (busy && next === 0)) {
@@ -254,6 +268,7 @@ export function RedDeadLiftApp({
     setBusy(true);
     setSubmitError('');
     const immediate = evaluateLocalSafety(nextDraft);
+    if (immediate.status === 'urgent' || immediate.status === 'consult' || nextDraft.painLevel > 0 || nextDraft.worsening || nextDraft.painRegions.length > 0) setLocalBaseline(null);
     if (immediate.status === 'urgent' || (immediate.status === 'consult' && !validateOnboarding(nextDraft))) {
       setBundle({ safety: immediate, screening: null, sourceMode: 'local', reportingNote: 'Local safety stop applied immediately. Account reporting, where consented, is checked separately.' });
       setUnlocked(2);
@@ -270,6 +285,7 @@ export function RedDeadLiftApp({
       const res = await submitOnboardingAndSafety(nextDraft, effectiveGetToken, request.signal);
       if (version !== requestVersion.current) return;
       setBundle(res);
+      if (!isMovementAllowed(res.safety, 'squat')) setLocalBaseline(null);
       // Consuming the opt-in prevents a reassessment silently creating another history record.
       setDraft(previous => previous.saveDetailedHistory ? { ...previous, saveDetailedHistory: false } : previous);
       const preferred = preferredMovement && isMovementAllowed(res.safety, preferredMovement.id)
@@ -290,6 +306,63 @@ export function RedDeadLiftApp({
         setBusy(false);
       }
     }
+  }
+
+  function stopAssessment(kind: 'reported' | 'uncertain') {
+    setLocalBaseline(null);
+    const owner = accountOwner.current;
+    const version = ++requestVersion.current;
+    if (kind === 'reported') void persistDiscomfortStop(effectiveGetToken).then(status => {
+      if (accountOwner.current !== owner || requestVersion.current !== version) return;
+      const note = status === 'accepted' ? 'Server safety hold received; persistent alert storage is not independently confirmed.' : status === 'local' ? 'Safety stop applied locally; no signed-in account.' : 'Server safety hold not confirmed. Do not resume until a fresh safety check.';
+      setBundle(previous => previous?.safety.id === 'local-pain-stop' ? { ...previous, reportingNote: note } : previous);
+    });
+    setCompleted(null);
+    draftEdited.current = true;
+    setDraft(prev => ({ ...prev, consent: false, redFlagsReviewed: false, clearanceStatus: 'unknown' }));
+    setOnboardingStep(2);
+    setBundle({
+      safety: {
+        id: 'local-pain-stop',
+        status: 'consult',
+        assessed_at: new Date().toISOString(),
+        session_id: sessionId,
+        permitted_movements: [],
+        restricted_movements: ['squat', 'lunge', 'running', 'jump', 'deadlift'],
+        restrictions: [
+          {
+            movement: null,
+            kind: 'pause',
+            reason: kind === 'reported' ? 'Discomfort reported during or after the assessment.' : 'Post-capture symptom status is uncertain.',
+          },
+        ],
+        reasons: [
+          kind === 'reported' ? 'Discomfort reported. Capture discarded and testing halted.' : 'Symptom status is uncertain. Capture discarded and testing halted.',
+        ],
+        referral: {
+          urgency: 'routine',
+          message: 'Consult a qualified clinician before resuming physical screening.',
+        },
+        alert: null,
+        critical_information_complete: false,
+        data_mode: 'real',
+      },
+      screening: null,
+      sourceMode: 'local',
+      reportingNote: kind === 'reported' ? 'Local safety stop applied. Checking server acknowledgement…' : 'Local safety hold applied. Uncertain symptoms were not submitted as a positive report.',
+    });
+    setUnlocked(2);
+    setScreen(2);
+
+  }
+
+  function reassess(baseline: LocalBaseline | null = null, chooseDifferent = false) {
+    setLocalBaseline(baseline);
+    setCaseOpen(false);
+    setPreferredMovement(chooseDifferent ? undefined : MOVEMENTS_META.find(item => item.id === movement));
+    invalidateAssessment({ ...draft, consent: false, redFlagsReviewed: false, saveDetailedHistory: false });
+    setOnboardingStep(1);
+    setScreen(1);
   }
 
   return (
@@ -326,7 +399,7 @@ export function RedDeadLiftApp({
         </div>
       </div>
 
-      {!accountOpen && chapter !== 0 && <nav className="p3-nav" aria-label="Assessment steps">
+      {!accountOpen && !caseOpen && chapter !== 0 && <nav className="p3-nav" aria-label="Assessment steps">
         <div className="p3-wrap p3-nav-rail">
           {[
             { id: 0 as const, num: '00', label: 'Overview' },
@@ -374,7 +447,8 @@ export function RedDeadLiftApp({
             }}
           />
         )}
-        {screen === 0 && !cameraCheck && !accountOpen && (
+        {caseOpen && !accountOpen && !cameraCheck && <JudgeWalkthrough onStart={() => navigate(1)} onBack={() => navigate(0)} />}
+        {screen === 0 && !cameraCheck && !accountOpen && !caseOpen && (
           <section className="p3-screen" aria-label="Landing overview">
             <div className="p3-poster">
               <div className="p3-poster-heading">
@@ -393,23 +467,25 @@ export function RedDeadLiftApp({
                 />
               </figure>
               <div className="p3-poster-details">
-                <p><span className="p3-intro-full">Choose your exercise, check your camera and review the movement measurements. Safety screening comes first.</span><span className="p3-intro-mobile">Screen safely. Capture your form and review your movement.</span></p>
+                <p><span className="p3-intro-full">Understand changes in movement across repetitions, review the supporting evidence and put symptoms first. Safety screening comes before capture.</span><span className="p3-intro-mobile">Screen safely. Capture, compare and understand movement.</span></p>
                 <div className="p3-actions">
                   <button type="button" className="p3-btn primary" onClick={() => navigate(1)}>
                     Begin camera assessment <ArrowRight size={16} aria-hidden="true" />
                   </button>
+                  <button type="button" className="p3-btn" onClick={() => { setLocalBaseline(null); setCaseOpen(true); }}>Explore an example case <ArrowRight size={16} aria-hidden="true" /></button>
                 </div>
                 <div className="p3-poster-secondary">
                   <button type="button" className="p3-camera-link" onClick={openCameraCheck}>
                     <ScanLine size={16} aria-hidden="true" /> Camera setup
                   </button>
-                  <button type="button" className="p3-camera-link" onClick={() => setAccountOpen(true)}>
+                  <button type="button" className="p3-camera-link" onClick={() => { setLocalBaseline(null); setAccountOpen(true); }}>
                     <ClipboardCheck size={16} aria-hidden="true" /> Account &amp; coaching
                   </button>
                 </div>
               </div>
             </div>
 
+            <ServiceReadiness />
             <section className="p3-protocol" aria-labelledby="assessment-guide-title">
               <h2 id="assessment-guide-title">How assessment works</h2>
               <ol className="p3-protocol-strip">
@@ -431,7 +507,7 @@ export function RedDeadLiftApp({
                   <img className="protocol-art" src={frontier} alt="" loading="lazy" decoding="async" />
                   <Film className="protocol-icon" size={24} aria-hidden="true" />
                   <h3>Review the evidence</h3>
-                  <p>Review server-calculated angles and landmarks from your capture.</p>
+                  <p>Review server-calculated angles, compare observed squat repetitions and revisit your own baseline.</p>
                 </li>
               </ol>
             </section>
@@ -470,8 +546,9 @@ export function RedDeadLiftApp({
             }} onComplete={() => {}} />
         )}
 
-        {screen === 1 && preferredMovement && <p className="p3-intake-target">Selected exercise · <strong>{preferredMovement.title}</strong></p>}
-        {screen === 1 && !accountOpen && !cameraCheck && (
+        {screen === 1 && localBaseline && !caseOpen && !accountOpen && !cameraCheck && <div className="p3-baseline-notice" role="status"><span>Baseline retained in this tab only. Complete a fresh safety check for the follow-up.</span><button type="button" className="p3-btn" onClick={() => setLocalBaseline(null)}>Delete baseline</button></div>}
+        {screen === 1 && !caseOpen && preferredMovement && <p className="p3-intake-target">Selected exercise · <strong>{preferredMovement.title}</strong></p>}
+        {screen === 1 && !caseOpen && !accountOpen && !cameraCheck && (
           <OnboardingFlow
             signedIn={hasToken}
             draft={draft}
@@ -485,7 +562,7 @@ export function RedDeadLiftApp({
           />
         )}
 
-        {(screen === 2 || screen === 3) && !accountOpen && !cameraCheck && bundle && (
+        {(screen === 2 || screen === 3) && !caseOpen && !accountOpen && !cameraCheck && bundle && (
           <SafetyAndMovements
             stage={screen === 2 ? 'safety' : 'movement'}
             safety={bundle.safety}
@@ -496,13 +573,14 @@ export function RedDeadLiftApp({
             selectedView={view}
             screeningStep={movementChosen ? selectedStep : undefined}
             onSelectMovement={(m, defaultView) => {
+              if (m !== 'squat' || defaultView !== 'side') setLocalBaseline(null);
               setCompleted(null);
               setUnlocked(3);
               setMovement(m);
               setMovementChosen(true);
               setView(defaultView);
             }}
-            onSelectView={(next) => { setCompleted(null); setUnlocked(3); setView(next); }}
+            onSelectView={(next) => { if (next !== 'side') setLocalBaseline(null); setCompleted(null); setUnlocked(3); setView(next); }}
             onBack={() => navigate(screen === 2 ? 1 : 2)}
             onProceed={() => {
               if (!authReady) return;
@@ -517,7 +595,7 @@ export function RedDeadLiftApp({
           />
         )}
 
-        {screen === 4 && !accountOpen && !cameraCheck && bundle && canEnterLab && (
+        {screen === 4 && !caseOpen && !accountOpen && !cameraCheck && bundle && canEnterLab && (
           <CameraLab
             key={`${sessionId}-${view}`}
             allowLive={allowLive}
@@ -526,51 +604,7 @@ export function RedDeadLiftApp({
             movement={movement}
             view={view}
             onChangeMovement={() => navigate(3)}
-            onPainStop={() => {
-              const owner = accountOwner.current;
-              const version = ++requestVersion.current;
-              void persistDiscomfortStop(effectiveGetToken).then(status => {
-                if (accountOwner.current !== owner || requestVersion.current !== version) return;
-                const note = status === 'accepted' ? 'Server safety hold received; persistent alert storage is not independently confirmed.' : status === 'local' ? 'Safety stop applied locally; no signed-in account.' : 'Server safety hold not confirmed. Do not resume until a fresh safety check.';
-                setBundle(previous => previous?.safety.id === 'local-pain-stop' ? { ...previous, reportingNote: note } : previous);
-              });
-              setCompleted(null);
-              draftEdited.current = true;
-              setDraft(prev => ({ ...prev, consent: false, clearanceStatus: 'unknown' }));
-              setOnboardingStep(2);
-              setBundle({
-                safety: {
-                  id: 'local-pain-stop',
-                  status: 'consult',
-                  assessed_at: new Date().toISOString(),
-                  session_id: sessionId,
-                  permitted_movements: [],
-                  restricted_movements: ['squat', 'lunge', 'running', 'jump', 'deadlift'],
-                  restrictions: [
-                    {
-                      movement: null,
-                      kind: 'pause',
-                      reason: 'Discomfort reported during the assessment.',
-                    },
-                  ],
-                  reasons: [
-                    'Discomfort reported during the assessment. Capture discarded and testing halted.',
-                  ],
-                  referral: {
-                    urgency: 'routine',
-                    message: 'Consult a qualified clinician before resuming physical screening.',
-                  },
-                  alert: null,
-                  critical_information_complete: true,
-                  data_mode: 'real',
-                },
-                screening: null,
-                sourceMode: 'local',
-                reportingNote: 'Local safety stop applied. Checking server acknowledgement…',
-              });
-              setUnlocked(2);
-              setScreen(2);
-            }}
+            onPainStop={() => stopAssessment('reported')}
             onComplete={(res) => {
               setCompleted({ ...res, assessmentId, sessionId });
               setUnlocked(5);
@@ -579,15 +613,20 @@ export function RedDeadLiftApp({
           />
         )}
 
-        {screen === 5 && !accountOpen && !cameraCheck && completed && (
+        {screen === 5 && !caseOpen && !accountOpen && !cameraCheck && completed && (
           <EvidenceReport
+            key={completed.sessionId}
             assessmentId={completed.assessmentId}
             sessionId={completed.sessionId}
             result={completed}
+            baseline={localBaseline}
+            onKeepBaseline={value => reassess(value)}
+            onClearBaseline={() => setLocalBaseline(null)}
             safetyIntake={reviewSafetyIntake}
             getToken={effectiveGetToken}
-            onChangeMovement={() => navigate(3)}
-            onReassess={() => { setPreferredMovement(MOVEMENTS_META.find(item => item.id === movement)); invalidateAssessment({ ...draft, consent: false, saveDetailedHistory: false }); setOnboardingStep(1); setScreen(1); }}
+            onChangeMovement={() => reassess(null,true)}
+            onReviewStop={stopAssessment}
+            onReassess={() => reassess()}
           />
         )}
       </main>

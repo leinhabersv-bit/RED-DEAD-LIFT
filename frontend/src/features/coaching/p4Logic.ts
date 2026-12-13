@@ -6,6 +6,7 @@ import type {
   SafetyStatus,
 } from '../../types/contracts.ts';
 import type { LocalFinding } from '../assessment/p3Types.ts';
+import { parseTrustedGuidanceReference,type TrustedGuidanceReference } from '../assessment/trustedAssessment.ts';
 
 export interface AccountSafetyDecision {
   status: SafetyStatus;
@@ -322,11 +323,14 @@ export function buildGuidanceRequest(params: {
   findings?: LocalFinding[];
   safetyIntake?: Record<string, unknown>;
   language?: 'en' | 'es';
+  trustedReference?: TrustedGuidanceReference | null;
 }) {
   // Only a trusted server capture can establish movement findings.
+  const reference=parseTrustedGuidanceReference(params.trustedReference);
   return {
     safety_intake: params.safetyIntake ?? {},
     language: params.language ?? 'en',
+    ...(reference??{}),
   };
 }
 

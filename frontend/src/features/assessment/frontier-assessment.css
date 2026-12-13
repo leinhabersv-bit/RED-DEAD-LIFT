@@ -746,3 +746,52 @@
   .p3-root .p4-chart-values { grid-template-columns: minmax(0,1fr); }
   .p3-root .p4-account-toolbar .p4-signout { width: 100%; }
 }
+
+/* V14 field case and two-capture evidence. Scoped to Frontier assessment. */
+.p3-root .p3-judge-grid { display:grid; grid-template-columns:minmax(0,1.12fr) minmax(0,1fr); gap:18px; align-items:start; margin-block:18px; }
+.p3-root .p3-judge-grid > section { min-width:0; }
+.p3-root .p3-judge-disclosure,.p3-root .p3-baseline-notice { padding:14px 18px; color:#f7e5cb; background:#281c15; border:1px solid #977451; border-left:4px solid #db9f66; line-height:1.55; }
+.p3-root .p3-baseline-notice { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-block:12px; }
+.p3-root .p3-judge-tabs { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
+.p3-root .p3-judge-tabs .p3-btn { padding:8px; min-width:0; font-size:.8rem; overflow-wrap:anywhere; }
+.p3-root .p3-judge-tabs .p3-btn[aria-pressed=true] { background:#a91e20; color:#fff5e7; border-color:#9b2b22; }
+.p3-root .p3-judge-pose { display:block; width:100%; max-height:340px; aspect-ratio:6/5; background:#1c1714; border:1px solid #866141; }
+.p3-root .p3-judge-flow { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
+.p3-root .p3-judge-flow > div { display:grid; align-content:start; gap:8px; padding:14px; background:#f5e5c9; border:1px solid #c2a079; min-width:0; }
+.p3-root .p3-judge-flow svg { color:#a91e20; }
+.p3-root .p3-case-back { margin-block:14px; }
+.p3-root .p3-live-evidence-grid { margin-top:22px; }
+.p3-root .p3-service-readiness { display:grid; gap:12px; padding:16px 18px; margin-block:18px; background:#211913; border:1px solid #725237; color:#f1e0c6; }
+.p3-root .p3-service-readiness h2 { font-family:var(--display); margin:0; font-size:clamp(1.1rem,2.4vw,1.5rem); }
+.p3-root .p3-service-readiness dl { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin:0; }
+.p3-root .p3-service-readiness dl > div { min-width:0; border:1px solid #634b35; padding:10px; }
+.p3-root .p3-service-readiness dt { font-size:.72rem; text-transform:uppercase; color:#d8bfa0; }
+.p3-root .p3-service-readiness dd { margin:5px 0 0; font-weight:700; overflow-wrap:anywhere; }
+.p3-root .p3-service-readiness .p4-note { color:#d8bfa0; margin:0; }
+.p3-root #p3-replay-evidence { scroll-margin-top:24px; }
+@media (max-width:780px) {
+  .p3-root .p3-judge-grid,.p3-root .p3-judge-flow { grid-template-columns:minmax(0,1fr); }
+  .p3-root .p3-judge-pose { max-height:280px; }
+  .p3-root .p3-service-readiness dl { grid-template-columns:minmax(0,1fr); }
+  .p3-root .p3-baseline-notice .p3-btn { width:100%; }
+}
+@media (max-width:380px) { .p3-root .p3-judge-tabs { grid-template-columns:minmax(0,1fr); } }
+
+.p3-root .p3-rep-legend{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;font-size:.72rem;font-weight:700;color:#6b4732}
+.p3-root .p3-rep-plot{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,104px),1fr));gap:8px}
+.p3-root .p3-rep-tile{display:grid;justify-items:center;align-content:start;gap:5px;min-width:0;border:1px solid #b99a76;background:#fff7e7;color:#392017;padding:10px 6px;text-align:center;font:inherit;font-size:.82rem}
+.p3-root button.p3-rep-tile{cursor:pointer}
+.p3-root button.p3-rep-tile:hover,.p3-root button.p3-rep-tile:focus-visible{border-color:#a91e20;outline:2px solid #a91e20;outline-offset:2px}
+.p3-root .p3-rep-track{height:78px;width:min(38px,70%);display:flex;align-items:end;background:#eadbc4;border:1px solid #c3a383;border-bottom:2px solid #70533b}
+.p3-root .p3-rep-track span{display:block;width:100%;background:#a91e20}
+.p3-root .p3-rep-tile b{font-size:1.35rem;font-variant-numeric:tabular-nums}
+.p3-root .p3-rep-tile small{color:#862620;font-weight:700}
+.p3-root .p3-rep-missing{background:#f1e5d1;color:#705947}
+
+.p3-root .p3-post-capture{display:grid;gap:12px;margin-block:18px;scroll-margin-top:20px}.p3-root .p3-post-capture>.p3-btn{justify-self:start}.p3-root .p3-post-capture .p3-actions{display:flex;flex-wrap:wrap;gap:8px;margin:0}@media(max-width:600px){.p3-root .p3-post-capture>.p3-btn,.p3-root .p3-post-capture .p3-actions .p3-btn{width:100%}}
+
+.p3-root .p3-metric-explorer{margin-block:18px;min-width:0;display:grid;gap:12px}.p3-root .p3-metric-explorer h2,.p3-root .p3-adaptive-plan h3{display:flex;gap:8px;align-items:center}.p3-root .p3-trace-frame{border:1px solid #b99a76;background:#fdf5e6;padding:12px;min-width:0}.p3-root .p3-trace-frame svg{display:block;width:100%;max-height:310px}.p3-root .p3-trace-frame p{margin:0}.p3-root .p3-trace-actions{display:flex;flex-wrap:wrap;gap:8px;margin:0}.p3-root .p3-adaptive-plan{display:grid;gap:10px}.p3-root .p3-adaptive-plan>.p3-btn{justify-self:start}.p3-root .p3-plan-activities{display:grid;gap:10px}.p3-root .p3-plan-activities ul,.p3-root .p3-plan-activities ol{padding-left:20px}.p3-root .p3-plan-activities li{margin-block:6px}.p3-root .p3-service-readiness dl{grid-template-columns:repeat(4,minmax(0,1fr))}@media(max-width:780px){.p3-root .p3-service-readiness dl{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:520px){.p3-root .p3-trace-actions .p3-btn,.p3-root .p3-adaptive-plan>.p3-btn{width:100%}.p3-root .p3-trace-frame{padding:6px}.p3-root .p3-metric-explorer .p4-section-head>label{width:100%}}
+
+.p3-root .p3-trusted-evidence{display:grid;gap:12px;margin-block:18px;min-width:0}.p3-root .p3-trusted-evidence h2,.p3-root .p3-trusted-evidence h3{display:flex;align-items:center;gap:8px}.p3-root .p3-trusted-receipt{display:grid;gap:8px}.p3-root .p3-trusted-receipt>.p3-btn,.p3-root .p3-trusted-evidence>.p3-btn{justify-self:start}.p3-root .p3-forecast-table{max-width:100%;overflow:auto;border:1px solid #b99a76}.p3-root .p3-forecast-table table{width:100%;border-collapse:collapse;font-size:.85rem}.p3-root .p3-forecast-table th,.p3-root .p3-forecast-table td{padding:8px;text-align:left;border-bottom:1px solid #d6c0a4;white-space:nowrap}.p3-root .p3-forecast-table th{background:#ead7b8}.p3-root .p3-trusted-evidence .p4-metrics dd{overflow-wrap:anywhere}@media(max-width:520px){.p3-root .p3-trusted-receipt>.p3-btn,.p3-root .p3-trusted-evidence>.p3-btn{width:100%}}
+
+.p3-root .p3-trusted-evidence .p3-callout h3{font-size:1rem;line-height:1.35}.p3-root .p3-adaptive-plan details{overflow-wrap:anywhere}.p3-root .p3-trace-actions>.p3-btn{min-height:44px}.p3-root .p3-judge-tabs>.p3-btn{min-height:44px}.p3-root .p3-case-back{min-height:44px}.p3-root .p3-forecast-table th{position:sticky;top:0}.p3-root .p3-forecast-table{max-height:360px}

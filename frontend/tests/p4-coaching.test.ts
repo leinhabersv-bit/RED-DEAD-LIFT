@@ -306,3 +306,25 @@ test('same-day reports sort by instant and suppress incompatible deltas', () => 
   assert.deepEqual(sessions.map(row => row.sessionId), ['15', '06']);
   assert.equal(sessions[0].detailLabel, 'incompatible');
 });
+
+import { parsePracticePlan,parseTrustedGuidanceReference } from '../src/features/coaching/practicePlan.ts';
+test('V14 practice plan accepts complete server guidance only with trusted real references',()=>{
+  const reference=parseTrustedGuidanceReference({session_id:'c125e8bd-dcf5-4b9e-82f0-a287f7e7d1db',safety_decision_id:'882ba403-b711-4c25-8f21-235da4c673ab',analysis_id:'b51cd283-af92-4c9c-8bdc-11409c60d0d4',data_mode:'real'})!;
+  const activity={practice_id:'approved_example',name:'Example',objective:'Review the approved observation',instructions:['Example instruction'],suggested_amount:{repetitions:5,duration_seconds:null},rest_guidance:'Example rest',progression_conditions:['Example condition'],safety_restrictions:['Stop for discomfort'],finding_codes:['movement_control_deviation']};
+  const envelope={safety:{status:'eligible',allowed_movements:['squat'],restricted_movements:[]},decision:{status:'available',movement:'squat',reason_code:'available',message:'Example only'},plan:{movement:'squat',recheck_before_practice:true,activities:[activity]}};
+  assert.equal(parsePracticePlan(envelope,'squat',null).status,'unverified');
+  assert.equal(parsePracticePlan(envelope,'squat',reference).activities[0].amount,'5 repetitions');
+  assert.equal(parsePracticePlan({...envelope,decision:{...envelope.decision,movement:'lunge'}},'squat',reference).activities.length,0);
+  assert.equal(parsePracticePlan({...envelope,safety:{...envelope.safety,status:'consult'}},'squat',reference).status,'blocked');
+  assert.equal(parsePracticePlan({...envelope,plan:{...envelope.plan,activities:[{...activity,suggested_amount:{repetitions:5,duration_seconds:30}}]}},'squat',reference).status,'unverified');
+  assert.equal(parsePracticePlan({...envelope,plan:{...envelope.plan,activities:[activity,activity]}},'squat',reference).activities.length,0);
+  assert.equal(parseTrustedGuidanceReference({...reference,data_mode:'synthetic'}),null);
+  assert.equal(parseTrustedGuidanceReference({...reference,session_id:'p3-local'}),null);
+  assert.equal(parsePracticePlan({...envelope,decision:{...envelope.decision,status:'insufficient_evidence'},plan:null},'squat',null).status,'insufficient_evidence');
+});
+
+test('V14 guidance payload only includes the complete real server reference, not local IDs',()=>{
+  const reference=parseTrustedGuidanceReference({session_id:'c125e8bd-dcf5-4b9e-82f0-a287f7e7d1db',safety_decision_id:'882ba403-b711-4c25-8f21-235da4c673ab',analysis_id:'b51cd283-af92-4c9c-8bdc-11409c60d0d4',data_mode:'real'})!;
+  assert.deepEqual(buildGuidanceRequest({movement:'squat',trustedReference:reference}),{safety_intake:{},language:'en',...reference});
+  assert.deepEqual(buildGuidanceRequest({movement:'squat',trustedReference:{...reference,analysis_id:'local-replay'}}),{safety_intake:{},language:'en'});
+});

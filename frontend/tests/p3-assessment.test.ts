@@ -439,7 +439,7 @@ test('measurement response rejects missing, out-of-range and non-numeric evidenc
   const valid = { samples: frames.map(frame => ({ timestamp_ms: frame.timestamp_ms, values: { ...values } })), repetition_timestamps_ms: [] };
   const original = globalThis.fetch;
   try {
-    for (const result of [null, { ...valid, samples: {} }, { ...valid, repetition_timestamps_ms: ['100'] },
+    for (const result of [null, { ...valid, samples: {} }, { ...valid, repetition_timestamps_ms: ['100'] }, { ...valid, repetition_timestamps_ms: [101] }, { ...valid, repetition_timestamps_ms: [100,100] }, { ...valid, repetition_timestamps_ms: [200,100] },
       { ...valid, samples: valid.samples.map(sample => ({ ...sample, values: { ...values, knee_angle: 181 } })) },
       { ...valid, samples: valid.samples.map(sample => ({ ...sample, values: { ...values, knee_angle: '135' } })) },
       { ...valid, samples: valid.samples.map(sample => ({ ...sample, values: {} })) }]) {
@@ -592,4 +592,165 @@ test('omitted history choice cannot save detailed injury or symptom records', as
     await submitOnboardingAndSafety(draft, () => 'test-token');
     assert.deepEqual(calls, ['/api/profile', '/api/safety/check']);
   } finally { globalThis.fetch = original; }
+});
+
+
+// Synthetic measurement fixtures test the descriptive preview only. They do not establish clinical validity.
+import { squatObservations, describeRepChange } from '../src/features/assessment/repetitionEvidence.ts';
+import { bottomPoses, compareBottomPoses } from '../src/features/assessment/localComparison.ts';
+import type { ReplayMeasureResult } from '../src/types/contracts.ts';
+import type { CompletedAssessment } from '../src/features/assessment/p3Types.ts';
+
+function v14MeasuredFixture(angles: (number|null)[], ends: number[] = [800]): ReplayMeasureResult {
+  return {samples:angles.map((angle,index)=>({timestamp_ms:index*100,values:{knee_angle:angle,left_knee_degrees:angle,right_knee_degrees:null,hip_height_pct:null,knee_spacing_pct:null}})),repetition_timestamps_ms:ends};
+}
+test('V14 observations use real server repetition boundaries and exact minimum timestamp',()=>{
+  const a=v14MeasuredFixture([170,160,140,115,90,100,120,145,160,150,140,120,100,110,130,150,170],[800,1600]);
+  const reps=squatObservations(a,'left');
+  assert.equal(reps.length,2);
+  assert.equal(reps[0]?.minimum,90);
+  assert.equal(reps[0]?.bottomMs,400);
+  assert.equal(reps[1]?.minimum,100);
+  assert.equal(describeRepChange(reps)?.angleChange,10);
+  assert.equal(describeRepChange(reps)?.range,10);
+  assert.deepEqual(squatObservations(a,'right'),[null,null]);
+});
+test('V14 missing knee samples, timestamp gaps and out-of-order samples withhold observations',()=>{
+  const a=v14MeasuredFixture([170,160,140,115,null,100,120,145,160]);
+  assert.deepEqual(squatObservations(a,'left'),[null]);
+  assert.equal(describeRepChange([null]),null);
+  const b=v14MeasuredFixture([170,160,140,115,90,100,120,145,160]);
+  b.samples[3].timestamp_ms=100;
+  assert.deepEqual(squatObservations(b,'left'),[]);
+  const c=v14MeasuredFixture([170,160,140,115,90,100,120,145,160]);
+  c.samples.slice(4).forEach(s=>s.timestamp_ms+=500);
+  c.repetition_timestamps_ms=[1300];
+  assert.deepEqual(squatObservations(c,'left'),[null]);
+});
+test('V14 baseline uses actual visible joints at the measured bottom and rejects incompatible views',()=>{
+  const measurements=v14MeasuredFixture([170,160,140,115,90,100,120,145,160]);
+  const landmarks=Array.from({length:33},()=>({x:.5,y:.5,z:0,visibility:.1}));
+  landmarks[23]={x:.3,y:.4,z:0,visibility:.98};landmarks[25]={x:.5,y:.4,z:0,visibility:.98};landmarks[27]={x:.5,y:.7,z:0,visibility:.98};
+  const result:CompletedAssessment={movement:'squat',view:'side',reps:1,frames:[{timestamp_ms:400,aspect:1.5,angle:90,phase:'bottom',landmarks}],findings:[],measurements,captureQuality:{accepted:8,observed:9}};
+  const poses=bottomPoses(result);
+  assert.equal(poses.length,1);
+  assert.equal(poses[0].side,'left');
+  assert.deepEqual(poses[0].snapshots.map(s=>s.phase),['Bottom']);
+  assert.deepEqual(poses[0].points[2],{x:0,y:0});
+  assert.equal(compareBottomPoses(poses[0],poses[0])?.angleChange,0);
+  assert.equal(compareBottomPoses(poses[0],{...poses[0],aspect:2}),null);
+  assert.equal(compareBottomPoses(poses[0],{...poses[0],side:'right'}),null);
+  assert.deepEqual(bottomPoses({...result,view:'front'}),[]);
+  assert.deepEqual(bottomPoses({...result,captureQuality:{accepted:3,observed:9}}),[]);
+  assert.deepEqual(bottomPoses({...result,frames:[]}),[]);
+});
+
+
+import { captureEvidenceDigest, printableCaptureEvidence, spokenCaptureEvidence } from '../src/features/assessment/captureEvidenceDigest.ts';
+test('V14 readable evidence contains measured values but no landmarks, medical history or trusted IDs',()=>{
+  const measurement=v14MeasuredFixture([170,160,140,115,90,100,120,145,160]);
+  const result:CompletedAssessment={movement:'squat',view:'side',reps:1,frames:[],findings:[{code:'private',message:'Do not export this free text',timestamp_ms:400}],measurements:measurement,captureQuality:{accepted:8,observed:9}};
+  const d=captureEvidenceDigest(result);
+  assert.equal(d.reps,1);
+  assert.equal(d.acceptedPct,89);
+  assert.equal(d.metrics[0].minimum,90);
+  assert.equal(d.metrics[0].maximum,170);
+  assert.equal(d.durationMs,800);
+  const html=printableCaptureEvidence(d);
+  assert.match(html,/90–170 °/);
+  assert.match(html,/Temporary local replay/);
+  assert.doesNotMatch(html,/Do not export this free text|<script|<iframe|<img|assessment_id|session_id/);
+  assert.match(spokenCaptureEvidence(d,'en'),/90 to 170 degrees/);
+  assert.match(spokenCaptureEvidence(d,'es'),/90 a 170 grados/);
+});
+test('V14 readable evidence never invents a score, repetition count or absent metric',()=>{
+  const result:CompletedAssessment={movement:'jump',view:'front',reps:0,frames:[],findings:[],measurements:v14MeasuredFixture([null,null],[]),captureQuality:{accepted:0,observed:0}};
+  const d=captureEvidenceDigest(result);
+  assert.equal(d.reps,null);
+  assert.equal(d.acceptedPct,null);
+  assert.deepEqual(d.metrics,[]);
+  assert.match(printableCaptureEvidence(d),/No sufficient measured range available/);
+  assert.match(spokenCaptureEvidence(d,'en'),/not enough measurements/);
+});
+
+
+test('V14 phase anchors use actual frames and reject geometry inconsistent with measurements',()=>{
+  const angles=[170,160,140,115,90,100,120,145,160];
+  const measurements=v14MeasuredFixture(angles);
+  const frames=angles.map((angle,index)=>{
+    const rad=angle*Math.PI/180,aspect=1.5,landmarks=Array.from({length:33},()=>({x:.5,y:.5,z:0,visibility:.1}));
+    landmarks[25]={x:.5,y:.45,z:0,visibility:.98};
+    landmarks[27]={x:.5,y:.70,z:0,visibility:.98};
+    landmarks[23]={x:.5-.25*Math.sin(rad)/aspect,y:.45+.25*Math.cos(rad),z:0,visibility:.98};
+    return {timestamp_ms:index*100,aspect,angle,phase:'UNKNOWN',landmarks};
+  });
+  const result:CompletedAssessment={movement:'squat',view:'side',reps:1,frames,findings:[],measurements,captureQuality:{accepted:9,observed:9}};
+  const [pose]=bottomPoses(result);
+  assert.equal(pose.snapshots.length,5);
+  assert.equal(compareBottomPoses(pose,pose)?.phases.length,5);
+  assert.equal(pose.snapshots[2].timestampMs,400);
+  const altered=frames.map(f=>f.timestamp_ms===400?{...f,landmarks:f.landmarks.map((p,i)=>i===23?{...p,y:.1}:p)}:f);
+  assert.deepEqual(bottomPoses({...result,frames:altered}),[]);
+  const [partial]=bottomPoses({...result,frames:frames.filter(f=>f.timestamp_ms===400)});
+  assert.equal(compareBottomPoses(pose,partial)?.phases.length,1);
+});
+test('V14 digest withholds a malformed repetition count',()=>{
+  const result:CompletedAssessment={movement:'squat',view:'side',reps:2,frames:[],findings:[],measurements:v14MeasuredFixture([170,160,140,115,90,100,120,145,160],[800,800]),captureQuality:{accepted:8,observed:9}};
+  assert.equal(captureEvidenceDigest(result).reps,null);
+  assert.deepEqual(squatObservations(result.measurements,'left'),[]);
+});
+
+
+import { evaluateFieldCase } from '../src/features/coaching/fieldCase.ts';
+test('V14 judge cases reuse measured consistency logic and withhold conclusions on missing evidence',()=>{
+  const baseline=evaluateFieldCase(0,false)!;
+  const changed=evaluateFieldCase(1,false)!;
+  const followup=evaluateFieldCase(2,false)!;
+  assert.deepEqual(baseline.observations.map(r=>r?.minimum),[88,91,94]);
+  assert.equal(baseline.change?.range,6);
+  assert.equal(changed.change?.range,16);
+  assert.equal(followup.change?.range,2);
+  assert.equal(followup.status,'symptom_hold');
+  const missing=evaluateFieldCase(1,true)!;
+  assert.deepEqual(missing.observations,[null,null,null]);
+  assert.equal(missing.change,null);
+  assert.equal(missing.status,'insufficient_evidence');
+  assert.equal(evaluateFieldCase(2,true)?.status,'symptom_hold');
+  assert.equal(evaluateFieldCase(-1,false),null);
+});
+
+import { measurementTrace } from '../src/features/assessment/measurementTrace.ts';
+test('V14 metric explorer preserves gaps, original timestamps and exact extrema',()=>{
+  const input=v14MeasuredFixture([160,120,null,90,100,120,160],[]);
+  input.samples[5].timestamp_ms=1000; input.samples[6].timestamp_ms=1100;
+  const trace=measurementTrace(input.samples,'left_knee_degrees',180)!;
+  assert.equal(trace.observed,6);assert.equal(trace.total,7);
+  assert.deepEqual(trace.runs.map(r=>r.map(p=>p.timestampMs)),[[0,100],[300,400],[1000,1100]]);
+  assert.deepEqual(trace.minimum,{timestampMs:300,value:90});
+  assert.deepEqual(trace.maximum,{timestampMs:0,value:160});
+  assert.equal(measurementTrace(input.samples,'right_knee_degrees',180),null);
+  assert.equal(measurementTrace([...input.samples].reverse(),'left_knee_degrees',180),null);
+});
+
+import { parseCompletionReceipt,parseForecastResponse,parseTrustedGuidanceReference } from '../src/features/assessment/trustedAssessment.ts';
+test('V14 receipt validation requires matched IDs, real movement and a current alert snapshot',()=>{
+  const ref=parseTrustedGuidanceReference({session_id:'c125e8bd-dcf5-4b9e-82f0-a287f7e7d1db',safety_decision_id:'882ba403-b711-4c25-8f21-235da4c673ab',analysis_id:'b51cd283-af92-4c9c-8bdc-11409c60d0d4',data_mode:'real'})!;
+  const reportId='caae9726-4a37-4e4c-9a42-2ce9bfa3b22b';
+  const raw={report_id:reportId,assessment:{report_id:reportId,session_id:ref.session_id,analysis_id:ref.analysis_id,completed_at:'2026-12-13T00:00:00Z',observation_status:'measured',safety_status:'eligible',allowed_movements:['squat'],movements:[{movement:'squat',data_mode:'real',score:70,confidence:.9,joint_metrics:[]}]},comparisons:[],alerts:{alerts:[],current_alert_ids:[],highest_current_severity:null},dual_verification:{movement_improved_with_symptom_alert:false}};
+  assert.equal(parseCompletionReceipt(raw,ref,'squat')?.score,70);
+  assert.equal(parseCompletionReceipt({...raw,assessment:{...raw.assessment,session_id:ref.analysis_id}},ref,'squat'),null);
+  assert.equal(parseCompletionReceipt({...raw,assessment:{...raw.assessment,observation_status:'abstained'}},ref,'squat'),null);
+  assert.equal(parseCompletionReceipt({...raw,dual_verification:{movement_improved_with_symptom_alert:true}},ref,'squat')?.hold,true);
+  assert.equal(parseCompletionReceipt({...raw,alerts:{}},ref,'squat'),null);
+  assert.equal(parseCompletionReceipt(raw,ref,'lunge'),null);
+});
+test('V14 forecast parser separates predicted results from observed values and abstentions',()=>{
+  const ref=parseTrustedGuidanceReference({session_id:'c125e8bd-dcf5-4b9e-82f0-a287f7e7d1db',safety_decision_id:'882ba403-b711-4c25-8f21-235da4c673ab',analysis_id:'b51cd283-af92-4c9c-8bdc-11409c60d0d4',data_mode:'real'})!;
+  const angle={joint:'knee',side:'left',angle_degrees:95,confidence:.8,origin:'predicted'};
+  const raw={session_id:ref.session_id,movement:'squat',prediction_id:'caae9726-4a37-4e4c-9a42-2ce9bfa3b22b',generated_at:'2026-12-13T00:00:00Z',outcome:'predicted',horizon_ms:1000,data_mode:'real',confidence:.85,points:[{offset_ms:500,joint_angles:[angle],confidence:.85,origin:'predicted'}],deterioration:null};
+  assert.equal(parseForecastResponse(raw,ref,'squat',1000)?.status,'predicted');
+  assert.equal(parseForecastResponse({...raw,data_mode:'synthetic'},ref,'squat',1000),null);
+  assert.equal(parseForecastResponse({...raw,points:[{...raw.points[0],offset_ms:1100}]},ref,'squat',1000),null);
+  assert.equal(parseForecastResponse({...raw,points:[{...raw.points[0],joint_angles:[{...angle,origin:'estimated'}]}]},ref,'squat',1000),null);
+  assert.equal(parseForecastResponse({...raw,outcome:'abstained',reason:'Insufficient evidence',confidence:null},ref,'squat',1000)?.status,'abstained');
 });
