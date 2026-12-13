@@ -37,12 +37,25 @@ try {
   assert.ok(executable,'The browser smoke test requires Chrome or Chromium');
   chrome=spawn(executable,['--headless=new','--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--remote-debugging-port=0','--user-data-dir='+dir,'--no-first-run','about:blank'],{stdio:['ignore','ignore','pipe']});
   chrome.stderr.on('data',b=>{if(logs.length<100)logs.push(String(b));});
-  let port;
-  for(let i=0;i<100;i++){try{port=Number((await readFile(join(dir,'DevToolsActivePort'),'utf8')).split('\n')[0]);if(port)break;}catch{}await sleep(100);}
-  assert.ok(port,'Chrome DevTools did not start');
-  const targets=await (await fetch('http://127.0.0.1:'+port+'/json/list')).json();
-  const page=targets.find(t=>t.type==='page');
-  assert.ok(page?.webSocketDebuggerUrl,'No page target');
+  // A cold hosted runner can take over ten seconds to launch Chrome.
+  const deadline = Date.now() + 45000;
+  let page;
+  while (Date.now() < deadline && chrome.exitCode === null && !chrome.signalCode) {
+    try {
+      const port = Number((await readFile(join(dir,'DevToolsActivePort'),'utf8')).split('\n')[0]);
+      if (port) {
+        const targets = await (await fetch('http://127.0.0.1:'+port+'/json/list', {
+          signal: AbortSignal.timeout(2000),
+        })).json();
+        page = targets.find(t => t.type === 'page' && t.webSocketDebuggerUrl);
+        if (page) break;
+      }
+    } catch {
+      // The port file can appear before Chrome accepts connections.
+    }
+    await sleep(100);
+  }
+  assert.ok(page, 'Chrome did not expose a page target before the startup deadline');
   socket=new WebSocket(page.webSocketDebuggerUrl);
   await new Promise((ok,fail)=>{socket.addEventListener('open',ok,{once:true});socket.addEventListener('error',fail,{once:true});});
   const pending=new Map(), errors=[], posts=[];
