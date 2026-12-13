@@ -7,6 +7,7 @@ import {
   appendReplay,
   CAPTURE_LIMIT_MS,
   captureIsReviewable,
+  captureCountdown,
   reviewBlocker,
   motionCue,
   captureQualityPercent,
@@ -77,7 +78,15 @@ function CameraCapture({
   const [running, setRunning] = useState(false);
   const [capturing, setCapturing] = useState(false);
   const captureStartRef = useRef<number | null>(null);
-  const liveClockRef = useRef(0);
+  const armedRef = useRef<{ since: number | null; requestedAt: number | null } | null>(null);
+  const [armed, setArmed] = useState(false);
+  const [countdown, setCountdown] = useState<number | null>(null);
+
+  function cancelStart() {
+    armedRef.current = null;
+    setArmed(false);
+    setCountdown(null);
+  }
   const [finishing, setFinishing] = useState(false);
   const qualityRef = useRef({ observed: 0, accepted: 0 });
   const sideRef = useRef<'left' | 'right' | null>(null);
@@ -138,6 +147,7 @@ function CameraCapture({
     modelRef.current = null;
     setRunning(false);
     setCameraReady(false);
+    cancelStart();
     captureStartRef.current = null;
     setCapturing(false);
     setFinishing(false);
@@ -228,6 +238,21 @@ function CameraCapture({
     if (nextCal.ready && insp.side && sideRef.current === null) sideRef.current = insp.side;
     calRef.current = nextCal;
 
+    const pending = armedRef.current;
+    if (pending && captureStart === null && !diagnostic && allowLive) {
+      const timer = captureCountdown(pending.since, elapsedMs, accepted);
+      pending.since = timer.since;
+      setCountdown(timer.seconds);
+      if (!accepted) sideRef.current = null;
+      if (timer.seconds === 0) {
+        cancelStart();
+        captureStartRef.current = elapsedMs;
+        setCapturing(true);
+        setStatusMsg('Capture started. Stop immediately if you experience discomfort.');
+        if (voiceRef.current) emitVoiceCue(meta?.cueId ?? 'assessment.squat.start', 'Capture started.');
+      }
+    }
+
     let nextReviewable = false;
     let captureElapsed = 0;
     if (!diagnostic && captureStart !== null) {
@@ -295,7 +320,7 @@ function CameraCapture({
       return;
     }
     setRunning(true);
-    liveClockRef.current = 0;
+
     setStatusMsg('Waiting for camera permission…');
     const tok = tokenRef.current;
 
@@ -348,7 +373,7 @@ function CameraCapture({
       setCameraReady(true);
       setStatusMsg(diagnostic
         ? 'MediaPipe active. Stand still for this local setup check.'
-        : 'MediaPipe active. Stand still until calibration locks, then select Start Capture.');
+        : 'MediaPipe active. Tap Start Capture, then step back into view.');
       const sampler = document.createElement('canvas');
       sampler.width = 24;
       sampler.height = 16;
@@ -389,9 +414,9 @@ function CameraCapture({
         }
         if (pausedRef.current) { lastFresh = now; rafRef.current = requestAnimationFrame(tick); return; }
         activeElapsed += delta;
-        liveClockRef.current = activeElapsed;
+        if (armedRef.current) armedRef.current.requestedAt ??= activeElapsed;
         const captureStart = captureStartRef.current;
-        if (captureStart === null ? activeElapsed >= 30000 : activeElapsed - captureStart >= CAPTURE_LIMIT_MS) {
+        if (captureStart === null ? activeElapsed - (armedRef.current?.requestedAt ?? 0) >= 30000 : activeElapsed - captureStart >= CAPTURE_LIMIT_MS) {
           stopAll();
           setStatusMsg(captureStart === null ? 'Camera setup window ended. Reopen the camera to continue.' : 'Capture window ended. Review eligible evidence or retry.');
           return;
@@ -520,6 +545,7 @@ function CameraCapture({
   const mm = String(Math.floor(elapsedSec / 60)).padStart(2, '0');
   const ss = String(elapsedSec % 60).padStart(2, '0');
   const liveHint = paused ? 'Tracking paused. Resume to check your framing.'
+    : armed && countdown !== null ? `Hold steady · Starting in ${countdown}`
     : guidance || (!calibration.ready ? `Hold steady · Calibrating ${calibration.progress}%`
       : diagnostic ? 'Framing looks good. Continue to screening to record an assessment.'
       : !capturing ? 'Framing looks good. Select Start Capture before moving.'
@@ -527,7 +553,8 @@ function CameraCapture({
   const nextStep = diagnostic ? 'Setup only · No recording or review here.'
     : reviewable ? 'Ready for review · Finish to analyze your movement.'
     : capturing ? progressHint || 'Collecting usable frames · 0/12'
-    : running ? 'Preview only · Capture has not started.'
+    : armed ? 'Hands-free start · No more taps needed.'
+    : running ? 'Tap Start Capture now, then step back into view.'
     : '';
 
   const modeKind = diagnostic ? 'setup' : 'live';
@@ -557,9 +584,7 @@ function CameraCapture({
           <p>
             {diagnostic
               ? 'Check framing and tracking while standing still. This is a preview, not a movement test. Complete safety screening before performing the exercise.'
-              : movement === 'running' || movement === 'jump'
-                ? 'Fit your full movement area in frame. Stand still to calibrate, then start capture before moving.'
-                : 'Keep your entire body in frame. Tracking locks after 1.2 seconds of usable frames.'}
+              : 'Tap Start Capture, then step back until your head and feet are visible. Hold still for the three-second countdown.'}
           </p>
         </div>
         {onChangeMovement && <button type="button" className="p3-btn" onClick={onChangeMovement}>← Change exercise</button>}
@@ -606,6 +631,10 @@ function CameraCapture({
                   <span>Camera is off</span>
                 </div>
               )}
+              {armed && countdown !== null && (
+                <strong className="p3-countdown" aria-hidden="true">{countdown}</strong>
+              )}
+              {capturing && <strong className="p3-recording">● Recording</strong>}
               <span className="p3-hud-tl">
                 {paused ? 'PAUSED' : !running ? 'STANDBY' : diagnostic ? 'CHECK' : 'LIVE'} · {view.toUpperCase()} VIEW
                 {perfTelemetry ? ` · ${perfTelemetry.fps} FPS` : ''}
@@ -689,16 +718,20 @@ function CameraCapture({
                   <button
                     type="button"
                     className="p3-btn primary"
-                    disabled={!cameraReady || !calibration.ready || paused}
+                    disabled={!cameraReady || paused}
                     onClick={() => {
-                      if (!calRef.current.ready || (requiresSession && !getToken?.())) return;
-                      captureStartRef.current = liveClockRef.current;
-                      setCapturing(true);
-                      setStatusMsg('Capture started. Stop immediately if you experience discomfort.');
-                      if (voiceRef.current) emitVoiceCue(meta?.cueId ?? 'assessment.squat.start', 'Capture started.');
+                      if (armedRef.current) {
+                        cancelStart();
+                        setStatusMsg('Start cancelled. Camera preview is still on.');
+                        return;
+                      }
+                      if (captureStartRef.current !== null || (requiresSession && !getToken?.())) return;
+                      armedRef.current = { since: null, requestedAt: null };
+                      setArmed(true);
+                      setStatusMsg('Step into frame. Recording starts after three seconds of steady tracking.');
                     }}
                   >
-                    Start Capture
+                    {armed ? 'Cancel start' : 'Start Capture'}
                   </button>
                 )}
                 {running && cameraReady && !capturing && (
@@ -706,6 +739,7 @@ function CameraCapture({
                     type="button"
                     className="p3-btn"
                     onClick={() => {
+                      cancelStart();
                       const next = !paused;
                       pausedRef.current = next;
                       calRef.current = { since: null, last: null, ready: false, progress: 0 };

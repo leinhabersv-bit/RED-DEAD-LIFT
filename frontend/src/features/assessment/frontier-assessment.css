@@ -855,3 +855,32 @@
 @media (max-width: 760px) {
   .p3-root .p3-camera-controls .p3-finish + button:last-child { grid-column:1/-1; }
 }
+
+.p3-root .p3-countdown, .p3-root .p3-recording {
+  position:absolute;
+  z-index:4;
+  left:50%;
+  transform:translateX(-50%);
+  pointer-events:none;
+  color:#fff5dc;
+  background:#901d19;
+  border:2px solid #f9d393;
+  box-shadow:0 3px 16px #110a08aa;
+}
+.p3-root .p3-countdown {
+  top:50%;
+  transform:translate(-50%,-50%);
+  display:grid;
+  place-items:center;
+  width:1.45em;
+  aspect-ratio:1;
+  border-radius:50%;
+  font:400 clamp(3.4rem,10vw,6rem)/1 var(--display);
+}
+.p3-root .p3-recording {
+  top:16%;
+  padding:6px 14px;
+  text-transform:uppercase;
+  letter-spacing:.08em;
+  white-space:nowrap;
+}

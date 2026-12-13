@@ -284,6 +284,13 @@ export function inspectCapture(
   };
 }
 
+// Only a newly processed, calibrated frame can advance or finish the countdown.
+export function captureCountdown(since: number | null, now: number, accepted: boolean) {
+  if (!accepted) return { since: null, seconds: null };
+  const start = since ?? now;
+  return { since: start, seconds: Math.max(0, Math.ceil((3000 - (now - start)) / 1000)) };
+}
+
 export function nextCalibration(
   previous: CalibrationState,
   now: number,

@@ -5,6 +5,7 @@ import {
   appendReplay,
   captureQualityPercent,
   captureIsReviewable,
+  captureCountdown,
   reviewBlocker,
   motionCue,
   estimateKneeAnglePreview,
@@ -756,4 +757,17 @@ test('V14 forecast parser separates predicted results from observed values and a
   assert.equal(parseForecastResponse({...raw,points:[{...raw.points[0],offset_ms:1100}]},ref,'squat',1000),null);
   assert.equal(parseForecastResponse({...raw,points:[{...raw.points[0],joint_angles:[{...angle,origin:'estimated'}]}]},ref,'squat',1000),null);
   assert.equal(parseForecastResponse({...raw,outcome:'abstained',reason:'Insufficient evidence',confidence:null},ref,'squat',1000)?.status,'abstained');
+});
+
+test('hands-free start waits for lock and restarts after losing framing', () => {
+  const waiting = captureCountdown(null, 1000, false);
+  assert.equal(waiting.seconds, null);
+  const locked = captureCountdown(waiting.since, 4000, true);
+  assert.equal(locked.seconds, 3);
+  assert.equal(captureCountdown(locked.since, 6500, true).seconds, 1);
+  const lost = captureCountdown(locked.since, 7000, false);
+  assert.equal(lost.seconds, null);
+  const recovered = captureCountdown(lost.since, 9000, true);
+  assert.equal(recovered.seconds, 3);
+  assert.equal(captureCountdown(recovered.since, 12000, true).seconds, 0);
 });
