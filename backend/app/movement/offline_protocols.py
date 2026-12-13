@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Literal
 
+from .deadlift_analyzer import PROTOCOL as DEADLIFT_PROTOCOL, SyntheticDeadliftAnalyzer
 from .evidence import AnalysisEvidence, CameraView, CaptureBinding, Movement, MovementAnalyzer
 from .jump_analyzer import PROTOCOL as JUMP_PROTOCOL, SyntheticJumpAnalyzer
 from .lunge_analyzer import PROTOCOL as LUNGE_PROTOCOL, SyntheticLungeAnalyzer
@@ -44,7 +45,7 @@ PROTOCOLS = MappingProxyType({
     RUNNING_PROTOCOL: OfflineProtocol("running", ("side",), SyntheticRunningAnalyzer()),
     OVERGROUND_PROTOCOL: OfflineProtocol("running", ("side",)),
     JUMP_PROTOCOL: OfflineProtocol("jump", ("side",), SyntheticJumpAnalyzer()),
-    "side_unloaded_deadlift_v1": OfflineProtocol("deadlift", ("side",)),
+    DEADLIFT_PROTOCOL: OfflineProtocol("deadlift", ("side",), SyntheticDeadliftAnalyzer()),
 })
 
 
