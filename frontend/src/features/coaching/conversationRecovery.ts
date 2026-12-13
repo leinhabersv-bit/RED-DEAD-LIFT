@@ -1,4 +1,5 @@
 import type { Movement } from '../../types/contracts.ts';
+import { MOVEMENTS_META } from '../assessment/p3Logic.ts';
 import { adaptServerSafety } from '../assessment/p3Api.ts';
 import type { TrustedGuidanceReference } from './practicePlan.ts';
 
@@ -27,7 +28,9 @@ export function recoverySafety(raw: unknown, movement: Movement) {
   }
   // A fresh safety response permits a new explicit question, not movement guidance.
   const envelope = raw as Record<string, unknown>;
-  if (!Array.isArray(envelope.allowed_movements) || !Array.isArray(envelope.restricted_movements))
+  const isMovementList = (value: unknown) =>
+    Array.isArray(value) && value.every(id => MOVEMENTS_META.some(item => item.id === id));
+  if (!isMovementList(envelope.allowed_movements) || !isMovementList(envelope.restricted_movements))
     return { status: 'unknown' as const, message: 'Current movement permission is incomplete. No new conversation is authorized.' };
   return { status: 'ready' as const, message: 'Current safety refreshed. Ask a new question to begin a separate conversation.' };
 }

@@ -132,7 +132,9 @@ export function CoachingPanel({
       chatRequest.current?.abort(); coachingRequest.current?.abort(); recoveryRequest.current?.abort(); recoveryRequest.current = null;
       setChatBusy(false); setLoading(false); setChatSessionId(null); setTranscript([]); setCoaching(null);
       setServerSafety('hold'); setVoiceText(''); setVoiceSource('');
-      setSafetyNotice('An urgent safety cue interrupted guidance. Review the current safety restriction before continuing.');
+      const notice = 'An urgent safety cue interrupted guidance. Stop exercising and review your symptoms before continuing.';
+      setSafetyNotice(notice);
+      onTrustedHold?.(notice);
       setRecovery('required');
     };
     window.addEventListener('safemove:voice-cue', urgent);
@@ -140,7 +142,7 @@ export function CoachingPanel({
     const onHide = () => { if (document.hidden) stopVoice(); };
     document.addEventListener('visibilitychange', onHide);
     return () => { window.removeEventListener('safemove:voice-cue', urgent); window.removeEventListener('safemove:voice-stop', stopVoice); document.removeEventListener('visibilitychange', onHide); };
-  }, [stopVoice, setRecovery]);
+  }, [stopVoice, setRecovery, onTrustedHold]);
 
   const fetchCoaching = useCallback(async () => {
     if (recoveryRef.current !== 'idle') return;
@@ -455,7 +457,20 @@ export function CoachingPanel({
           {statusNote && <p className="p3-callout" role="status">{statusNote}</p>}
           {guidanceStatus === 'insufficient_evidence' && <p className="p4-empty">No trusted assessment evidence is available for personalized exercise recommendations.</p>}
           {safetyNotice && <p className="p3-callout" role="status">{safetyNotice}</p>}
-          {recovery !== 'idle' && <section className="p4-section" aria-label="Conversation recovery"><h3>Reconnect coaching</h3><p>Old answers and audio are cleared. If symptoms have changed, stop and start a fresh screening rather than reconnecting.</p>{recovery === 'ready' ? <p role="status">Safety refreshed. Ask a new question below. Movement audio stays off until the new response is received.</p> : <button type="button" className="p3-btn" disabled={recovery==='checking'} onClick={()=>void refreshRecoverySafety()}>{recovery==='checking'?'Checking current safety…':'Refresh current safety'}</button>}</section>}
+          {recovery !== 'idle' && (
+            <section className="p4-section" aria-label="Conversation recovery">
+              <h3>Reconnect coaching</h3>
+              <p>Previous answers and audio were cleared. If your symptoms changed, stop and start a fresh screening.</p>
+              {recovery === 'ready' ? (
+                <p role="status">Safety refreshed. Ask a new question below. Audio stays off until you receive a new answer.</p>
+              ) : (
+                <button type="button" className="p3-btn" disabled={recovery === 'checking'}
+                  onClick={() => void refreshRecoverySafety()}>
+                  {recovery === 'checking' ? 'Checking current safety…' : 'Refresh current safety'}
+                </button>
+              )}
+            </section>
+          )}
           {hold && !loading && <p className="p4-note">Safety guidance only until the current server decision permits this movement.</p>}
           {visibleCoaching && <section className="p4-section">
             <h3>{visibleCoaching.title}</h3><p>{visibleCoaching.body}</p>

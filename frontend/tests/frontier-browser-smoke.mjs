@@ -171,6 +171,11 @@ try {
   await wait(contains('Fixture urgent visual restriction'),'urgent recovery hold');
   assert.equal(await evaluate('document.querySelector(".p4-chat")===null'),true,'Chat remained available after urgent hold');
   assert.equal(await evaluate('window.__p4fixture.playbacks()'),0);
+  await call('Page.navigate',{url:url+'/p4-recovery/?urgent-cue'});
+  await wait(contains('Fixture-only guidance'),'fresh recovery fixture');
+  await evaluate('window.dispatchEvent(new CustomEvent("safemove:voice-cue",{detail:{priority:"urgent"}}))');
+  await wait(contains('An urgent safety cue interrupted guidance'),'urgent cue stops the whole session');
+  assert.equal(await evaluate('document.querySelector(".p4-chat")===null'),true);
   console.log('P4 rendered conversation expiry, speech expiry, stale audio and urgent recovery checks passed.');
   assert.deepEqual(writes,[],'Fixture server received an unexpected write');
   assert.deepEqual(posts,[],'Navigation attempted a POST');

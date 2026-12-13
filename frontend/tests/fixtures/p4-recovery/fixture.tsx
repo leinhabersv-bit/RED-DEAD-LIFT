@@ -43,7 +43,7 @@ window.fetch=async(input,init)=>{
 };
 Object.assign(window,{__p4fixture:{calls,hasPendingSpeech:()=>Boolean(release),releaseSpeech:()=>release?.(),playbacks:()=>playbacks,setUrgent:()=>{urgent=true;}}});
 window.addEventListener('pagehide',()=>{HTMLMediaElement.prototype.play=audioPlay;});
-function Fixture(){
+export function Fixture(){
   const [hold,setHold]=useState('');
   const onHold=useCallback((message?:string)=>setHold(message||'Safety paused'),[]);
   return <main className="p3-root"><h1>Test-only recovery</h1>{hold?<p role="alert">{hold}</p>:<CoachingPanel assessmentId="fixture" sessionId="fixture" movement="squat" getToken={getToken} safetyIntake={safetyIntake} trustedReference={reference} onTrustedHold={onHold} localEvidence={{en:'Fixture measurement summary.',es:'Resumen de prueba.'}}/>}</main>;

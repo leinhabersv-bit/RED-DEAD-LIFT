@@ -349,4 +349,6 @@ test('conversation recovery does not treat missing or restrictive safety as auth
   assert.equal(recoverySafety({...safety,status:'urgent',escalation_message:'Urgent medical review'},'squat').message,'Urgent medical review');
   assert.equal(recoverySafety({...safety,restricted_movements:undefined},'squat').status,'unknown');
   assert.equal(recoverySafety({},'squat').status,'unknown');
+  assert.equal(recoverySafety({...safety, restricted_movements: [['squat']]}, 'squat').status, 'unknown');
+  assert.equal(recoverySafety({...safety, allowed_movements: ['squat', null]}, 'squat').status, 'unknown');
 });
