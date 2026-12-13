@@ -314,6 +314,8 @@ test('V14 practice plan accepts complete server guidance only with trusted real 
   const envelope={safety:{status:'eligible',allowed_movements:['squat'],restricted_movements:[]},decision:{status:'available',movement:'squat',reason_code:'available',message:'Example only'},plan:{movement:'squat',recheck_before_practice:true,activities:[activity]}};
   assert.equal(parsePracticePlan(envelope,'squat',null).status,'unverified');
   assert.equal(parsePracticePlan(envelope,'squat',reference).activities[0].amount,'5 repetitions');
+  assert.equal(parsePracticePlan({...envelope,decision:{...envelope.decision,status:['available']}},'squat',reference).status,'unverified');
+  assert.equal(parsePracticePlan({...envelope,safety:{...envelope.safety,status:['eligible']}},'squat',reference).status,'unverified');
   assert.equal(parsePracticePlan({...envelope,decision:{...envelope.decision,movement:'lunge'}},'squat',reference).activities.length,0);
   assert.equal(parsePracticePlan({...envelope,safety:{...envelope.safety,status:'consult'}},'squat',reference).status,'blocked');
   assert.equal(parsePracticePlan({...envelope,plan:{...envelope.plan,activities:[{...activity,suggested_amount:{repetitions:5,duration_seconds:30}}]}},'squat',reference).status,'unverified');

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, useRef } from 'react';
+import { useMemo, useCallback, useEffect, useState, useRef } from 'react';
 import { Sparkles, Volume2, Square } from 'lucide-react';
 import type { Movement } from '../../types/contracts.ts';
 import type { TokenProvider } from '../assessment/p3Api.ts';
@@ -77,7 +77,7 @@ export function CoachingPanel({
   const [chatBusy, setChatBusy] = useState(false);
 
   const token = getToken?.() || null;
-  const reference = parseTrustedGuidanceReference(trustedReference);
+  const reference = useMemo(() => parseTrustedGuidanceReference(trustedReference), [trustedReference]);
   const referenceKey = reference ? reference.session_id+':'+reference.safety_decision_id+':'+reference.analysis_id : 'local';
   const visibleCoaching = responseToken === token ? coaching : null;
   const hold = responseToken !== token || serverSafety !== 'available';
@@ -199,7 +199,7 @@ export function CoachingPanel({
     } finally {
       if (current()) setLoading(false);
     }
-  }, [activeIds.movement, findings, getToken, language, qualityPct, reps, safetyIntake, trustedReference]);
+  }, [activeIds.movement, findings, getToken, language, qualityPct, reps, safetyIntake, reference, onTrustedHold]);
 
   useEffect(() => {
     if (!token) return;
@@ -388,7 +388,7 @@ export function CoachingPanel({
       </header>
       <div className="p4-dossier-body">
         {!token ? <>
-          <p className="p4-empty">Sign in to review account safety guidance. Personalized movement coaching requires trusted server analysis, which is not yet available from this capture flow.</p>
+          <p className="p4-empty">Guest session · Measurements are available until you leave this review.</p>
           <dl className="p4-metrics">
             <div><dt>Movement</dt><dd>{localSummary.movement}</dd></div>
             <div><dt>Session</dt><dd>{localSummary.repsLabel}</dd></div>
@@ -414,7 +414,7 @@ export function CoachingPanel({
           </section>}
           <button type="button" className="p3-btn p4-refresh" disabled={loading || chatBusy || voiceBusy} onClick={() => { void fetchCoaching(); }}>Refresh coaching</button>
         </>}
-        <AdaptivePracticePanel movement={movement} safetyIntake={safetyIntake} language={language} getToken={getToken} reference={trustedReference} contextId={sessionId} busy={loading||chatBusy||voiceBusy} safetyAvailable={!hold} onHold={()=>{setServerSafety('hold');setCoaching(null);stopVoice();chatRequest.current?.abort();setChatBusy(false);if(reference)onTrustedHold?.();}} />
+        {token && <AdaptivePracticePanel movement={movement} safetyIntake={safetyIntake} language={language} getToken={getToken} reference={trustedReference} contextId={sessionId} busy={loading||chatBusy||voiceBusy} safetyAvailable={!hold} onHold={()=>{setServerSafety('hold');setCoaching(null);stopVoice();chatRequest.current?.abort();setChatBusy(false);onTrustedHold?.();}} />}
         {localEvidence && <section className="p4-section"><h3>Captured evidence</h3><p>{localEvidence[language]}</p><p className="p4-note">A factual replay summary, separate from AI recommendations or safety authorization.</p></section>}
         <section className="p4-section p4-voice" aria-label="Audio controls">
           <div className="p4-section-head"><h3><Volume2 size={18} aria-hidden="true" /> Spoken guidance</h3>
@@ -424,9 +424,9 @@ export function CoachingPanel({
           <div className="p4-actions">
             <button type="button" className="p3-btn primary" disabled={!voiceOptIn || voiceBusy || loading || chatBusy} onClick={() => { void handleSpeak(); }}><Volume2 size={16} aria-hidden="true" /> {voiceBusy ? 'Audio in progress…' : token ? 'Listen to account guidance' : 'Read captured evidence'}</button>
             {token && localEvidence && <button type="button" className="p3-btn" disabled={!voiceOptIn || voiceBusy || loading || chatBusy} onClick={readLocalEvidence}>Read captured evidence</button>}
-            <button type="button" className="p3-btn" onClick={stopVoice}><Square size={14} aria-hidden="true" /> Stop audio</button>
+            <button type="button" className="p3-btn" disabled={!voiceBusy} onClick={stopVoice}><Square size={14} aria-hidden="true" /> Stop audio</button>
           </div>
-          <p className="p4-note">Captured evidence uses an available on-device browser voice, not ElevenLabs. Account audio is separately requested from the server.</p>
+          <p className="p4-note">Your browser reads the replay summary aloud. {token && 'Account guidance uses server audio.'}</p>
           {voiceSource && <p className="p4-note" role="status"><strong>{voiceSource}</strong></p>}
           {voiceText && <p className="p4-note">{voiceText}</p>}
         </section>

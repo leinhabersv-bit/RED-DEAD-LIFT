@@ -1,10 +1,10 @@
-# Frontier V14 acceptance and demo checklist
+# Frontier V14 acceptance checklist
 
 V14 is a frontend-only integration candidate. It does not introduce a trusted analysis producer, persistent account session, clinical prediction, exercise prescription or new provider endpoint. The branch is excluded from automatic Vercel deployment; release requires explicit approval.
 
 ## Reproducible guest workflow
 
-1. Open the homepage, navigate to the illustrated case and step through baseline, movement change and follow-up. Confirm the persistent synthetic disclosure, measured-consistency calculation, symptom hold, and missing-tracking scenario. No account or API call is needed.
+1. Open the assessment and expand Service status. Confirm that the status labels match the API. Enter Camera setup and choose an exercise. Confirm Camera lab is locked until screening.
 2. Open real safety screening. Confirm that a hold or unknown information cannot authorize a camera movement. Review privacy/consent. With no symptoms and appropriate screening permission, select side-view unloaded squat.
 3. Check camera calibration, complete a comfortable capture, and finish. An interrupted measurement request must retain the capture for retry. Verify the replay and linked observation timestamps. Unsupported findings stay unavailable.
 4. Confirm the post-capture symptom check is required before guidance, local comparison or practice logging. A positive or uncertain symptom response must discard the capture and baseline, withhold guidance, and return to safety. Never provoke discomfort to test this; use synthetic cases for holds.
@@ -27,10 +27,10 @@ V14 is a frontend-only integration candidate. It does not introduce a trusted an
 - P5: isolated staging and production configuration, Supabase, Adaption AI, ElevenLabs and integration tests.
 - P3/P4: consume only the agreed verified contracts after integration. Local snapshots and synthetic examples cannot authorize account writes.
 
-Automated frontend tests exercise malformed repetition boundaries, missing tracking, exact frame matching, phase geometry, aggregate export and synthetic case safety. Unit tests are not substitutes for the physical-device and authenticated checks above.
+Automated frontend tests exercise malformed repetition boundaries, missing tracking, exact frame matching, phase geometry, aggregate export and strict safety response validation. Unit tests are not substitutes for the physical-device and authenticated checks above.
 
 ## V14 trusted handoff integration surfaces
 
 The evidence explorer uses independent server metric traces and preserves missing intervals. The adaptive practice UI uses the existing `POST /api/plan/generate` contract. The trusted assessment panel accepts a future server-produced `CompletedAssessment.trustedReference`, verifies the P2 completion receipt against the supplied IDs and real movement, and supports idempotent completion retry. Only a confirmed measured receipt with no current hold can feed the reference into coaching, voice, and plan requests. The prediction panel calls the shared draft `/api/movement/predict` only after a trusted measured receipt. That endpoint is not registered in the current backend; a missing endpoint produces an unavailable state. Public replay never assigns a trustedReference. This code is a consumer-side integration surface, not a substitute for the P1/P2 producer or an operational prediction model.
 
-The CI frontend job now also launches the built website in headless Chrome against an isolated, read-only fixture server. The smoke test checks the actual homepage and case route, five screen widths, case interactions and absence of camera access or POST requests in the synthetic case. It is not a physical camera or authenticated integration test.
+The CI frontend job now also launches the built website in headless Chrome against an isolated, read-only fixture server. The smoke test checks the homepage, service status, camera setup selection and onboarding at five screen widths. It also verifies that Camera Lab is locked before screening and that navigation makes no POST requests.

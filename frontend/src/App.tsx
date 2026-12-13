@@ -135,7 +135,6 @@ function App() {
                   View setup guide
                 </button>
               </div>
-              <Link className="guide-action frontier-example-link" to="/assessment?case=example" viewTransition onPointerEnter={warmAssessment} onFocus={warmAssessment}>Explore an illustrated case <ArrowRight size={15} aria-hidden="true" /></Link>
               <p className="hero-tagline">Predict. Prevent. Perform.</p>
             </div>
           </div>

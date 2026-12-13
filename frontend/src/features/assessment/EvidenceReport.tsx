@@ -1,5 +1,5 @@
 import { summarizeMotion } from './motionMeasurements.ts';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Download, Film } from 'lucide-react';
 import { CoachingPanel } from '../coaching/CoachingPanel.tsx';
 import { ProgressPanel } from '../dashboard/ProgressPanel.tsx';
@@ -69,6 +69,7 @@ export function EvidenceReport({
   const [trustedReceiptState,setTrustedReceiptState]=useState<{receipt:TrustedReceipt;token:string}|null>(null);
   const trustedReceipt=trustedReceiptState?.token===getToken?.()?trustedReceiptState?.receipt??null:null;
   const [trustedHold,setTrustedHold]=useState(false);
+  const holdGuidance = useCallback(() => setTrustedHold(true), []);
   const approvedReference=trustedReceipt?.status==='measured'&&!trustedReceipt.hold&&!trustedHold?result.trustedReference:null;
   const [playing, setPlaying] = useState(false);
   const [replayNotice, setReplayNotice] = useState('');
@@ -184,10 +185,27 @@ export function EvidenceReport({
       </div>
 
       <section className="p3-panel p3-paper p3-post-capture" id="p3-post-capture" aria-label="Post-capture symptom check">
-        <div><span className="p4-chat-kicker">Safety comes first</span><h2>How did the capture feel?</h2><p>Did you experience new or worsening discomfort or other concerning symptoms during or after this capture? Your answer takes priority over the movement measurements. This check does not establish medical clearance.</p><p className="p4-note">For chest pain, fainting, severe difficulty breathing, new numbness or weakness, or inability to bear weight, stop and seek urgent medical evaluation. If signed in, reporting discomfort requests a server safety hold; uncertainty alone stays local.</p></div>
-        {postCaptureReviewed ? <p role="status" className="p4-note">You reported no new or worsening symptoms. The local review is available; this is not clearance to exercise.</p> : <button type="button" className="p3-btn primary" onClick={()=>setPostCaptureReviewed(true)}>No new or worsening symptoms</button>}
-        <div className="p3-actions"><button type="button" className="p3-btn stop" onClick={()=>onReviewStop('reported')}>Yes, stop and review safety</button><button type="button" className="p3-btn" onClick={()=>onReviewStop('uncertain')}>Not sure, pause screening</button></div>
+        <div>
+          <span className="p4-chat-kicker">Safety check</span>
+          <h2>How did the capture feel?</h2>
+          <p>Did you feel any new or worsening discomfort during or after this capture?</p>
+          <p className="p4-note"><strong>Stop and seek urgent medical care</strong> for chest pain, fainting, severe trouble breathing, new numbness or weakness, or inability to bear weight.</p>
+        </div>
+        <div className="review-choices">
+          {postCaptureReviewed
+            ? <p role="status">No new symptoms reported. This is not medical clearance.</p>
+            : <button type="button" className="p3-btn primary" onClick={() => setPostCaptureReviewed(true)}>No new or worsening symptoms</button>}
+          <button type="button" className="p3-btn stop" onClick={() => onReviewStop('reported')}>Yes, stop and review safety</button>
+          <button type="button" className="p3-btn" onClick={() => onReviewStop('uncertain')}>Not sure, pause screening</button>
+          <small>When signed in, reporting symptoms requests a safety hold. Unsure pauses this session only.</small>
+        </div>
       </section>
+      <nav className="review-links" aria-label="Review shortcuts">
+        <a href="#p3-replay-evidence">Replay</a>
+        <a href="#session-trace">Measurements</a>
+        <a href="#session-download">Export</a>
+        <a href={postCaptureReviewed && !trustedHold ? '#p4-coaching' : '#p3-post-capture'}>{postCaptureReviewed && !trustedHold ? 'Coaching' : 'Safety check'}</a>
+      </nav>
       <div className="p3-lab-layout">
         <div className="p3-viewport p3-paper" id="p3-replay-evidence">
           <div className="p3-viewport-head">
@@ -401,9 +419,9 @@ export function EvidenceReport({
             </p>
           </div>
 
-          <div className="p3-panel p3-paper">
+          <div id="session-download" className="p3-panel p3-paper">
             <h2>Assessment record</h2>
-            <p>This is a temporary replay with server-calculated 2D measurements, not a saved account assessment. Trusted analysis and account report generation are not available in this capture flow. Export your record before leaving. The printable report contains only aggregate evidence, while the JSON also includes landmark frames.</p>
+            <p>Export before leaving. This replay stays in this tab. The printable report summarizes your measurements. JSON includes individual landmark frames.</p>
             <div className="p3-actions">
               <button type="button" className="p3-btn primary" onClick={handleExport}>
                 <Download size={16} aria-hidden="true" /> Export Record (JSON)
@@ -430,18 +448,18 @@ export function EvidenceReport({
 
         </aside>
       </div>
-      <MetricEvidenceExplorer samples={measurements.samples} activeMs={frame?.timestamp_ms} onJump={jumpToTimestamp}/>
-      {movement === 'squat' && view === 'side' && <div className="p3-judge-grid p3-live-evidence-grid">
+      <div id="session-trace"><MetricEvidenceExplorer samples={measurements.samples} activeMs={frame?.timestamp_ms} onJump={jumpToTimestamp}/></div>
+      {movement === 'squat' && view === 'side' && <div className="p3-live-evidence-grid">
         <RepetitionEvidence result={result} onJump={jumpToTimestamp} />
         {postCaptureReviewed && !trustedHold ? <LocalGhostComparison key={sessionId} result={result} baseline={baseline} onBaseline={onKeepBaseline} onClear={onClearBaseline} onJump={jumpToTimestamp} /> : <section className="p3-panel p3-paper"><h2>Ghost-Fit comparison</h2><p>Complete the post-capture symptom check before comparing or retaining a baseline.</p><button type="button" className="p3-btn" onClick={()=>document.getElementById('p3-post-capture')?.scrollIntoView({block:'start'})}>Review symptoms</button></section>}
       </div>}
-      <TrustedAssessmentPanel reference={result.trustedReference} movement={movement} reviewed={postCaptureReviewed} getToken={getToken} onReceipt={receipt=>{const token=getToken?.();if(token)setTrustedReceiptState({receipt,token});}} held={trustedHold} onHold={()=>setTrustedHold(true)}/>
+      {result.trustedReference && <TrustedAssessmentPanel reference={result.trustedReference} movement={movement} reviewed={postCaptureReviewed} getToken={getToken} onReceipt={receipt=>{const token=getToken?.();if(token)setTrustedReceiptState({receipt,token});}} held={trustedHold} onHold={holdGuidance}/>}
       <div className="p4-review-heading">
         <span className="p3-cap">After the assessment</span>
         <h2>Coaching &amp; progress</h2>
-        <p>Account guidance and saved history are separate from the temporary camera evidence above. A local replay does not authorize personalized exercise recommendations.</p>
+        <p>Review your session or listen to a summary. Personalized plans require a verified account assessment.</p>
       </div>
-      {trustedHold ? <section className="p3-panel p3-paper"><p className="p3-callout danger">Server safety or evidence context changed. Coaching and practice are paused.</p><button type="button" className="p3-btn" onClick={onReassess}>Start fresh screening</button></section> : !postCaptureReviewed ? <section className="p3-panel p3-paper"><p>Complete the post-capture symptom check before opening guidance or practice logging.</p><button type="button" className="p3-btn" onClick={()=>document.getElementById('p3-post-capture')?.scrollIntoView({block:'start'})}>Review symptoms</button></section> : <div className="p4-review-grid">
+      {trustedHold ? <section className="p3-panel p3-paper"><p className="p3-callout danger">Server safety or evidence context changed. Coaching and practice are paused.</p><button type="button" className="p3-btn" onClick={onReassess}>Start fresh screening</button></section> : !postCaptureReviewed ? <section className="p3-panel p3-paper"><p>Complete the post-capture symptom check before opening guidance or practice logging.</p><button type="button" className="p3-btn" onClick={()=>document.getElementById('p3-post-capture')?.scrollIntoView({block:'start'})}>Review symptoms</button></section> : <div className={getToken?.() ? "p4-review-grid" : "p4-review-grid guest"}>
           <CoachingPanel
             assessmentId={assessmentId}
             sessionId={sessionId}
@@ -452,11 +470,11 @@ export function EvidenceReport({
             qualityPct={quality}
             localEvidence={readout}
             trustedReference={approvedReference}
-            onTrustedHold={()=>setTrustedHold(true)}
+            onTrustedHold={holdGuidance}
             getToken={getToken}
           />
 
-          <ProgressPanel
+          {getToken?.() && <ProgressPanel
             key={trustedReceipt?.reportId??sessionId}
             assessmentId={assessmentId}
             sessionId={sessionId}
@@ -464,7 +482,7 @@ export function EvidenceReport({
             reps={result.reps}
             qualityPct={quality}
             getToken={getToken}
-          />
+          />}
       </div>}
     </section>
   );

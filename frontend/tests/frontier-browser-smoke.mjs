@@ -12,7 +12,7 @@ const dist=resolve('dist'), logs=[], writes=[];
 const mime={'.html':'text/html;charset=utf-8','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.woff':'font/woff','.woff2':'font/woff2','.ico':'image/x-icon','.wasm':'application/wasm','.json':'application/json'};
 const fixtures={
   '/health':{status:'healthy',service:'safemove-api'},
-  '/api/info':{name:'SafeMove',tagline:'Predict. Prevent. Perform.',movements:['Squat','Lunge','Running','Jump','Deadlift'],integrations:{adaption_ai:'pending',elevenlabs:'pending',supabase:'pending'}},
+  '/api/info':{name:'SafeMove',tagline:'Predict. Prevent. Perform.',movements:['Squat','Lunge','Running','Jump','Deadlift'],integrations:{adaption_ai:'available',elevenlabs:'degraded',supabase:'pending'}},
   '/api/account/status':{configured:false},
 };
 const server=createServer(async(req,res)=>{
@@ -49,7 +49,7 @@ try {
   let seq=0;
   socket.addEventListener('message',e=>{
     const data=JSON.parse(String(e.data));
-    if(data.id&&pending.has(data.id)){const p=pending.get(data.id);pending.delete(data.id);clearTimeout(p.timer);data.error?p.fail(new Error(data.error.message)):p.ok(data.result);}
+    if(data.id&&pending.has(data.id)){const p=pending.get(data.id);pending.delete(data.id);clearTimeout(p.timer);if(data.error)p.fail(new Error(data.error.message));else p.ok(data.result);}
     if(data.method==='Runtime.exceptionThrown')errors.push(data.params.exceptionDetails.exception?.description||data.params.exceptionDetails.text);
     if(data.method==='Network.requestWillBeSent'&&data.params.request.method==='POST')posts.push(data.params.request.url);
   });
@@ -78,42 +78,31 @@ try {
   for(const width of [360,390,430,768,1366]){
     await call('Emulation.setDeviceMetricsOverride',{width,height:width<600?844:900,deviceScaleFactor:1,mobile:width<600});
     await call('Page.navigate',{url:url+'/'});
-    await wait('location.pathname==="/" && !!document.querySelector("a[href=\\"/assessment?case=example\\"]")','homepage case link');
+    await wait('location.pathname==="/" && !!document.querySelector("a[href=\\"/assessment\\"]")','assessment link');
     await ready();
     await evaluate('document.fonts.ready.then(()=>true)');
     const homeOverflow=await evaluate('Math.max(document.documentElement.scrollWidth,document.body.scrollWidth)-innerWidth');
     assert.ok(homeOverflow<=2,'Homepage overflows viewport by '+homeOverflow+'px at '+width);
-    await click('Explore an illustrated case','a');
-    await wait('!!document.querySelector("#judge-heading")','case route');
-    await wait(contains('Illustrative demonstration.'),'synthetic disclosure');
+    await click('Open assessment','a');
+    await wait(contains('How assessment works'),'assessment overview');
+    await click('Service status','summary');
+    await wait(contains('Measurement API'),'service details');
+    await wait(contains('Limited service'),'degraded voice status');
+    await wait(contains('Available'),'available coaching status');
     await evaluate('document.fonts.ready.then(()=>true)');
-    const overflow=await evaluate('Math.max(document.documentElement.scrollWidth,document.body.scrollWidth)-innerWidth');
-    assert.ok(overflow<=2,'Case overflows viewport by '+overflow+'px at '+width);
-    await click('Movement change');
-    await wait(contains('16°'),'changed range');
-    await click('Follow-up');
-    await wait('Array.from(document.querySelectorAll(".p3-judge-tabs button[aria-pressed=true]")).some(e=>e.textContent.includes("Follow-up"))','selected follow-up stage');
-    await wait(contains('Symptoms override movement scores'),'symptom hold');
-    await click('Simulate insufficient tracking','label');
-    await wait(contains('Evidence unavailable'),'missing data');
-    await click('Movement change');
-    await wait(contains('Abstain: evidence insufficient'),'abstention');
-    await click('Simulate insufficient tracking','label');
-    await wait(contains('16°'),'restored evidence');
-    assert.equal(await evaluate('document.querySelectorAll("video").length'),0,'Example must not mount a camera');
-    assert.equal(await evaluate('document.querySelectorAll("h1").length'),1,'Example has one primary heading');
-    await click('Assessment overview');
-    await wait(contains('How assessment works'),'return to assessment overview');
-    console.log('Frontier rendered case flow passed at '+width+'px');
+    const overflow=await evaluate('document.documentElement.scrollWidth-innerWidth');
+    assert.ok(overflow<=2,'Overview overflows at '+width);
+    await click('Camera setup');
+    await wait(contains('Choose your setup'),'camera setup');
+    await click('Bodyweight Squat');
+    await wait(contains('Continue to safety screening'),'camera guide');
+    assert.equal(await evaluate('document.querySelector(".p3-nav button:nth-child(5)").disabled'),true);
+    await click('Continue to safety screening');
+    await wait(contains('Set up your assessment'),'onboarding');
+    console.log('Assessment entry passed at '+width+'px');
   }
-  await call('Page.navigate',{url:url+'/assessment?case=example&movement=squat'});
-  await wait('!!document.querySelector("#judge-heading")','case takes precedence over exercise query');
-  assert.equal(await evaluate('document.querySelectorAll("[aria-label=Onboarding]").length'),0);
-  await click('Start real safety screening');
-  await wait(contains('Set up your assessment'),'real onboarding entry');
-  assert.equal(await evaluate('document.querySelectorAll("#judge-heading").length'),0);
   assert.deepEqual(writes,[],'Fixture server received an unexpected write');
-  assert.deepEqual(posts,[],'Example attempted a POST');
+  assert.deepEqual(posts,[],'Navigation attempted a POST');
   assert.deepEqual(errors,[],'Unexpected browser runtime exceptions');
   console.log('Frontier browser smoke checks passed.');
 }catch(error){console.error('Browser diagnostics:',logs.slice(-12).join('\n'));throw error;}

@@ -701,23 +701,6 @@ test('V14 digest withholds a malformed repetition count',()=>{
 });
 
 
-import { evaluateFieldCase } from '../src/features/coaching/fieldCase.ts';
-test('V14 judge cases reuse measured consistency logic and withhold conclusions on missing evidence',()=>{
-  const baseline=evaluateFieldCase(0,false)!;
-  const changed=evaluateFieldCase(1,false)!;
-  const followup=evaluateFieldCase(2,false)!;
-  assert.deepEqual(baseline.observations.map(r=>r?.minimum),[88,91,94]);
-  assert.equal(baseline.change?.range,6);
-  assert.equal(changed.change?.range,16);
-  assert.equal(followup.change?.range,2);
-  assert.equal(followup.status,'symptom_hold');
-  const missing=evaluateFieldCase(1,true)!;
-  assert.deepEqual(missing.observations,[null,null,null]);
-  assert.equal(missing.change,null);
-  assert.equal(missing.status,'insufficient_evidence');
-  assert.equal(evaluateFieldCase(2,true)?.status,'symptom_hold');
-  assert.equal(evaluateFieldCase(-1,false),null);
-});
 
 import { measurementTrace } from '../src/features/assessment/measurementTrace.ts';
 test('V14 metric explorer preserves gaps, original timestamps and exact extrema',()=>{
@@ -738,6 +721,10 @@ test('V14 receipt validation requires matched IDs, real movement and a current a
   const reportId='caae9726-4a37-4e4c-9a42-2ce9bfa3b22b';
   const raw={report_id:reportId,assessment:{report_id:reportId,session_id:ref.session_id,analysis_id:ref.analysis_id,completed_at:'2026-12-13T00:00:00Z',observation_status:'measured',safety_status:'eligible',allowed_movements:['squat'],movements:[{movement:'squat',data_mode:'real',score:70,confidence:.9,joint_metrics:[]}]},comparisons:[],alerts:{alerts:[],current_alert_ids:[],highest_current_severity:null},dual_verification:{movement_improved_with_symptom_alert:false}};
   assert.equal(parseCompletionReceipt(raw,ref,'squat')?.score,70);
+  for (const invalid of [{ safety_status: ['urgent'] }, { observation_status: ['measured'] }]) {
+    assert.equal(parseCompletionReceipt({...raw, assessment: {...raw.assessment, ...invalid}}, ref, 'squat'), null);
+  }
+  assert.equal(parseCompletionReceipt({...raw,assessment:{...raw.assessment,safety_status:'urgent'}},ref,'squat')?.hold,true);
   assert.equal(parseCompletionReceipt({...raw,assessment:{...raw.assessment,session_id:ref.analysis_id}},ref,'squat'),null);
   assert.equal(parseCompletionReceipt({...raw,assessment:{...raw.assessment,observation_status:'abstained'}},ref,'squat'),null);
   assert.equal(parseCompletionReceipt({...raw,dual_verification:{movement_improved_with_symptom_alert:true}},ref,'squat')?.hold,true);
