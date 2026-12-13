@@ -260,7 +260,7 @@ export function CoachingPanel({
   }
 
   function readLocalEvidence() {
-    if (!voiceOptIn || voiceBusy || loading || chatBusy) return;
+    if (!voiceOptIn || voiceBusy || loading || chatBusy || recoveryRef.current !== 'idle') return;
     stopVoice();
     const text = localEvidence?.[language] ?? (language === 'es' ? 'Registro temporal. Consulte las mediciones y las indicaciones de seguridad.' : 'Temporary capture. Review your measurements and safety guidance.');
     setVoiceText(text);
@@ -333,6 +333,10 @@ export function CoachingPanel({
             setVoiceText(data.visual_safety_message || 'Guidance paused. Refresh your safety check.');
             return;
           }
+          // A fresh hold is visual-only, even if the response carries audio.
+          setVoiceSource('Account safety response · text');
+          setVoiceText(data.visual_safety_message);
+          return;
         }
         const spoken = safety === 'available' ? data.text || data.visual_safety_message || 'No approved spoken guidance was returned.' : data.visual_safety_message || 'Guidance paused.';
         setVoiceText(spoken);
@@ -472,12 +476,12 @@ export function CoachingPanel({
         {localEvidence && <section className="p4-section"><h3>Captured evidence</h3><p>{localEvidence[language]}</p><p className="p4-note">A factual replay summary, separate from AI recommendations or safety authorization.</p></section>}
         <section className="p4-section p4-voice" aria-label="Audio controls">
           <div className="p4-section-head"><h3><Volume2 size={18} aria-hidden="true" /> Spoken guidance</h3>
-            <button type="button" className="p3-btn" aria-label="Toggle coaching language" onClick={() => { setChatSessionId(null); setLanguage(prev => prev === 'en' ? 'es' : 'en'); }}>{language === 'en' ? 'English' : 'Español'}</button>
+            <button type="button" className="p3-btn" aria-label="Toggle coaching language" disabled={recovery !== 'idle'} onClick={() => { setChatSessionId(null); setLanguage(prev => prev === 'en' ? 'es' : 'en'); }}>{language === 'en' ? 'English' : 'Español'}</button>
           </div>
-          <label className="p3-check"><input type="checkbox" checked={voiceOptIn} onChange={event => { setVoiceOptIn(event.target.checked); if (!event.target.checked) stopVoice(); }} /> Enable spoken guidance</label>
+          <label className="p3-check"><input type="checkbox" checked={voiceOptIn} disabled={recovery !== 'idle'} onChange={event => { setVoiceOptIn(event.target.checked); if (!event.target.checked) stopVoice(); }} /> Enable spoken guidance</label>
           <div className="p4-actions">
             <button type="button" className="p3-btn primary" disabled={!voiceOptIn || voiceBusy || loading || chatBusy || recovery !== 'idle'} onClick={() => { void handleSpeak(); }}><Volume2 size={16} aria-hidden="true" /> {voiceBusy ? 'Audio in progress…' : token ? 'Listen to account guidance' : 'Read captured evidence'}</button>
-            {token && localEvidence && <button type="button" className="p3-btn" disabled={!voiceOptIn || voiceBusy || loading || chatBusy} onClick={readLocalEvidence}>Read captured evidence</button>}
+            {token && localEvidence && <button type="button" className="p3-btn" disabled={!voiceOptIn || voiceBusy || loading || chatBusy || recovery !== 'idle'} onClick={readLocalEvidence}>Read captured evidence</button>}
             <button type="button" className="p3-btn" disabled={!voiceBusy} onClick={stopVoice}><Square size={14} aria-hidden="true" /> Stop audio</button>
           </div>
           <p className="p4-note">Your browser reads the replay summary aloud. {token && 'Account guidance uses server audio.'}</p>

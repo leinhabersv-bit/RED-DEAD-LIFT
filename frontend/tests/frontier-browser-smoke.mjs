@@ -6,9 +6,12 @@ import { spawn } from 'node:child_process';
 import { join, resolve, extname, sep } from 'node:path';
 import { tmpdir } from 'node:os';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { build } from 'vite';
+import react from '@vitejs/plugin-react';
 
 // Tests the real build against a local fixture-only HTTP server. No external account or production writes.
 const dist=resolve('dist'), logs=[], writes=[];
+let recoveryDist;
 const mime={'.html':'text/html;charset=utf-8','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.woff':'font/woff','.woff2':'font/woff2','.ico':'image/x-icon','.wasm':'application/wasm','.json':'application/json'};
 const fixtures={
   '/health':{status:'healthy',service:'safemove-api'},
@@ -21,9 +24,13 @@ const server=createServer(async(req,res)=>{
   if(Object.hasOwn(fixtures,url.pathname)){res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'}).end(JSON.stringify(fixtures[url.pathname]));return;}
   if(url.pathname.startsWith('/api/')){res.writeHead(404).end();return;}
   try {
-    let path=resolve(dist,'.'+decodeURIComponent(url.pathname));
-    if(path!==dist&&!path.startsWith(dist+sep)){res.writeHead(403).end();return;}
-    if(url.pathname==='/'||url.pathname==='/assessment')path=join(dist,'index.html');
+    const recovery=url.pathname.startsWith('/p4-recovery/');
+    const root=recovery?recoveryDist:dist;
+    if(!root){res.writeHead(404).end();return;}
+    const pathname=recovery?url.pathname.slice('/p4-recovery'.length):url.pathname;
+    let path=resolve(root,'.'+decodeURIComponent(pathname));
+    if(path!==root&&!path.startsWith(root+sep)){res.writeHead(403).end();return;}
+    if(pathname==='/'||(!recovery&&pathname==='/assessment'))path=join(root,'index.html');
     if(!(await stat(path)).isFile()){res.writeHead(404).end();return;}
     res.writeHead(200,{'Content-Type':mime[extname(path)]??'application/octet-stream'}).end(await readFile(path));
   }catch{res.writeHead(404).end();}
@@ -35,6 +42,8 @@ const executable=process.env.CHROME_BIN||['/usr/bin/google-chrome','/usr/bin/goo
 let chrome, socket;
 try {
   assert.ok(executable,'The browser smoke test requires Chrome or Chromium');
+  recoveryDist=join(dir,'recovery-dist');
+  await build({configFile:false,root:resolve('tests/fixtures/p4-recovery'),base:'/p4-recovery/',envPrefix:[],plugins:[react()],build:{outDir:recoveryDist,emptyOutDir:true}});
   chrome=spawn(executable,['--headless=new','--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--remote-debugging-port=0','--user-data-dir='+dir,'--no-first-run','about:blank'],{stdio:['ignore','ignore','pipe']});
   chrome.stderr.on('data',b=>{if(logs.length<100)logs.push(String(b));});
   // A cold hosted runner can take over ten seconds to launch Chrome.
@@ -124,6 +133,45 @@ try {
     assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth + 2'),'Camera overflow at '+width);
     console.log('Assessment entry passed at '+width+'px');
   }
+  // Exercise P4's real rendered component against in-page, credential-free fixtures.
+  await call('Page.navigate',{url:url+'/p4-recovery/'});
+  await wait(contains('Fixture-only guidance'),'coaching fixture ready');
+  await click('Why was my knee flagged?');
+  await wait(contains('First fixture answer'),'first conversation');
+  await click('Enable spoken guidance','label');
+  await click('Listen to account guidance');
+  await wait('window.__p4fixture.hasPendingSpeech()','held speech response');
+  await click('What should I improve?');
+  await wait(contains('Reconnect coaching'),'chat 404 recovery');
+  assert.equal(await evaluate(contains('First fixture answer')),false,'Expired answer remains visible');
+  assert.equal(await evaluate(contains('Fixture visual safety notice')),true,'Visual safety notice lost');
+  assert.equal(await evaluate('document.querySelector(".p4-chat-prompts button").disabled'),true);
+  assert.equal(await evaluate('document.querySelector("button[aria-label=\\"Toggle coaching language\\"]").disabled'),true);
+  await evaluate('window.__p4fixture.releaseSpeech();true');
+  await sleep(150);
+  assert.equal(await evaluate('window.__p4fixture.playbacks()'),0,'Stale audio played');
+  assert.equal(await evaluate(contains('Stale fixture audio')),false);
+  const before=await evaluate('window.__p4fixture.calls.filter(c=>c.path==="/api/voice/chat").length');
+  await click('Refresh current safety');
+  await wait(contains('Safety refreshed. Ask a new question'),'explicit safety refresh');
+  assert.equal(await evaluate('window.__p4fixture.calls.filter(c=>c.path==="/api/voice/chat").length'),before,'Automatic replay on recovery');
+  assert.equal(await evaluate('document.querySelector(".p4-voice input").disabled'),true,'Movement speech unlocked before new turn');
+  await click('Why was my knee flagged?');
+  await wait(contains('New fixture answer'),'new conversation');
+  const sent=await evaluate('window.__p4fixture.calls.filter(c=>c.path==="/api/voice/chat").map(c=>c.body)');
+  assert.equal(sent.length,3);assert.ok(sent[0].context);assert.ok(sent[1].conversation_id);assert.ok(sent[2].context);assert.equal(sent[2].conversation_id,undefined);
+  await click('Enable spoken guidance','label');
+  await click('Listen to account guidance');
+  await wait(contains('Reconnect coaching'),'speech 404 recovery');
+  assert.equal(await evaluate(contains('New fixture answer')),false);
+  const spoken=await evaluate('window.__p4fixture.calls.filter(c=>c.path==="/api/voice/speak").map(c=>c.body)');
+  assert.equal(spoken.length,2);assert.notEqual(spoken[0].conversation_id,spoken[1].conversation_id);assert.equal(spoken[0].safety_intake,undefined);assert.equal(spoken[1].safety_intake,undefined);
+  await evaluate('window.__p4fixture.setUrgent();true');
+  await click('Refresh current safety');
+  await wait(contains('Fixture urgent visual restriction'),'urgent recovery hold');
+  assert.equal(await evaluate('document.querySelector(".p4-chat")===null'),true,'Chat remained available after urgent hold');
+  assert.equal(await evaluate('window.__p4fixture.playbacks()'),0);
+  console.log('P4 rendered conversation expiry, speech expiry, stale audio and urgent recovery checks passed.');
   assert.deepEqual(writes,[],'Fixture server received an unexpected write');
   assert.deepEqual(posts,[],'Navigation attempted a POST');
   assert.deepEqual(errors,[],'Unexpected browser runtime exceptions');
