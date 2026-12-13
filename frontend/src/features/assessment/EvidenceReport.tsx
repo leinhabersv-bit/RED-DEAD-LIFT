@@ -350,7 +350,7 @@ export function EvidenceReport({
             <p>{quality === null ? 'Tracking quality unavailable' : `${quality}% of observed frames accepted`}</p>
           </div>}
           {!motion && <div className="p3-panel p3-paper">
-            <h2>Server measurements</h2>
+            <h2>Joint measurements</h2>
             <div className="p3-metrics-grid">
               <div className="p3-metric-box">
                 <span>Selected Knee</span>
@@ -365,7 +365,7 @@ export function EvidenceReport({
                 <strong>{validAngles.length > 0 ? result.reps : '—'}</strong>
               </div>}
               <div className="p3-metric-box">
-                <span>Calibrated observations</span>
+                <span>Frames tracked</span>
                 <strong>{quality === null ? '—' : `${quality}%`}</strong>
               </div>
             </div>
@@ -439,26 +439,29 @@ export function EvidenceReport({
       </div>}
       </details>
           <div id="session-download" className="p3-panel p3-paper">
-            <h2>Assessment record</h2>
-            <p>Save your results before leaving. Raw data includes body landmarks.</p>
+            <h2>Save your results</h2>
+            <p>Download the report before leaving this tab. The optional JSON file includes body landmarks.</p>
             <div className="p3-actions">
+              <button type="button" className="p3-btn primary" onClick={downloadReadableReport}><Download size={16} aria-hidden="true"/> Download printable report</button>
               <button type="button" className="p3-btn" onClick={handleExport}>
                 <Download size={16} aria-hidden="true" /> Download raw data (JSON)
               </button>
-              <button type="button" className="p3-btn primary" onClick={downloadReadableReport}><Download size={16} aria-hidden="true"/> Download printable report</button>
+            </div>
+            {postCaptureReviewed && <h3>What’s next?</h3>}
+            <div className="p3-actions">
               <button
                 type="button"
                 className="p3-btn"
                 disabled={!postCaptureReviewed} hidden={!postCaptureReviewed}
                 onClick={() => {
-                  setHandoffNotice('Opening account guidance. The local replay has not been saved or verified as trusted analysis.');
+                  setHandoffNotice('Your replay is still available in this tab.');
                   document.getElementById('p4-coaching')?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' });
                 }}
               >
-                View coaching guidance
+                Coaching &amp; audio
               </button>
               <button type="button" className="p3-btn" disabled={!postCaptureReviewed} hidden={!postCaptureReviewed} onClick={onReassess}>
-                New safety check & reassess
+                Repeat assessment
               </button>
               <button type="button" className="p3-btn" disabled={!postCaptureReviewed} onClick={onChangeMovement}>Choose another exercise</button>
             </div>
@@ -467,11 +470,11 @@ export function EvidenceReport({
 
       {result.trustedReference && <TrustedAssessmentPanel reference={result.trustedReference} movement={movement} reviewed={postCaptureReviewed} getToken={getToken} onReceipt={receipt=>{const token=getToken?.();if(token)setTrustedReceiptState({receipt,token});}} held={trustedHold} onHold={holdGuidance}/>}
       {(postCaptureReviewed || trustedHold) && <>
-      <div className="p4-review-heading">
+      {getToken?.() && <div className="p4-review-heading">
         <span className="p3-cap">After the assessment</span>
         <h2>Coaching &amp; progress</h2>
         <p>Review your session or listen to a summary. Personalized plans require a verified account assessment.</p>
-      </div>
+      </div>}
       {trustedHold ? <section className="p3-panel p3-paper"><p className="p3-callout danger" role="alert">{holdMessage || 'Server safety or evidence context changed. Coaching and practice are paused.'}</p><button type="button" className="p3-btn" onClick={onReassess}>Start fresh screening</button></section> : <div className={getToken?.() ? "p4-review-grid" : "p4-review-grid guest"}>
           <CoachingPanel
             assessmentId={assessmentId}

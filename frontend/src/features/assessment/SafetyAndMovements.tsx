@@ -65,9 +65,9 @@ export function SafetyAndMovements({
       <section className="p3-screen p3-safety-screen" aria-label="Safety screening">
         <div className="p3-screen-head">
           <div>
-            <span className="p3-cap p3-gold">Safety check</span>
+
             <h1>Safety Screening</h1>
-            <p>Review your safety result before opening the camera.</p>
+
           </div>
         </div>
         <div className="p3-panel p3-paper p3-safety-board" data-safety={safety.status}>
@@ -83,7 +83,7 @@ export function SafetyAndMovements({
             {safety.reasons.length > 0 && <p>{safety.reasons.join(' ')}</p>}
             {safety.referral && <p><strong>Next step:</strong> {safety.referral.message}</p>}
             {safety.alert && safety.alert.action !== safety.referral?.message && <p>{safety.alert.action}</p>}
-            {sourceMode === 'local' && !blocked && <p>Your browser tracks the pose. When you finish capture, the server calculates measurements from six lower-body joints.</p>}
+
             {sourceMode === 'api' && !blocked && <p><strong>Permitted movements:</strong> {safety.permitted_movements.map(id => MOVEMENTS_META.find(m => m.id === id)?.title ?? id).join(', ') || 'None'}.</p>}
             {safety.restrictions.length > 0 && (
               <details className="p3-safety-restrictions">
@@ -96,11 +96,11 @@ export function SafetyAndMovements({
           </div>
           {quick && <p className="p3-callout"><strong>{quick.title} · {selectedView} view</strong><br />{quick.preparation}</p>}
           <div className="p3-actions p3-step-actions">
-            <button type="button" className="p3-btn" onClick={onBack}>← Edit profile</button>
-            <button type="button" className={quick ? 'p3-btn' : 'p3-btn primary'} disabled={blocked} onClick={onProceed}>
-              {quick ? 'Change exercise or view' : 'Choose movement →'}
-            </button>
             {quick && <button type="button" className="p3-btn primary" onClick={onQuickCamera}>Continue to camera →</button>}
+            <button type="button" className={quick ? 'p3-btn' : 'p3-btn primary'} disabled={blocked} onClick={onProceed}>
+              {quick ? 'Exercise settings' : 'Choose movement →'}
+            </button>
+            <button type="button" className="p3-btn" onClick={onBack}>← Edit profile</button>
           </div>
         </div>
       </section>

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, ClipboardCheck, Dumbbell, Film, ScanLine } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, ClipboardCheck, Dumbbell, Film, ScanLine } from 'lucide-react';
 import type { Movement } from '../../types/contracts.ts';
 import { getConfiguredAuthService } from '../../services/auth.ts';
 import { registerVoiceListener } from '../voice/voicePlayer.ts';
@@ -26,6 +26,12 @@ import type {
 import { SafetyAndMovements } from './SafetyAndMovements.tsx';
 import './p3.css';
 import './frontier-assessment.css';
+import './studio-assessment.css';
+import squat from './art/movement-squat.webp';
+import lunge from './art/movement-lunge.webp';
+import deadlift from './art/movement-deadlift.webp';
+import running from './art/movement-run.webp';
+import jump from './art/movement-land.webp';
 import highPass from './art/high-pass.webp';
 import redMoon from './art/red-moon.webp';
 import frontier from './art/frontier.webp';
@@ -54,6 +60,8 @@ function makeLocalId() {
   // File previews may lack randomUUID on some browser configurations.
   return 'p3-' + Array.from(crypto.getRandomValues(new Uint32Array(4)), n => n.toString(36)).join('-');
 }
+
+const exerciseArt = { squat, lunge, deadlift, running, jump };
 
 type Screen = 0 | 1 | 2 | 3 | 4 | 5;
 
@@ -387,25 +395,15 @@ export function RedDeadLiftApp({
         </div>
       </header>
 
-      <div className="p3-disclaimer">
-        <div className="p3-wrap">
-          <span>
-            <strong className="p3-gold">Screening only.</strong>{' '}
-            No diagnosis or return-to-sport clearance.
-          </span>
-          <span>Video stays on your device. We analyze joint coordinates.</span>
-        </div>
-      </div>
-
-      {!accountOpen && chapter !== 0 && <nav className="p3-nav" aria-label="Assessment steps">
+      {!accountOpen && chapter !== 0 && <nav className="p3-nav" data-intake={screen === 1 && !cameraCheck} aria-label="Assessment steps">
         <div className="p3-wrap p3-nav-rail">
           {[
             { id: 0 as const, num: '00', label: 'Start' },
             { id: 1 as const, num: '01', label: 'Profile' },
             { id: 2 as const, num: '02', label: 'Safety' },
-            { id: 3 as const, num: '03', label: 'Move' },
+            { id: 3 as const, num: '03', label: 'Exercise' },
             { id: 4 as const, num: '04', label: 'Camera' },
-            { id: 5 as const, num: '05', label: 'Review' },
+            { id: 5 as const, num: '05', label: 'Results' },
           ].map((tab) => (
             <button
               key={tab.id}
@@ -414,7 +412,7 @@ export function RedDeadLiftApp({
               aria-current={!cameraCheck && screen === tab.id ? 'step' : undefined}
               onClick={() => navigate(tab.id)}
             >
-              <b>{tab.num}</b>
+              <b aria-hidden="true">{!cameraCheck && screen > tab.id ? <Check size={14} /> : tab.num}</b>
               {tab.label}
             </button>
           ))}
@@ -449,7 +447,7 @@ export function RedDeadLiftApp({
           <section className="p3-screen" aria-label="Landing overview">
             <div className="p3-poster">
               <div className="p3-poster-heading">
-                <p className="p3-poster-kicker"><ScanLine size={17} aria-hidden="true" /> Movement field guide</p>
+                <p className="p3-poster-kicker"><ScanLine size={17} aria-hidden="true" /> Camera assessment</p>
                 <h1 className="p3-poster-title">Movement <span>assessment.</span></h1>
               </div>
               <figure className="p3-poster-art">
@@ -464,7 +462,7 @@ export function RedDeadLiftApp({
                 />
               </figure>
               <div className="p3-poster-details">
-                <p><span className="p3-intro-full">Choose your exercise, answer a few safety questions, then let the camera guide you.</span><span className="p3-intro-mobile">Pick an exercise, check your safety and record hands-free.</span></p>
+                <p><span className="p3-intro-full">Choose your exercise, answer a few safety questions, then let the camera guide you.</span><span className="p3-intro-mobile">Choose an exercise, check safety and record hands-free.</span></p>
                 <div className="p3-actions">
                   <button type="button" className="p3-btn primary" onClick={() => navigate(1)}>
                     Begin camera assessment <ArrowRight size={16} aria-hidden="true" />
@@ -545,18 +543,19 @@ export function RedDeadLiftApp({
         {screen === 1 && localBaseline && !accountOpen && !cameraCheck && <div className="p3-baseline-notice" role="status"><span>Baseline retained in this tab only. Complete a fresh safety check for the follow-up.</span><button type="button" className="p3-btn" onClick={() => setLocalBaseline(null)}>Delete baseline</button></div>}
         {screen === 1 && onboardingStep === 1 && !accountOpen && !cameraCheck && (
           <label className="p3-pick-first">
+            {preferredMovement ? <img src={exerciseArt[preferredMovement.id]} alt="" /> : <Dumbbell size={24} aria-hidden="true" />}
             <strong>Choose your exercise</strong>
             <select value={preferredMovement?.id ?? ''} disabled={busy} onChange={event => {
               const next = MOVEMENTS_META.find(item => item.id === event.target.value);
               if (next?.id !== 'squat') setLocalBaseline(null);
               setPreferredMovement(next);
             }}>
-              <option value="">Select exercise (optional)</option>
+              <option value="">Choose later</option>
               {MOVEMENTS_META.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
             </select>
           </label>
         )}
-        {screen === 1 && onboardingStep !== 1 && preferredMovement && <p className="p3-intake-target">Selected exercise · <strong>{preferredMovement.title}</strong></p>}
+        {screen === 1 && onboardingStep !== 1 && preferredMovement && <p className="p3-intake-target"><strong>{preferredMovement.title}</strong></p>}
         {screen === 1 && !accountOpen && !cameraCheck && (
           <OnboardingFlow
             signedIn={hasToken}
@@ -655,7 +654,7 @@ export function RedDeadLiftApp({
         >
           Red Dead Lift Frontier
         </a>
-        <span>Movement screening prototype</span>
+        <span>Movement screening only. No diagnosis or medical clearance.</span>
       </footer>
     </div>
   );

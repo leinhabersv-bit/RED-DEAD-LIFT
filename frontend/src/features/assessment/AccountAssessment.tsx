@@ -109,12 +109,17 @@ export function AccountAssessment({
   return (
     <section className="p3-screen p3-intake" aria-label="Account safety and coaching">
       <button type="button" className="p3-btn" onClick={onBack}>← Assessment overview</button>
-      <div className="p3-screen-head p3-account-heading"><div><h1>Account safety and coaching</h1>
-        <p>Sign in to review your safety answers against your saved profile and request guidance from RED DEAD Lift.</p>
+      <div className="p3-screen-head p3-account-heading"><div><h1>Your account</h1>
+        <p>Profile, safety history and coaching.</p>
       </div></div>
       {configured === null || (configured && account === null) ? <p role="status">Checking account availability…</p>
         : !configured || account?.status === 'disabled' ? (
-          <div className="p3-panel p3-paper"><p role="status">Account services are unavailable on this deployment.</p><button type="button" className="p3-btn primary" onClick={onContinue}>Begin camera assessment</button></div>
+          <div className="p3-panel p3-paper guest-start">
+            <h2>Continue as a guest</h2>
+            <p role="status">Sign-in is unavailable. You can still record a movement, replay it and download your results.</p>
+            <p>Save your report before leaving this tab. Guest sessions aren’t saved to an account.</p>
+            <button type="button" className="p3-btn primary" onClick={onContinue}>Begin camera assessment →</button>
+          </div>
         ) : account?.status === 'authenticated' ? (
           <>
             <div className="p4-account-toolbar"><div className="p3-choice-row p4-account-tabs" aria-label="Account sections">

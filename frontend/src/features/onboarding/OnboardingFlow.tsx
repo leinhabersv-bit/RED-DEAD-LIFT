@@ -113,10 +113,10 @@ export function OnboardingFlow({
     <section className={`p3-screen p3-intake ${substep === 2 ? 'p3-intake-wide' : ''}`} aria-label="Onboarding">
       <div className="p3-screen-head">
         <div>
-          <span className="p3-cap p3-gold">Assessment intake</span>
+          <span className="p3-cap p3-gold">Before you record</span>
           <h1>Set up your assessment</h1>
           <p>
-            Tell us how you train, note any discomfort, and review camera consent.
+            Review your training, symptoms and camera permissions.
           </p>
         </div>
       </div>
@@ -312,7 +312,7 @@ export function OnboardingFlow({
               </label>
               <fieldset className="p3-field" style={{ border: 0, padding: 0, margin: '12px 0' }}>
                 <legend style={{ fontWeight: 600, fontSize: 13, marginBottom: 6 }}>
-                  Urgent symptom red flags
+                  Select any urgent symptoms
                 </legend>
                 {RED_FLAG_LABELS.map(([flagKey, label]) => (
                   <label className="p3-check" key={flagKey}>
@@ -398,7 +398,7 @@ export function OnboardingFlow({
             </dl>
             <div className="p3-callout">
               <strong>Camera privacy</strong>
-              <p>Your browser processes video locally. When you finish capture, RED DEAD Lift receives the hip, knee, and ankle coordinates, visibility, and relative timing needed to calculate your measurements. Raw video stays on this device.</p>
+              <p>Video stays on your device. For measurements, the server receives your hip, knee and ankle coordinates, visibility and timing.</p>
               <p>{signedIn ? "Submitting saves your profile and sends your safety answers to the server. Detailed history is optional." : "Your safety answers stay in this browser. Sign in before screening to use account history."}</p>
             </div>
             <label className="p3-check">
@@ -408,8 +408,7 @@ export function OnboardingFlow({
                 onChange={(e) => patch('consent', e.target.checked)}
               />
               <span>
-                I confirm I have reviewed my injury history and symptom answers. I consent to camera-based screening and sending those joint coordinates for server analysis. This prototype
-                provides movement observations, not medical diagnosis or clinical clearance.
+                I confirm I have reviewed my injuries and symptoms. I agree to camera screening and server analysis of the joint data above. This check cannot diagnose injuries or provide medical clearance.
               </span>
             </label>
             {signedIn && (draft.injuryHistory.trim() || draft.painRegions.length > 0) && <label className="p3-check"><input type="checkbox" checked={Boolean(draft.saveDetailedHistory)} onChange={e => patch('saveDetailedHistory', e.target.checked)} /> Save new detailed symptom or injury records to my signed-in account. Only select for information not already recorded.</label>}
@@ -420,7 +419,7 @@ export function OnboardingFlow({
             )}
             <div className="p3-actions p3-step-actions">
               <button type="button" className="p3-btn" onClick={() => { setLocalError(''); setSubstep(2); }}>
-                ← Injuries &amp; Body Map
+                ← Back
               </button>
               <button type="submit" className="p3-btn primary" disabled={busy}>
                 {busy ? 'Running Safety Check…' : 'Run Safety Screening →'}

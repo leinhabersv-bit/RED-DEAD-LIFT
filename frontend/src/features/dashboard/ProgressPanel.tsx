@@ -224,7 +224,7 @@ export function ProgressPanel({
         {localSummary && <dl className="p4-metrics">
           <div><dt>Movement</dt><dd>{localSummary.movement}</dd></div>
           <div><dt>Session</dt><dd>{localSummary.repsLabel}</dd></div>
-          <div><dt>Capture quality</dt><dd>{localSummary.qualityLabel}</dd></div>
+          <div><dt>Frames tracked</dt><dd>{localSummary.qualityLabel}</dd></div>
         </dl>}
         {!token ? <p className="p4-empty">Sign in to view recorded progress, pain trends and safety alerts.</p> : <>
           {loading && <p className="p4-empty" role="status">Loading your training record…</p>}

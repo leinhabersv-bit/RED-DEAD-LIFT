@@ -9,6 +9,7 @@ import runArt from './features/assessment/art/movement-run.webp'
 import landArt from './features/assessment/art/movement-land.webp'
 import './App.css'
 import './frontier.css'
+import './studio.css'
 
 const loadAssessment = () => import('./features/assessment/RedDeadLiftApp')
 function warmAssessment() {
@@ -18,8 +19,8 @@ function warmAssessment() {
 // Catalog illustrations are editorial; the deadlift screening remains unloaded.
 const movements = [
   { name: 'Deadlift', id: 'deadlift', art: deadliftArt, detail: 'Unloaded hip hinge & knee-angle preview', setup: 'Keep the movement unloaded. Set up sideways to the camera with your entire body in frame.' },
-  { name: 'Squat', id: 'squat', art: squatArt, detail: 'Depth & lower-body alignment', setup: 'Leave enough room in the frame to stay visible at the top and bottom of the squat.' },
-  { name: 'Lunge', id: 'lunge', art: lungeArt, detail: 'Balance & single-leg control', setup: 'Face the lens. Keep both feet and your full stance in frame, with a clear step-length space.' },
+  { name: 'Squat', id: 'squat', art: squatArt, detail: 'Knee bend & squat count', setup: 'Leave enough room in the frame to stay visible at the top and bottom of the squat.' },
+  { name: 'Lunge', id: 'lunge', art: lungeArt, detail: 'Front-view knee alignment', setup: 'Face the lens. Keep both feet and your full stance in frame, with a clear step-length space.' },
   { name: 'Running', id: 'running', art: runArt, detail: 'Side-view knee bend & stride replay', setup: 'Choose a clear side view with room to capture several strides.' },
   { name: 'Jump', id: 'jump', art: landArt, detail: 'Hip travel & landing replay', setup: 'Face the lens. Leave headroom above your standing position and keep both feet and the landing area in frame.' },
 ] as const
@@ -107,10 +108,10 @@ function App() {
           <nav id="main-navigation" aria-label="Main navigation" data-open={menuOpen} onClick={() => setMenuOpen(false)}>
             <a href="#movements">Movements</a>
             <a href="#how-it-works">Field guide</a>
-            <Link className="assessment-nav-link" to="/assessment" viewTransition onPointerEnter={warmAssessment} onFocus={warmAssessment}>Assessment <ArrowUpRight size={13} aria-hidden="true" /></Link>
+            <Link className="assessment-nav-link" to="/assessment" viewTransition onPointerEnter={warmAssessment} onFocus={warmAssessment}>Assessment hub <ArrowUpRight size={13} aria-hidden="true" /></Link>
           </nav>
           <button className="button button-outline" onClick={() => openSetup()}>
-            View setup guide <ArrowUpRight size={16} />
+            Camera setup <ArrowUpRight size={16} />
           </button>
         </div>
       </header>
@@ -126,7 +127,7 @@ function App() {
               <img src="/frontier-deadlift.webp" srcSet="/frontier-deadlift-480.webp 480w, /frontier-deadlift-768.webp 768w, /frontier-deadlift-1152.webp 1152w, /frontier-deadlift.webp 1500w" sizes="(max-width: 780px) 100vw, 74vw" alt="Western illustration of a lifter gripping a barbell at sundown" width="1500" height="1000" fetchPriority="high" />
             </figure>
             <div className="hero-copy hero-details">
-              <p className="intro"><span className="hero-intro-full">Choose an exercise, complete a safety check and record one movement. See your joint angles and replay right away.</span><span className="hero-intro-compact">Pick an exercise. Record. See your angles.</span></p>
+              <p className="intro"><span className="hero-intro-full">Choose an exercise, complete a safety check and record one movement. See your joint angles and replay right away.</span><span className="hero-intro-compact">Record a movement. See your angles.</span></p>
               <div className="hero-actions">
                 <Link className="button button-accent" to="/assessment?start=1" viewTransition onPointerEnter={warmAssessment} onFocus={warmAssessment}>
                   Start assessment <ArrowRight size={18} aria-hidden="true" />
@@ -135,16 +136,16 @@ function App() {
                   View setup guide
                 </button>
               </div>
-              <p className="hero-tagline">Predict. Prevent. Perform.</p>
+              <p className="hero-tagline">Your video stays on your device.</p>
             </div>
           </div>
         </section>
 
         <section className="shell movements" id="movements">
           <p className="eyebrow section-label"><Crosshair size={16} /> Movement library</p>
-          <h2 ref={movementHeading} tabIndex={-1}>Choose your movement.</h2>
-          <p>Five movement guides. Find the right camera angle and screen before you begin.</p>
-          <p className="catalog-status" role="status">
+          <h2 ref={movementHeading} tabIndex={-1}>Exercise guides</h2>
+          <p>Choose an exercise for camera placement and a safety check.</p>
+          <p hidden={catalogStatus === 'live'} className="catalog-status" role="status">
             {catalogStatus === 'loading' && 'Loading the movement catalog…'}
             {catalogStatus === 'live' && `${catalog.length} ${catalog.length === 1 ? 'movement' : 'movements'} from the live catalog`}
             {catalogStatus === 'offline' && 'Live catalog unavailable. Showing built-in setup guides.'}
@@ -156,6 +157,7 @@ function App() {
                 <img className="movement-art" src={item.art} alt="" width={360} height={584} loading="lazy" decoding="async" />
                 <span className="movement-caption">
                   <strong>{item.name}</strong>
+                  <span className="view-label">{item.id === 'lunge' || item.id === 'jump' ? 'Front view' : 'Side view'}</span>
                   <span className="movement-detail">{item.detail}</span>
                 </span>
                 <ArrowUpRight className="movement-arrow" size={19} aria-hidden="true" />
@@ -168,12 +170,12 @@ function App() {
           <div className="shell workflow-inner">
             <div className="workflow-cover">
               <p className="eyebrow section-label"><ScanLine size={16} /> How it works</p>
-              <h2>From movement<br />to evidence.</h2>
+              <h2>How your<br />session works</h2>
             </div>
             <ol>
               <li><strong>Screen first</strong><span>Review your symptoms, history and restrictions before testing.</span></li>
               <li><strong>Capture and inspect</strong><span>Use movement-specific camera framing and review projected joint measurements.</span><button className="guide-action" onClick={() => openSetup()}>Open setup guide <ArrowRight size={16} aria-hidden="true" /></button></li>
-              <li><strong>Compare and reassess</strong><span>Review observed squat repetition changes and compare two same-setup captures. Symptoms take priority over apparent improvement.</span></li>
+              <li><strong>Review your results</strong><span>Open the replay at a key moment, check your measurements and download a report.</span></li>
             </ol>
           </div>
         </section>
@@ -183,7 +185,7 @@ function App() {
         <a className="brand" href="#site-content" aria-label="Red Dead Lift home">
           <span className="brand-mark"><Dumbbell size={20} /></span> Red Dead <span>Lift</span>
         </a>
-        <p>Predict. Prevent. Perform.</p>
+        <p>Your video stays on your device.</p>
       </footer>
 
       <dialog ref={dialog} aria-labelledby="setup-title" onClose={() => {

@@ -97,7 +97,7 @@ try {
   const ready=()=>wait('document.querySelector("h1") && document.readyState!=="loading"','rendered heading');
   await call('Runtime.enable');await call('Page.enable');await call('Network.enable');
   await call('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
-  for(const width of [360,390,430,768,1366]){
+  for(const width of [320,360,390,430,768,1366]){
     await call('Emulation.setDeviceMetricsOverride',{width,height:width<600?844:900,deviceScaleFactor:1,mobile:width<600});
     await call('Page.navigate',{url:url+'/'});
     await wait('location.pathname==="/" && !!document.querySelector("a[href=\\"/assessment\\"]")','assessment link');
@@ -108,6 +108,10 @@ try {
     await click('Start assessment','a');
     await wait('!!document.querySelector(".p3-pick-first select")','direct exercise picker');
     assert.ok(await evaluate('document.querySelector(".p3-pick-first select").getBoundingClientRect().bottom < innerHeight'));
+    assert.ok(await evaluate(`(() => {
+      const picker = document.querySelector('.p3-pick-first select').getBoundingClientRect()
+      return picker.left >= 0 && picker.right <= innerWidth && picker.height >= 44
+    })()`), 'Exercise picker needs a full touch target at '+width);
     await call('Page.navigate',{url:url+'/assessment'});
     await wait(contains('How assessment works'),'assessment overview');
     await click('Service status','summary');
@@ -134,6 +138,18 @@ try {
     await click('Continue to camera');
     await wait(contains('Start hands-free'),'hands-free option');
     assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth + 2'),'Camera overflow at '+width);
+    assert.ok(await evaluate(`(() => {
+      const label = document.querySelector('.p3-auto-end')
+      function luminance(color) {
+        const rgb = color.match(/\\d+/g).slice(0,3).map(channel => Number(channel)/255)
+        return rgb.reduce((sum,c,i) => sum+[.2126,.7152,.0722][i]*(c <= .04045 ? c/12.92 : ((c+.055)/1.055)**2.4),0)
+      }
+      const bg = luminance(getComputedStyle(label).backgroundColor)
+      return [label,label.querySelector('strong')].every(el => {
+        const fg = luminance(getComputedStyle(el).color)
+        return (Math.max(bg,fg)+.05)/(Math.min(bg,fg)+.05) >= 4.5
+      })
+    })()`), 'Auto-stop text contrast at '+width);
     console.log('Assessment entry passed at '+width+'px');
   }
   // Exercise P4's real rendered component against in-page, credential-free fixtures.

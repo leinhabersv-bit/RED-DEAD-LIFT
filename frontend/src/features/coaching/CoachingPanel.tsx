@@ -445,7 +445,7 @@ export function CoachingPanel({
     <section id="p4-coaching" className="p3-panel p3-paper p4-dossier p4-coaching" aria-label="Coaching and voice">
       <header className="p4-masthead">
         <div><span className="p4-kicker">Your field guide</span><h2>Coaching &amp; voice</h2>
-          <p>Understand your findings and explore the next steps.</p></div>
+          <p>Read or listen to your session summary.</p></div>
         <Sparkles size={24} aria-hidden="true" />
         <span className="p4-status" role="status">{token ? 'Signed in' : 'On device'}</span>
       </header>
@@ -455,7 +455,7 @@ export function CoachingPanel({
           <dl className="p4-metrics">
             <div><dt>Movement</dt><dd>{localSummary.movement}</dd></div>
             <div><dt>Session</dt><dd>{localSummary.repsLabel}</dd></div>
-            <div><dt>Capture quality</dt><dd>{localSummary.qualityLabel}</dd></div>
+            <div><dt>Frames tracked</dt><dd>{localSummary.qualityLabel}</dd></div>
           </dl>
         </> : <>
           {loading && <p className="p4-empty" role="status">Loading your coaching guidance…</p>}

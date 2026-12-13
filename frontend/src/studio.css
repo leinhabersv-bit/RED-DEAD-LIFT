@@ -1,0 +1,66 @@
+/* Shared controls and surfaces across the library and assessment. */
+:root {
+  --studio-ink:#110f0e;
+  --studio-stroke:#493c32;
+  --studio-light:#fff5e6;
+  --studio-amber:#efbd7f;
+  --studio-red:#b52c25;
+  --studio-radius:14px;
+  --studio-control:8px;
+}
+.frontier-home .site-header,.p3-root .p3-topbar {
+  background:#110f0ef7;
+  border-bottom:1px solid var(--studio-stroke);
+  box-shadow:0 4px 18px #08060438;
+}
+.frontier-home .brand-mark,.p3-root .p3-brand-badge {
+  border:1px solid #ed715b75;
+  border-radius:9px;
+  background:linear-gradient(145deg,#d43b2c,#931b19);
+  color:white;
+}
+.frontier-home .button,.frontier-home .guide-action,.frontier-home .mobile-menu-toggle,
+.p3-root :is(.p3-btn,.p3-choice-btn,.p3-home-link,.p3-camera-link,.guide-action) {
+  border-radius:var(--studio-control);
+  min-height:44px;
+  letter-spacing:.045em;
+}
+.frontier-home .button.button-accent,.p3-root .p3-btn.primary:not(:disabled) {
+  background:linear-gradient(#c3372a,#a91f1c);
+  color:white;
+  border:1px solid #df5746;
+  box-shadow:inset 0 1px #ffffff17,0 3px 9px #6c140d29;
+}
+.frontier-home .button.button-accent:hover,.p3-root .p3-btn.primary:enabled:hover { background:#a01f1a; }
+.frontier-home .hero .eyebrow { color:var(--studio-amber); }
+.frontier-home .hero .hero-tagline { font:500 .88rem/1.5 var(--rdl-body,system-ui); letter-spacing:0; text-transform:none; color:#dfcbb2; }
+.frontier-home .hero .hero-actions { gap:10px; }
+.frontier-home .hero-actions .button { min-height:52px; }
+.frontier-home .movement-card,.frontier-home .workflow-inner,.frontier-home dialog {
+  border-radius:var(--studio-radius);
+  overflow:hidden;
+  border:1px solid var(--studio-stroke);
+}
+.frontier-home dialog { overflow-y:auto; }
+.frontier-home .movement-card { background:#221c18; box-shadow:0 8px 18px #0002; }
+.frontier-home .movement-card:is(:hover,:focus-visible) { border-color:var(--studio-amber); }
+.frontier-home .movement-grid .movement-index,.frontier-home .movement-grid .movement-arrow {
+  background:#18110ce0; color:#ffddaa; border-radius:50%; width:32px; height:32px;
+  display:grid; place-items:center; padding:5px; font-size:.75rem;
+}
+.frontier-home .movement-caption .view-label { color:var(--studio-amber); font-size:.73rem; letter-spacing:.07em; text-transform:uppercase; font-weight:700; }
+.frontier-home .movement-caption { gap:6px; }
+.frontier-home .movement-caption .movement-detail { color:#e2d4c4; }
+.frontier-home .catalog-status[hidden] { display:none; }
+.frontier-home .movement-grid { margin-top:20px; }
+.frontier-home dialog :is(select,button,.check-row) { border-radius:var(--studio-control); }
+@media(max-width:760px) {
+  .frontier-home .hero .hero-actions { gap:1px; }
+  .frontier-home .hero-actions .button-outline { min-height:44px; }
+  .frontier-home .movement-grid .movement-art { aspect-ratio:4/5; object-fit:cover; object-position:center 40%; }
+  .frontier-home .movement-card .movement-caption { min-height:76px; border-top:1px solid #674436; }
+  .frontier-home .movement-caption .movement-detail { display:none; }
+  .frontier-home .movement-card:last-child:nth-child(odd) { grid-column:1/-1; grid-template:118px / 40% 1fr; align-items:center; }
+  .frontier-home .movement-card:last-child:nth-child(odd) .movement-art { height:100%; }
+  .frontier-home .movement-card:last-child:nth-child(odd) .movement-caption { border:0; }
+}
