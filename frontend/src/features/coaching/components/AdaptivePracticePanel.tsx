@@ -12,7 +12,7 @@ export function AdaptivePracticePanel({movement,safetyIntake,language,getToken,r
   const request=useRef<AbortController|null>(null);
   const verified=parseTrustedGuidanceReference(reference);
   const refKey=verified?verified.session_id+':'+verified.safety_decision_id+':'+verified.analysis_id:'local';
-  useEffect(()=>{setResult(null);setError('');setLoading(false);return ()=>request.current?.abort();},[token,language,contextId,movement,refKey,safetyIntake]);
+  useEffect(()=>{setResult(null);setError('');setLoading(false);return ()=>{request.current?.abort();request.current=null;};},[token,language,contextId,movement,refKey,safetyIntake]);
   const [resultContext,setResultContext]=useState<{token:string;contextId:string;language:string;refKey:string}|null>(null);
   const currentResult=resultContext?.token===token&&resultContext?.contextId===contextId&&resultContext?.language===language&&resultContext?.refKey===refKey?result:null;
   async function check(){

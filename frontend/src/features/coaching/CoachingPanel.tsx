@@ -31,6 +31,7 @@ export interface CoachingPanelProps {
   qualityPct?: number | null;
   localEvidence?: Record<'en'|'es',string>;
   trustedReference?: TrustedGuidanceReference | null;
+  onTrustedHold?:()=>void;
   getToken?: TokenProvider;
 }
 
@@ -44,6 +45,7 @@ export function CoachingPanel({
   qualityPct,
   localEvidence,
   trustedReference,
+  onTrustedHold,
   getToken,
 }: CoachingPanelProps) {
   const activeIds = { assessmentId, sessionId, movement };
@@ -84,6 +86,7 @@ export function CoachingPanel({
     setServerSafety(status);
     setGuidanceStatus(data.decision?.status ?? 'unknown');
     setResponseToken(getToken?.() || null);
+    if(reference && (data.safety?.status==='consult'||data.safety?.status==='urgent'||(Array.isArray(data.safety?.restricted_movements)&&data.safety.restricted_movements.includes(movement))))onTrustedHold?.();
     return status;
   }
   const stopVoice = useCallback(() => {
@@ -161,11 +164,13 @@ export function CoachingPanel({
         method: 'POST', headers, body: JSON.stringify(payload), signal: reqSignal,
       });
       if (!current()) return;
+      if (reference && (res.status===409 || res.status===401)) { onTrustedHold?.(); return; }
       if (res.ok) {
         const data = (await res.json()) as BackendCoachResponse;
         if (!current()) return;
         const available = Boolean(reference && permitsGuidance(data, activeIds.movement));
         setServerSafety(available ? 'available' : data.safety?.status ? 'hold' : 'unknown');
+        if(reference&&(data.safety?.status==='consult'||data.safety?.status==='urgent'||(Array.isArray(data.safety?.restricted_movements)&&data.safety.restricted_movements.includes(activeIds.movement))))onTrustedHold?.();
         setGuidanceStatus(data.decision?.status ?? 'unknown');
         setResponseToken(currentToken);
         const trustedGuidance = available && ['safe_gate', 'deterministic_fallback', 'adaption_ai'].includes(data.source ?? '');
@@ -173,7 +178,7 @@ export function CoachingPanel({
           title:
             data.source === 'adaption_ai' && trustedGuidance ? 'Adaption AI coaching' : data.source === 'deterministic_fallback' ? 'Rule-based guidance' : data.source === 'mock' ? 'Synthetic provider response' : 'Safety and evidence guidance',
           body:
-            (trustedGuidance || data.source === 'safe_gate' ? data.summary : undefined) ||
+            (trustedGuidance ? data.summary : data.visual_safety_message) ||
             data.decision?.message ||
             'No assessment-specific guidance is available.',
           safetyNote: data.visual_safety_message || data.safety?.escalation_message || '',
@@ -258,6 +263,7 @@ export function CoachingPanel({
         }),
         signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]),
       });
+      if(reference&&(res.status===409||res.status===401)){onTrustedHold?.();return;}
       if (res.ok) {
         const data = (await res.json()) as {
           status?: string;
@@ -289,11 +295,13 @@ export function CoachingPanel({
           await audio.play();
           return;
         }
-        if ('speechSynthesis' in window) {
+        const localVoice=window.speechSynthesis?.getVoices().find(v=>v.localService&&v.lang.toLowerCase().startsWith(language));
+        if (localVoice && 'SpeechSynthesisUtterance' in window) {
           window.speechSynthesis.cancel();
-          setVoiceSource('Account guidance · browser speech');
+          setVoiceSource('Account guidance · device speech');
           const utterance = new SpeechSynthesisUtterance(spoken);
-          utterance.lang = language === 'es' ? 'es' : 'en';
+          utterance.voice=localVoice;
+          utterance.lang=localVoice.lang;
           speechRef.current = utterance;
           const finish = () => { if (speechRef.current === utterance) { speechRef.current = null; setVoiceBusy(false); } };
           utterance.onend = finish; utterance.onerror = finish;
@@ -342,6 +350,7 @@ export function CoachingPanel({
         signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]),
       });
       if (controller.signal.aborted || getToken?.() !== currentToken) return;
+      if(reference&&(res.status===409||res.status===401)){onTrustedHold?.();return;}
       if (res.ok) {
         const data = (await res.json()) as { conversation_id?: string; text?: string; status?: string } & BackendCoachResponse;
         if (controller.signal.aborted || getToken?.() !== currentToken) return;
@@ -405,7 +414,7 @@ export function CoachingPanel({
           </section>}
           <button type="button" className="p3-btn p4-refresh" disabled={loading || chatBusy || voiceBusy} onClick={() => { void fetchCoaching(); }}>Refresh coaching</button>
         </>}
-        <AdaptivePracticePanel movement={movement} safetyIntake={safetyIntake} language={language} getToken={getToken} reference={trustedReference} contextId={sessionId} busy={loading||chatBusy||voiceBusy} safetyAvailable={!hold} onHold={()=>{setServerSafety('hold');setCoaching(null);stopVoice();chatRequest.current?.abort();setChatBusy(false);}} />
+        <AdaptivePracticePanel movement={movement} safetyIntake={safetyIntake} language={language} getToken={getToken} reference={trustedReference} contextId={sessionId} busy={loading||chatBusy||voiceBusy} safetyAvailable={!hold} onHold={()=>{setServerSafety('hold');setCoaching(null);stopVoice();chatRequest.current?.abort();setChatBusy(false);if(reference)onTrustedHold?.();}} />
         {localEvidence && <section className="p4-section"><h3>Captured evidence</h3><p>{localEvidence[language]}</p><p className="p4-note">A factual replay summary, separate from AI recommendations or safety authorization.</p></section>}
         <section className="p4-section p4-voice" aria-label="Audio controls">
           <div className="p4-section-head"><h3><Volume2 size={18} aria-hidden="true" /> Spoken guidance</h3>

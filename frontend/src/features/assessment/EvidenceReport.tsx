@@ -66,7 +66,8 @@ export function EvidenceReport({
 }: EvidenceReportProps) {
   const [index, setIndex] = useState(0);
   const [postCaptureReviewed,setPostCaptureReviewed]=useState(false);
-  const [trustedReceipt,setTrustedReceipt]=useState<TrustedReceipt|null>(null);
+  const [trustedReceiptState,setTrustedReceiptState]=useState<{receipt:TrustedReceipt;token:string}|null>(null);
+  const trustedReceipt=trustedReceiptState?.token===getToken?.()?trustedReceiptState?.receipt??null:null;
   const [trustedHold,setTrustedHold]=useState(false);
   const approvedReference=trustedReceipt?.status==='measured'&&!trustedReceipt.hold&&!trustedHold?result.trustedReference:null;
   const [playing, setPlaying] = useState(false);
@@ -434,7 +435,7 @@ export function EvidenceReport({
         <RepetitionEvidence result={result} onJump={jumpToTimestamp} />
         {postCaptureReviewed && !trustedHold ? <LocalGhostComparison key={sessionId} result={result} baseline={baseline} onBaseline={onKeepBaseline} onClear={onClearBaseline} onJump={jumpToTimestamp} /> : <section className="p3-panel p3-paper"><h2>Ghost-Fit comparison</h2><p>Complete the post-capture symptom check before comparing or retaining a baseline.</p><button type="button" className="p3-btn" onClick={()=>document.getElementById('p3-post-capture')?.scrollIntoView({block:'start'})}>Review symptoms</button></section>}
       </div>}
-      <TrustedAssessmentPanel reference={result.trustedReference} movement={movement} reviewed={postCaptureReviewed} getToken={getToken} onReceipt={setTrustedReceipt} held={trustedHold} onHold={()=>setTrustedHold(true)}/>
+      <TrustedAssessmentPanel reference={result.trustedReference} movement={movement} reviewed={postCaptureReviewed} getToken={getToken} onReceipt={receipt=>{const token=getToken?.();if(token)setTrustedReceiptState({receipt,token});}} held={trustedHold} onHold={()=>setTrustedHold(true)}/>
       <div className="p4-review-heading">
         <span className="p3-cap">After the assessment</span>
         <h2>Coaching &amp; progress</h2>
@@ -451,6 +452,7 @@ export function EvidenceReport({
             qualityPct={quality}
             localEvidence={readout}
             trustedReference={approvedReference}
+            onTrustedHold={()=>setTrustedHold(true)}
             getToken={getToken}
           />
 

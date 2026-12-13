@@ -66,7 +66,8 @@ export function RedDeadLiftApp({
   onGoHome?: () => void;
 } = {}) {
   const [preferredMovement, setPreferredMovement] = useState(() => {
-    const requested = new URLSearchParams(window.location.search).get('movement');
+    const params = new URLSearchParams(window.location.search);
+    const requested = params.get('case')==='example' ? null : params.get('movement');
     return MOVEMENTS_META.find(item => item.id === requested);
   });
   const [screen, setScreen] = useState<Screen>(preferredMovement ? 1 : 0);
@@ -545,9 +546,9 @@ export function RedDeadLiftApp({
             }} onComplete={() => {}} />
         )}
 
-        {screen === 1 && localBaseline && !accountOpen && !cameraCheck && <div className="p3-baseline-notice" role="status"><span>Baseline retained in this tab only. Complete a fresh safety check for the follow-up.</span><button type="button" className="p3-btn" onClick={() => setLocalBaseline(null)}>Delete baseline</button></div>}
-        {screen === 1 && preferredMovement && <p className="p3-intake-target">Selected exercise · <strong>{preferredMovement.title}</strong></p>}
-        {screen === 1 && !accountOpen && !cameraCheck && (
+        {screen === 1 && localBaseline && !caseOpen && !accountOpen && !cameraCheck && <div className="p3-baseline-notice" role="status"><span>Baseline retained in this tab only. Complete a fresh safety check for the follow-up.</span><button type="button" className="p3-btn" onClick={() => setLocalBaseline(null)}>Delete baseline</button></div>}
+        {screen === 1 && !caseOpen && preferredMovement && <p className="p3-intake-target">Selected exercise · <strong>{preferredMovement.title}</strong></p>}
+        {screen === 1 && !caseOpen && !accountOpen && !cameraCheck && (
           <OnboardingFlow
             signedIn={hasToken}
             draft={draft}
@@ -561,7 +562,7 @@ export function RedDeadLiftApp({
           />
         )}
 
-        {(screen === 2 || screen === 3) && !accountOpen && !cameraCheck && bundle && (
+        {(screen === 2 || screen === 3) && !caseOpen && !accountOpen && !cameraCheck && bundle && (
           <SafetyAndMovements
             stage={screen === 2 ? 'safety' : 'movement'}
             safety={bundle.safety}
@@ -594,7 +595,7 @@ export function RedDeadLiftApp({
           />
         )}
 
-        {screen === 4 && !accountOpen && !cameraCheck && bundle && canEnterLab && (
+        {screen === 4 && !caseOpen && !accountOpen && !cameraCheck && bundle && canEnterLab && (
           <CameraLab
             key={`${sessionId}-${view}`}
             allowLive={allowLive}
@@ -612,7 +613,7 @@ export function RedDeadLiftApp({
           />
         )}
 
-        {screen === 5 && !accountOpen && !cameraCheck && completed && (
+        {screen === 5 && !caseOpen && !accountOpen && !cameraCheck && completed && (
           <EvidenceReport
             key={completed.sessionId}
             assessmentId={completed.assessmentId}

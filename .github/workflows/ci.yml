@@ -39,6 +39,8 @@ jobs:
         run: npm exec -- tsc -b
       - run: npm run test:api
       - run: npm run build
+      - name: Frontier browser smoke test (isolated fixture server)
+        run: node tests/frontier-browser-smoke.mjs
 
   backend:
     name: Backend CI (${{ matrix.os }})
