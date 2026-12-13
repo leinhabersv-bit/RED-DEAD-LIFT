@@ -6,6 +6,7 @@ from types import MappingProxyType
 from typing import Literal
 
 from .evidence import AnalysisEvidence, CameraView, CaptureBinding, Movement, MovementAnalyzer
+from .jump_analyzer import PROTOCOL as JUMP_PROTOCOL, SyntheticJumpAnalyzer
 from .lunge_analyzer import PROTOCOL as LUNGE_PROTOCOL, SyntheticLungeAnalyzer
 from .pose_processing import ImageFrame, Joint, Landmark, NormalizedFrame, normalize_frames
 from .running_analyzer import OVERGROUND_PROTOCOL, PROTOCOL as RUNNING_PROTOCOL, SyntheticRunningAnalyzer
@@ -42,7 +43,7 @@ PROTOCOLS = MappingProxyType({
     LUNGE_PROTOCOL: OfflineProtocol("lunge", ("side",), SyntheticLungeAnalyzer()),
     RUNNING_PROTOCOL: OfflineProtocol("running", ("side",), SyntheticRunningAnalyzer()),
     OVERGROUND_PROTOCOL: OfflineProtocol("running", ("side",)),
-    "side_jump_v1": OfflineProtocol("jump", ("side",)),
+    JUMP_PROTOCOL: OfflineProtocol("jump", ("side",), SyntheticJumpAnalyzer()),
     "side_unloaded_deadlift_v1": OfflineProtocol("deadlift", ("side",)),
 })
 
