@@ -64,13 +64,14 @@ try {
   }
   async function wait(expression,label){
     for(let i=0;i<120;i++){try{if(await evaluate(expression))return;}catch{}await sleep(100);}
-    throw Error('Timed out: '+label);
+    let diagnostic='';try{diagnostic=await evaluate('document.body?.innerText.slice(0,1800)');}catch{};
+    throw Error('Timed out: '+label+'; rendered content: '+diagnostic);
   }
   async function click(label,selector='button'){
     const clicked=await evaluate('(()=>{const e=[...document.querySelectorAll('+JSON.stringify(selector)+')].find(e=>e.textContent.trim().includes('+JSON.stringify(label)+')&&e.getClientRects().length);if(!e||e.disabled)return false;e.click();return true;})()');
     assert.ok(clicked,'Could not click: '+label);
   }
-  const contains=text=>'document.body?.innerText.includes('+JSON.stringify(text)+')';
+  const contains=text=>'document.body?.innerText.toLowerCase().includes('+JSON.stringify(text.toLowerCase())+')';
   const ready=()=>wait('document.querySelector("h1") && document.readyState!=="loading"','rendered heading');
   await call('Runtime.enable');await call('Page.enable');await call('Network.enable');
   await call('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
@@ -91,6 +92,7 @@ try {
     await click('Movement change');
     await wait(contains('16°'),'changed range');
     await click('Follow-up');
+    await wait('Array.from(document.querySelectorAll(".p3-judge-tabs button[aria-pressed=true]")).some(e=>e.textContent.includes("Follow-up"))','selected follow-up stage');
     await wait(contains('Symptoms override movement scores'),'symptom hold');
     await click('Simulate insufficient tracking','label');
     await wait(contains('Evidence unavailable'),'missing data');
