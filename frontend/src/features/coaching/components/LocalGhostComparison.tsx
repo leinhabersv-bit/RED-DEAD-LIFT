@@ -4,7 +4,7 @@ import type { CompletedAssessment } from '../../assessment/p3Types.ts';
 import type { KneeSide } from '../../assessment/repetitionEvidence.ts';
 
 function Trace({ pose, color, dashed }: { pose: BottomPose; color: string; dashed?: boolean }) {
-  const coords = pose.points.map(p=>[150+p.x*55,220+p.y*55]);
+  const coords = pose.points.map(p=>[150+p.x*40,190+p.y*40]);
   return <g stroke={color} strokeWidth="4" fill="none" strokeLinejoin="round" strokeLinecap="round">
     <polyline points={coords.map(p=>p.join(',')).join(' ')} strokeDasharray={dashed?'7 5':undefined}/>
     {coords.map(([x,y],i)=><circle key={i} cx={x} cy={y} r={5} fill={color}/>)}
@@ -16,7 +16,7 @@ export function LocalGhostComparison({ result, baseline, onBaseline, onClear, on
   onBaseline: (value: LocalBaseline)=>void; onClear: ()=>void; onJump: (timestamp:number)=>void;
 }) {
   const poses = useMemo(()=>bottomPoses(result),[result]);
-  const [side,setSide]=useState<KneeSide>('left');
+  const [side,setSide]=useState<KneeSide>(() => poses.some(p=>p.side==='left') && (!baseline || baseline.poses.some(p=>p.side==='left')) ? 'left' : 'right');
   const [consent,setConsent]=useState(false);
   const [sameSetup,setSameSetup]=useState(false);
   if (result.movement!=='squat'||result.view!=='side') return null;
@@ -39,7 +39,7 @@ export function LocalGhostComparison({ result, baseline, onBaseline, onClear, on
           <Trace pose={comparison.baseline} color="#d5ba90" dashed/><Trace pose={comparison.followup} color="#ff7160"/>
         </svg>
         <p className="p4-note">Dashed: baseline · Red: follow-up. Actual three-joint landmarks, normalized to ankle position and lower-leg length. No rotation or artificial correction.</p>
-        <dl className="p4-metrics"><div><dt>Baseline</dt><dd>{comparison.baseline.rep.minimum}°</dd></div><div><dt>Follow-up</dt><dd>{comparison.followup.rep.minimum}°</dd></div><div><dt>Difference</dt><dd>{comparison.angleChange>0?'+':''}{comparison.angleChange}°</dd></div></dl>
+        <dl className="p4-metrics"><div><dt>Baseline · rep {comparison.baseline.rep.number}</dt><dd>{comparison.baseline.rep.minimum}°</dd></div><div><dt>Follow-up · rep {comparison.followup.rep.number}</dt><dd>{comparison.followup.rep.minimum}°</dd></div><div><dt>Difference</dt><dd>{comparison.angleChange>0?'+':''}{comparison.angleChange}°</dd></div></dl>
         <button type="button" className="p3-btn" onClick={()=>onJump(comparison.followup.rep.bottomMs)}>Inspect follow-up frame</button>
       </>}
     </>}

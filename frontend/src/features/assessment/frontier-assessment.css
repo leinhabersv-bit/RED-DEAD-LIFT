@@ -746,3 +746,33 @@
   .p3-root .p4-chart-values { grid-template-columns: minmax(0,1fr); }
   .p3-root .p4-account-toolbar .p4-signout { width: 100%; }
 }
+
+/* V14 field case and two-capture evidence. Scoped to Frontier assessment. */
+.p3-root .p3-judge-grid { display:grid; grid-template-columns:minmax(0,1.12fr) minmax(0,1fr); gap:18px; align-items:start; margin-block:18px; }
+.p3-root .p3-judge-grid > section { min-width:0; }
+.p3-root .p3-judge-disclosure,.p3-root .p3-baseline-notice { padding:14px 18px; color:#f7e5cb; background:#281c15; border:1px solid #977451; border-left:4px solid #db9f66; line-height:1.55; }
+.p3-root .p3-baseline-notice { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-block:12px; }
+.p3-root .p3-judge-tabs { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
+.p3-root .p3-judge-tabs .p3-btn { padding:8px; min-width:0; font-size:.8rem; overflow-wrap:anywhere; }
+.p3-root .p3-judge-tabs .p3-btn[aria-pressed=true] { background:#a91e20; color:#fff5e7; border-color:#9b2b22; }
+.p3-root .p3-judge-pose { display:block; width:100%; max-height:340px; aspect-ratio:6/5; background:#1c1714; border:1px solid #866141; }
+.p3-root .p3-judge-flow { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
+.p3-root .p3-judge-flow > div { display:grid; align-content:start; gap:8px; padding:14px; background:#f5e5c9; border:1px solid #c2a079; min-width:0; }
+.p3-root .p3-judge-flow svg { color:#a91e20; }
+.p3-root .p3-case-back { margin-block:14px; }
+.p3-root .p3-live-evidence-grid { margin-top:22px; }
+.p3-root .p3-service-readiness { display:grid; gap:12px; padding:16px 18px; margin-block:18px; background:#211913; border:1px solid #725237; color:#f1e0c6; }
+.p3-root .p3-service-readiness h2 { font-family:var(--display); margin:0; font-size:clamp(1.1rem,2.4vw,1.5rem); }
+.p3-root .p3-service-readiness dl { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin:0; }
+.p3-root .p3-service-readiness dl > div { min-width:0; border:1px solid #634b35; padding:10px; }
+.p3-root .p3-service-readiness dt { font-size:.72rem; text-transform:uppercase; color:#d8bfa0; }
+.p3-root .p3-service-readiness dd { margin:5px 0 0; font-weight:700; overflow-wrap:anywhere; }
+.p3-root .p3-service-readiness .p4-note { color:#d8bfa0; margin:0; }
+.p3-root #p3-replay-evidence { scroll-margin-top:24px; }
+@media (max-width:780px) {
+  .p3-root .p3-judge-grid,.p3-root .p3-judge-flow { grid-template-columns:minmax(0,1fr); }
+  .p3-root .p3-judge-pose { max-height:280px; }
+  .p3-root .p3-service-readiness dl { grid-template-columns:minmax(0,1fr); }
+  .p3-root .p3-baseline-notice .p3-btn { width:100%; }
+}
+@media (max-width:380px) { .p3-root .p3-judge-tabs { grid-template-columns:minmax(0,1fr); } }

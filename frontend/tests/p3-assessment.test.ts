@@ -593,3 +593,53 @@ test('omitted history choice cannot save detailed injury or symptom records', as
     assert.deepEqual(calls, ['/api/profile', '/api/safety/check']);
   } finally { globalThis.fetch = original; }
 });
+
+
+// Synthetic measurement fixtures test the descriptive preview only. They do not establish clinical validity.
+import { squatObservations, describeRepChange } from '../src/features/assessment/repetitionEvidence.ts';
+import { bottomPoses, compareBottomPoses } from '../src/features/assessment/localComparison.ts';
+import type { ReplayMeasureResult } from '../src/types/contracts.ts';
+import type { CompletedAssessment } from '../src/features/assessment/p3Types.ts';
+
+function v14MeasuredFixture(angles: (number|null)[], ends: number[] = [800]): ReplayMeasureResult {
+  return {samples:angles.map((angle,index)=>({timestamp_ms:index*100,values:{knee_angle:angle,left_knee_degrees:angle,right_knee_degrees:null,hip_height_pct:null,knee_spacing_pct:null}})),repetition_timestamps_ms:ends};
+}
+test('V14 observations use real server repetition boundaries and exact minimum timestamp',()=>{
+  const a=v14MeasuredFixture([170,160,140,115,90,100,120,145,160,150,140,120,100,110,130,150,170],[800,1600]);
+  const reps=squatObservations(a,'left');
+  assert.equal(reps.length,2);
+  assert.equal(reps[0]?.minimum,90);
+  assert.equal(reps[0]?.bottomMs,400);
+  assert.equal(reps[1]?.minimum,100);
+  assert.equal(describeRepChange(reps)?.angleChange,10);
+  assert.equal(describeRepChange(reps)?.range,10);
+  assert.deepEqual(squatObservations(a,'right'),[null,null]);
+});
+test('V14 missing knee samples, timestamp gaps and out-of-order samples withhold observations',()=>{
+  const a=v14MeasuredFixture([170,160,140,115,null,100,120,145,160]);
+  assert.deepEqual(squatObservations(a,'left'),[null]);
+  assert.equal(describeRepChange([null]),null);
+  const b=v14MeasuredFixture([170,160,140,115,90,100,120,145,160]);
+  b.samples[3].timestamp_ms=100;
+  assert.deepEqual(squatObservations(b,'left'),[]);
+  const c=v14MeasuredFixture([170,160,140,115,90,100,120,145,160]);
+  c.samples.slice(4).forEach(s=>s.timestamp_ms+=500);
+  c.repetition_timestamps_ms=[1300];
+  assert.deepEqual(squatObservations(c,'left'),[null]);
+});
+test('V14 baseline uses actual visible joints at the measured bottom and rejects incompatible views',()=>{
+  const measurements=v14MeasuredFixture([170,160,140,115,90,100,120,145,160]);
+  const landmarks=Array.from({length:33},()=>({x:.5,y:.5,z:0,visibility:.1}));
+  landmarks[23]={x:.3,y:.4,z:0,visibility:.98};landmarks[25]={x:.5,y:.4,z:0,visibility:.98};landmarks[27]={x:.5,y:.7,z:0,visibility:.98};
+  const result:CompletedAssessment={movement:'squat',view:'side',reps:1,frames:[{timestamp_ms:400,aspect:1.5,angle:90,phase:'bottom',landmarks}],findings:[],measurements,captureQuality:{accepted:8,observed:9}};
+  const poses=bottomPoses(result);
+  assert.equal(poses.length,1);
+  assert.equal(poses[0].side,'left');
+  assert.deepEqual(poses[0].points[2],{x:0,y:0});
+  assert.equal(compareBottomPoses(poses[0],poses[0])?.angleChange,0);
+  assert.equal(compareBottomPoses(poses[0],{...poses[0],aspect:2}),null);
+  assert.equal(compareBottomPoses(poses[0],{...poses[0],side:'right'}),null);
+  assert.deepEqual(bottomPoses({...result,view:'front'}),[]);
+  assert.deepEqual(bottomPoses({...result,captureQuality:{accepted:3,observed:9}}),[]);
+  assert.deepEqual(bottomPoses({...result,frames:[]}),[]);
+});

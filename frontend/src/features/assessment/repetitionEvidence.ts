@@ -25,7 +25,7 @@ export function squatObservations(result: ReplayMeasureResult, side: KneeSide): 
     const window = samples.filter(s => s.timestamp_ms >= (i ? ends[i-1] : -Infinity) && s.timestamp_ms <= endMs);
     const end = window.at(-1);
     if (!end || end.timestamp_ms !== endMs || !valid(angle(end,side)) || angle(end,side)! < 155) return null;
-    const bend = window.findIndex(s => valid(angle(s,side)) && angle(s,side)! < 145);
+    const bend = window.findLastIndex(s => valid(angle(s,side)) && angle(s,side)! < 145);
     if (bend < 1) return null;
     const start = window.slice(0,bend).findLastIndex(s => valid(angle(s,side)) && angle(s,side)! >= 155);
     if (start < 0) return null;

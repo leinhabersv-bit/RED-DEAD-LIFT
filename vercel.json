@@ -116,5 +116,10 @@
         }
       ]
     }
-  ]
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "feat/frontier-judge-workflow-v14": false
+    }
+  }
 }

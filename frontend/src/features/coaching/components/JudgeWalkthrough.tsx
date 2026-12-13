@@ -9,7 +9,7 @@ const examples = [
 
 function Pose({ angle, color, dashed = false }: { angle: number; color: string; dashed?: boolean }) {
   // Deliberately schematic geometry for the labelled example, not captured landmarks.
-  const rad = (180-angle)*Math.PI/180;
+  const rad = angle*Math.PI/180;
   const knee = [155,155], ankle = [155,215];
   const hip = [knee[0]-60*Math.sin(rad),knee[1]+60*Math.cos(rad)];
   const shoulder = [hip[0]+25,hip[1]-60];
@@ -20,7 +20,7 @@ function Pose({ angle, color, dashed = false }: { angle: number; color: string; 
   </g>;
 }
 
-export function JudgeWalkthrough({ onStart }: { onStart: () => void }) {
+export function JudgeWalkthrough({ onStart,onBack }: { onStart: () => void; onBack: () => void }) {
   const [step,setStep] = useState(0);
   const [rep,setRep] = useState(2);
   const [poorTracking,setPoorTracking] = useState(false);
@@ -28,6 +28,7 @@ export function JudgeWalkthrough({ onStart }: { onStart: () => void }) {
   const blocked = current.pain > 0 || poorTracking;
   return <section className="p3-screen p3-judge" aria-labelledby="judge-heading">
     <header className="p3-screen-head"><div><span className="p3-cap p3-gold">Interactive field case · synthetic</span><h1 id="judge-heading">Beyond the skeleton.</h1><p>See why movement changes and reported symptoms must be considered together.</p></div></header>
+    <button type="button" className="p3-btn p3-case-back" onClick={onBack}>← Assessment overview</button>
     <p className="p3-judge-disclosure"><strong>Illustrative demonstration.</strong> All angles, poses and symptom values below are invented for explanation. No camera, account, external AI or medical prediction is used. Nothing is saved.</p>
     <div className="p3-judge-grid">
       <section className="p3-panel p3-paper p4-dossier-body">
@@ -44,13 +45,13 @@ export function JudgeWalkthrough({ onStart }: { onStart: () => void }) {
       </section>
       <section className="p3-panel p3-paper p4-dossier-body">
         <span className="p4-chat-kicker">Explainable observations</span><h2>{current.name}</h2>
-        <p>{current.caption}</p>
+        <p>{poorTracking ? 'The movement measurements are withheld in this scenario because the example tracking is insufficient.' : current.caption}</p>
         <dl className="p4-metrics"><div><dt>Angle range</dt><dd>{poorTracking?'—':Math.max(...current.angles)-Math.min(...current.angles)+'°'}</dd></div><div><dt>Discomfort</dt><dd>{current.pain}/10</dd></div><div><dt>Evidence</dt><dd>{poorTracking?'Missing':'Example'}</dd></div></dl>
         <div className={blocked?'p3-callout danger':'p3-callout'} role="status">
           <h3>{current.pain>0?'Symptoms override movement scores':poorTracking?'Abstain: evidence insufficient':'Observation, not a clearance'}</h3>
           <p>{current.pain>0?'In this example, physical assessment and actionable practice guidance are withheld pending a fresh safety review.':poorTracking?'No movement interpretation is supplied when the necessary evidence is unavailable.':'A measured change can prompt a review of the recording. The example does not establish injury risk or recommend exercise.'}</p>
         </div>
-        <p className="p4-note">Live personalized recommendations, forecast and saved progress require trusted analysis and a working account service. This walkthrough does not simulate a successful provider call.</p>
+        <p className="p4-note">Live personalized recommendations, forecasting and saved progress require trusted analysis and a working account service. This walkthrough does not simulate a successful provider call.</p>
         <button className="p3-btn primary" type="button" onClick={()=>{setStep((step+1)%examples.length);setRep(2);}}>{step===examples.length-1?'Restart example':'Next case stage'} <ArrowRight size={16}/></button>
       </section>
     </div>

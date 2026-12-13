@@ -14,7 +14,10 @@ function extract(frame: LocalFrame, side: KneeSide): SnapshotPoint[] | null {
   const scale = Math.hypot(knee.x-ankle.x,knee.y-ankle.y);
   if (scale<.025) return null;
   // Normalize translation and scale only; no rotation, reflection or inferred joints.
-  return [hip,knee,ankle].map(p=>({x:(p.x-ankle.x)/scale,y:(p.y-ankle.y)/scale}));
+  const normalized = [hip,knee,ankle].map(p=>({x:(p.x-ankle.x)/scale,y:(p.y-ankle.y)/scale}));
+  // Extreme foreshortening can make a three-joint overlay misleading.
+  if (Math.hypot(normalized[0].x-normalized[1].x,normalized[0].y-normalized[1].y)>2.5) return null;
+  return normalized;
 }
 
 export function bottomPoses(result: CompletedAssessment): BottomPose[] {
@@ -32,7 +35,7 @@ export function bottomPoses(result: CompletedAssessment): BottomPose[] {
 }
 
 export function compareBottomPoses(baseline: BottomPose, followup: BottomPose) {
-  if (baseline.side!==followup.side || Math.abs(baseline.aspect/followup.aspect-1)>.03) return null;
+  if (baseline.side!==followup.side || !Number.isFinite(baseline.aspect) || !Number.isFinite(followup.aspect) || baseline.aspect<=0 || followup.aspect<=0 || Math.abs(baseline.aspect/followup.aspect-1)>.03) return null;
   // Reject an obvious opposite facing direction. User confirmation is still needed for camera/protocol matching.
   const direction = (p: BottomPose) => p.points[0].x-p.points[1].x;
   if (Math.abs(direction(baseline))<.1 || Math.abs(direction(followup))<.1 || Math.sign(direction(baseline))!==Math.sign(direction(followup))) return null;

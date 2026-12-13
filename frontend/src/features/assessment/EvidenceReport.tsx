@@ -10,6 +10,9 @@ import {
 import type { ReplayReview } from '../../types/contracts.ts';
 import { captureQualityPercent, MOVEMENTS_META, nearestFrameIndex } from './p3Logic.ts';
 import type { CompletedAssessment } from './p3Types.ts';
+import { RepetitionEvidence } from './RepetitionEvidence.tsx';
+import { LocalGhostComparison } from '../coaching/components/LocalGhostComparison.tsx';
+import type { LocalBaseline } from './localComparison.ts';
 
 const SKELETON_LINKS: Array<[number, number]> = [
   [11, 12],
@@ -36,6 +39,9 @@ interface EvidenceReportProps {
   result: CompletedAssessment;
   safetyIntake?: Record<string, unknown>;
   getToken?: TokenProvider;
+  baseline: LocalBaseline | null;
+  onKeepBaseline: (value: LocalBaseline) => void;
+  onClearBaseline: () => void;
   onReassess: () => void;
   onChangeMovement: () => void;
 }
@@ -46,6 +52,9 @@ export function EvidenceReport({
   result,
   safetyIntake,
   getToken,
+  baseline,
+  onKeepBaseline,
+  onClearBaseline,
   onReassess,
   onChangeMovement,
 }: EvidenceReportProps) {
@@ -109,6 +118,7 @@ export function EvidenceReport({
     if (best === null) { setReplayNotice('Evidence for this timestamp is no longer retained.'); return; }
     setReplayNotice('');
     setIndex(best);
+    document.getElementById('p3-replay-evidence')?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' });
   }
 
   function handleExport() {
@@ -153,7 +163,7 @@ export function EvidenceReport({
       </div>
 
       <div className="p3-lab-layout">
-        <div className="p3-viewport p3-paper">
+        <div className="p3-viewport p3-paper" id="p3-replay-evidence">
           <div className="p3-viewport-head">
             <h2 className="p3-view-title"><Film size={18} aria-hidden="true" /> Landmark replay</h2>
             <span className="p3-pill">
@@ -392,10 +402,14 @@ export function EvidenceReport({
 
         </aside>
       </div>
+      {movement === 'squat' && view === 'side' && <div className="p3-judge-grid p3-live-evidence-grid">
+        <RepetitionEvidence result={result} onJump={jumpToTimestamp} />
+        <LocalGhostComparison key={sessionId} result={result} baseline={baseline} onBaseline={onKeepBaseline} onClear={onClearBaseline} onJump={jumpToTimestamp} />
+      </div>}
       <div className="p4-review-heading">
         <span className="p3-cap">After the assessment</span>
         <h2>Coaching &amp; progress</h2>
-        <p>Review your guidance and recorded history.</p>
+        <p>Account guidance and saved history are separate from the temporary camera evidence above. A local replay does not authorize personalized exercise recommendations.</p>
       </div>
       <div className="p4-review-grid">
           <CoachingPanel

@@ -126,7 +126,7 @@ function App() {
               <img src="/frontier-deadlift.webp" srcSet="/frontier-deadlift-480.webp 480w, /frontier-deadlift-768.webp 768w, /frontier-deadlift-1152.webp 1152w, /frontier-deadlift.webp 1500w" sizes="(max-width: 780px) 100vw, 74vw" alt="Western illustration of a lifter gripping a barbell at sundown" width="1500" height="1000" fetchPriority="high" />
             </figure>
             <div className="hero-copy hero-details">
-              <p className="intro"><span className="hero-intro-full">Understand how you move. Capture your form, review the measurements and build awareness of your technique.</span><span className="hero-intro-compact">Capture your form. Understand your movement.</span></p>
+              <p className="intro"><span className="hero-intro-full">Notice changes in how you move. Capture your form, inspect the evidence, and put personal safety before performance.</span><span className="hero-intro-compact">Understand your movement. Put safety first.</span></p>
               <div className="hero-actions">
                 <Link className="button button-accent" to="/assessment" viewTransition onPointerEnter={warmAssessment} onFocus={warmAssessment}>
                   Open assessment <ArrowRight size={18} aria-hidden="true" />
@@ -135,6 +135,7 @@ function App() {
                   View setup guide
                 </button>
               </div>
+              <Link className="guide-action frontier-example-link" to="/assessment?case=example" viewTransition onPointerEnter={warmAssessment} onFocus={warmAssessment}>Explore an illustrated case <ArrowRight size={15} aria-hidden="true" /></Link>
               <p className="hero-tagline">Predict. Prevent. Perform.</p>
             </div>
           </div>
@@ -143,7 +144,7 @@ function App() {
         <section className="shell movements" id="movements">
           <p className="eyebrow section-label"><Crosshair size={16} /> Movement library</p>
           <h2 ref={movementHeading} tabIndex={-1}>Choose your movement.</h2>
-          <p>Five movement guides. Find the right camera angle before you begin.</p>
+          <p>Five movement guides. Find the right camera angle and screen before you begin.</p>
           <p className="catalog-status" role="status">
             {catalogStatus === 'loading' && 'Loading the movement catalog…'}
             {catalogStatus === 'live' && `${catalog.length} ${catalog.length === 1 ? 'movement' : 'movements'} from the live catalog`}
@@ -168,12 +169,12 @@ function App() {
           <div className="shell workflow-inner">
             <div className="workflow-cover">
               <p className="eyebrow section-label"><ScanLine size={16} /> How it works</p>
-              <h2>Set up<br />your shot.</h2>
+              <h2>From movement<br />to evidence.</h2>
             </div>
             <ol>
-              <li><strong>Choose an exercise</strong><span>Open the setup guide for the movement you plan to record.</span></li>
-              <li><strong>Check your framing</strong><span>Use the movement-specific cue and leave room for the full range of motion.</span></li>
-              <li><strong>Review your setup</strong><span>Try the framing checklist without recording or scoring.</span><button className="guide-action" onClick={() => openSetup()}>Open setup guide <ArrowRight size={16} aria-hidden="true" /></button></li>
+              <li><strong>Screen first</strong><span>Review your symptoms, history and restrictions before testing.</span></li>
+              <li><strong>Capture and inspect</strong><span>Use movement-specific camera framing and review projected joint measurements.</span><button className="guide-action" onClick={() => openSetup()}>Open setup guide <ArrowRight size={16} aria-hidden="true" /></button></li>
+              <li><strong>Compare and reassess</strong><span>Review observed squat repetition changes and compare two same-setup captures. Symptoms take priority over apparent improvement.</span></li>
             </ol>
           </div>
         </section>
