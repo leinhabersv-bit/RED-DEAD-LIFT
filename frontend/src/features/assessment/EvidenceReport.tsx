@@ -13,6 +13,7 @@ import type { CompletedAssessment } from './p3Types.ts';
 import { RepetitionEvidence } from './RepetitionEvidence.tsx';
 import { LocalGhostComparison } from '../coaching/components/LocalGhostComparison.tsx';
 import type { LocalBaseline } from './localComparison.ts';
+import { captureEvidenceDigest, printableCaptureEvidence, spokenCaptureEvidence } from './captureEvidenceDigest.ts';
 
 const SKELETON_LINKS: Array<[number, number]> = [
   [11, 12],
@@ -81,6 +82,8 @@ export function EvidenceReport({
 
 
   const { frames, movement, view, measurements } = result;
+  const digest = useMemo(() => captureEvidenceDigest(result), [result]);
+  const readout = useMemo(() => ({ en: spokenCaptureEvidence(digest,'en'), es: spokenCaptureEvidence(digest,'es') }),[digest]);
   const motion = useMemo(() => movement === 'running' || movement === 'jump' || (movement === 'lunge' && view === 'front')
     ? summarizeMotion(measurements.samples)
     : null, [movement, view, measurements]);
@@ -119,6 +122,14 @@ export function EvidenceReport({
     setReplayNotice('');
     setIndex(best);
     document.getElementById('p3-replay-evidence')?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' });
+  }
+
+  function downloadReadableReport() {
+    const url = URL.createObjectURL(new Blob([printableCaptureEvidence(digest)], {type:'text/html;charset=utf-8'}));
+    const link = document.createElement('a');
+    link.href = url; link.download = `red-dead-lift-${movement}-evidence.html`;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 3000);
   }
 
   function handleExport() {
@@ -377,11 +388,12 @@ export function EvidenceReport({
 
           <div className="p3-panel p3-paper">
             <h2>Assessment record</h2>
-            <p>This is a temporary replay with server-calculated 2D measurements, not a saved account assessment. Trusted analysis and account report generation are not available in this capture flow. Export your record before leaving.</p>
+            <p>This is a temporary replay with server-calculated 2D measurements, not a saved account assessment. Trusted analysis and account report generation are not available in this capture flow. Export your record before leaving. The printable report contains only aggregate evidence, while the JSON also includes landmark frames.</p>
             <div className="p3-actions">
               <button type="button" className="p3-btn primary" onClick={handleExport}>
                 <Download size={16} aria-hidden="true" /> Export Record (JSON)
               </button>
+              <button type="button" className="p3-btn" onClick={downloadReadableReport}><Download size={16} aria-hidden="true"/> Download printable evidence report</button>
               <button
                 type="button"
                 className="p3-btn"
@@ -420,6 +432,7 @@ export function EvidenceReport({
             findings={result.findings}
             reps={result.reps}
             qualityPct={quality}
+            localEvidence={readout}
             getToken={getToken}
           />
 

@@ -776,3 +776,14 @@
   .p3-root .p3-baseline-notice .p3-btn { width:100%; }
 }
 @media (max-width:380px) { .p3-root .p3-judge-tabs { grid-template-columns:minmax(0,1fr); } }
+
+.p3-root .p3-rep-legend{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;font-size:.72rem;font-weight:700;color:#6b4732}
+.p3-root .p3-rep-plot{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,104px),1fr));gap:8px}
+.p3-root .p3-rep-tile{display:grid;justify-items:center;align-content:start;gap:5px;min-width:0;border:1px solid #b99a76;background:#fff7e7;color:#392017;padding:10px 6px;text-align:center;font:inherit;font-size:.82rem}
+.p3-root button.p3-rep-tile{cursor:pointer}
+.p3-root button.p3-rep-tile:hover,.p3-root button.p3-rep-tile:focus-visible{border-color:#a91e20;outline:2px solid #a91e20;outline-offset:2px}
+.p3-root .p3-rep-track{height:78px;width:min(38px,70%);display:flex;align-items:end;background:#eadbc4;border:1px solid #c3a383;border-bottom:2px solid #70533b}
+.p3-root .p3-rep-track span{display:block;width:100%;background:#a91e20}
+.p3-root .p3-rep-tile b{font-size:1.35rem;font-variant-numeric:tabular-nums}
+.p3-root .p3-rep-tile small{color:#862620;font-weight:700}
+.p3-root .p3-rep-missing{background:#f1e5d1;color:#705947}

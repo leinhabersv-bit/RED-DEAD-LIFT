@@ -129,7 +129,7 @@ export function RedDeadLiftApp({
           setDraft({ ...INITIAL_DRAFT, painRegions: [] });
           setBundle(null);
           setLocalBaseline(null);
-          setCaseOpen(false);
+          // The illustrative case holds no account information; keep a directly opened example visible.
           setCompleted(null);
           setMovementChosen(false);
           setCameraCheck(false);

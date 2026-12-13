@@ -643,3 +643,31 @@ test('V14 baseline uses actual visible joints at the measured bottom and rejects
   assert.deepEqual(bottomPoses({...result,captureQuality:{accepted:3,observed:9}}),[]);
   assert.deepEqual(bottomPoses({...result,frames:[]}),[]);
 });
+
+
+import { captureEvidenceDigest, printableCaptureEvidence, spokenCaptureEvidence } from '../src/features/assessment/captureEvidenceDigest.ts';
+test('V14 readable evidence contains measured values but no landmarks, medical history or trusted IDs',()=>{
+  const measurement=v14MeasuredFixture([170,160,140,115,90,100,120,145,160]);
+  const result:CompletedAssessment={movement:'squat',view:'side',reps:1,frames:[],findings:[{code:'private',message:'Do not export this free text',timestamp_ms:400}],measurements:measurement,captureQuality:{accepted:8,observed:9}};
+  const d=captureEvidenceDigest(result);
+  assert.equal(d.reps,1);
+  assert.equal(d.acceptedPct,89);
+  assert.equal(d.metrics[0].minimum,90);
+  assert.equal(d.metrics[0].maximum,170);
+  assert.equal(d.durationMs,800);
+  const html=printableCaptureEvidence(d);
+  assert.match(html,/90–170 °/);
+  assert.match(html,/Temporary local replay/);
+  assert.doesNotMatch(html,/Do not export this free text|<script|<iframe|<img|assessment_id|session_id/);
+  assert.match(spokenCaptureEvidence(d,'en'),/90 to 170 degrees/);
+  assert.match(spokenCaptureEvidence(d,'es'),/90 a 170 grados/);
+});
+test('V14 readable evidence never invents a score, repetition count or absent metric',()=>{
+  const result:CompletedAssessment={movement:'jump',view:'front',reps:0,frames:[],findings:[],measurements:v14MeasuredFixture([null,null],[]),captureQuality:{accepted:0,observed:0}};
+  const d=captureEvidenceDigest(result);
+  assert.equal(d.reps,null);
+  assert.equal(d.acceptedPct,null);
+  assert.deepEqual(d.metrics,[]);
+  assert.match(printableCaptureEvidence(d),/No sufficient measured range available/);
+  assert.match(spokenCaptureEvidence(d,'en'),/not enough measurements/);
+});
