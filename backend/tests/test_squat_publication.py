@@ -35,6 +35,13 @@ def db():
     return connect
 
 
+def record_consent(caller, status):
+    revision = caller.execute("""select (public.safemove_assessment_consent_state('synthetic')
+                              ->>'consent_revision')::bigint""").fetchone()[0]
+    caller.execute("""select public.safemove_record_assessment_consent(
+                   %s,%s,%s,'assessment-v1','assessment','synthetic')""", (uuid4(), revision, status))
+
+
 @pytest.fixture
 def issuance(db):
     owner, other = uuid4(), uuid4()
@@ -51,7 +58,7 @@ def issuance(db):
             consent.execute("select set_config('request.jwt.claims',%s,false)", (json.dumps({
                 "sub": str(owner), "is_anonymous": False,
             }),))
-            consent.execute("select public.safemove_assessment_consent('granted','assessment-v1','assessment','synthetic')")
+            record_consent(consent, "granted")
             service.execute("set role service_role")
             intake = FIXTURE["seed"]["authorization"]["safety_intake"]
             issued = service.execute(
@@ -195,8 +202,7 @@ def test_retry_rechecks_current_auth(db, issuance, publisher, deny):
     owner, _, capture, result, consent, service = issuance
     publish_squat(publisher, owner, capture, result)
     if deny in ("withdraw", "replaced_consent"):
-        consent.execute("select public.safemove_assessment_consent(%s,'assessment-v1','assessment','synthetic')",
-                        ("withdrawn" if deny == "withdraw" else "granted",))
+        record_consent(consent, "withdrawn" if deny == "withdraw" else "granted")
     elif deny == "stop":
         service.execute("select public.safemove_assessment_capture(%s,%s::jsonb,'stop')",
                         (owner, capture.model_dump_json()))
@@ -272,3 +278,35 @@ def test_receipt_failure_rolls_back_evidence_and_allows_retry(db, issuance, publ
                 call(admin, owner, result)
             assert admin.execute(f"select count(*) from {TABLE} where attempt_id=%s", (capture.attempt_id,)).fetchone() == (0,)
     assert publish_squat(publisher, owner, capture, result).attempt_id == capture.attempt_id
+
+
+@pytest.mark.parametrize("first", ["withdrawal", "publication"])
+def test_publication_serializes_with_consent_withdrawal(db, issuance, first):
+    import psycopg
+
+    owner, _, capture, result, consent, _ = issuance
+    with db() as admin, db() as writer, ThreadPoolExecutor(1) as pool:
+        writer.execute("set role safemove_squat_publisher")
+        if first == "withdrawal":
+            with consent.transaction():
+                record_consent(consent, "withdrawn")
+                pending = pool.submit(call, writer, owner, result)
+                wait_for_block(admin, writer.info.backend_pid)
+            with pytest.raises(psycopg.Error) as denied:
+                pending.result()
+            assert_denied(denied, "PT409", "stale_safety")
+        else:
+            with writer.transaction():
+                receipt = call(writer, owner, result)
+                pending = pool.submit(record_consent, consent, "withdrawn")
+                wait_for_block(admin, consent.info.backend_pid)
+            pending.result()
+            assert receipt["attempt_id"] == str(capture.attempt_id)
+            with pytest.raises(psycopg.Error) as denied:
+                call(writer, owner, result)
+            assert_denied(denied, "PT409", "stale_safety")
+        expected = int(first == "publication")
+        assert admin.execute(f"select count(*) from {TABLE} where attempt_id=%s",
+                             (capture.attempt_id,)).fetchone() == (expected,)
+        assert admin.execute(f"select count(*) from {RECEIPTS} where analysis_id=%s",
+                             (result["analysis_id"],)).fetchone() == (expected,)
