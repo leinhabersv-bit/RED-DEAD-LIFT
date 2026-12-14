@@ -97,6 +97,8 @@ export interface AssessmentBundle {
 export interface CompletedAssessment {
   /** Only populated by a future verified, owner-bound capture producer. Public replay must leave this absent. */
   trustedReference?: import('./trustedAssessment.ts').TrustedGuidanceReference;
+  /** Strictly in-memory on-device Blob URL for local slow-motion replay. Never uploaded or stored. */
+  localVideoUrl?: string | null;
   movement: Movement;
   view: LocalView;
   reps: number;

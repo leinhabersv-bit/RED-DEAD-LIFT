@@ -354,7 +354,7 @@ export function nearestFrameIndex(
   return Math.abs(frames[best].timestamp_ms - targetMs) <= maxGapMs ? best : null;
 }
 
-export const CAPTURE_LIMIT_MS = 19000;
+export const CAPTURE_LIMIT_MS = 28000;
 
 export function smoothVisibleLandmarks(
   previous: NormalizedPoint[],
@@ -724,4 +724,223 @@ export function assignSquatFramePhases(
     }
     return { ...frame, angle, phase };
   });
+}
+
+export function estimateStandingHeight(points: readonly NormalizedPoint[]): number | null {
+  const head = points[0];
+  const ankles = [points[27], points[28]].filter((p) => pointQuality(p) >= MIN_VISIBILITY);
+  if (!head || pointQuality(head) < 0.5 || !ankles.length) return null;
+  const h = Math.max(...ankles.map((p) => p.y)) - head.y;
+  return Number.isFinite(h) && h > 0.2 ? h : null;
+}
+
+/**
+ * Detects when the user walks toward the camera to finish/pause capture
+ * (subject height grows sharply or upper body fills frame while ankles drop out).
+ */
+export function detectApproachingCamera(
+  points: readonly NormalizedPoint[],
+  baselineHeight: number | null,
+): boolean {
+  if (!points.length) return false;
+  const head = points[0];
+  const shoulders = [points[11], points[12]].filter((p) => p && Number.isFinite(p.x) && Number.isFinite(p.y) && p.visibility >= 0.55);
+  const hips = [points[23], points[24]].filter((p) => p && Number.isFinite(p.x) && Number.isFinite(p.y) && p.visibility >= 0.55);
+  const ankles = [points[27], points[28]].filter((p) => pointQuality(p) >= MIN_VISIBILITY);
+
+  if (baselineHeight && baselineHeight > 0.25 && head && pointQuality(head) >= 0.5 && ankles.length) {
+    const currentHeight = Math.max(...ankles.map((p) => p.y)) - head.y;
+    if (currentHeight >= baselineHeight * 1.32 && currentHeight >= 0.68) return true;
+  }
+
+  // Walking close to a laptop/phone camera: face & shoulders fill upper frame while ankles clip off bottom.
+  if (ankles.length === 0 && shoulders.length > 0 && head && head.visibility >= 0.6) {
+    const shoulderY = shoulders.reduce((sum, p) => sum + p.y, 0) / shoulders.length;
+    const headCloseTop = head.y < 0.16;
+    const shoulderSpan = shoulders.length === 2 ? Math.abs(shoulders[0].x - shoulders[1].x) : 0;
+    const torsoH = hips.length
+      ? Math.abs(hips.reduce((s, p) => s + p.y, 0) / hips.length - shoulderY)
+      : 0;
+    if (headCloseTop || shoulderSpan >= 0.34 || (baselineHeight && torsoH >= baselineHeight * 0.44)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Removes trailing walk-up frames captured right before an approach-camera pause
+ * while always preserving at least 12 usable frames spanning >= 1 second.
+ */
+export function trimTrailingApproachFrames(
+  frames: readonly LocalFrame[],
+  trimMs = 650,
+): LocalFrame[] {
+  if (frames.length <= 14) return [...frames];
+  const lastTs = frames[frames.length - 1].timestamp_ms;
+  const cutoff = lastTs - trimMs;
+  const trimmed = frames.filter((f) => f.timestamp_ms <= cutoff);
+  if (
+    trimmed.length >= 12 &&
+    trimmed[trimmed.length - 1].timestamp_ms - trimmed[0].timestamp_ms >= 1000
+  ) {
+    return trimmed;
+  }
+  return [...frames];
+}
+
+export interface GuidedReplayMoment {
+  id: string;
+  timestamp_ms: number;
+  label: string;
+  phase: 'SETUP' | 'DESCENT' | 'BOTTOM' | 'ASCENT' | 'STAND' | 'NOTE';
+  angle: number | null;
+  severity: 'good' | 'caution' | 'info';
+  headline: string;
+  narration: string;
+}
+
+/**
+ * Builds frame-synced, non-diagnostic slow-motion coaching checkpoints directly
+ * from real server-measured angles and cycle timestamps.
+ */
+export function buildGuidedReplayMoments(
+  movement: Movement,
+  view: LocalView,
+  measurements: ReplayMeasureResult | SquatReplay,
+): GuidedReplayMoment[] {
+  const samples = measurements.samples;
+  const kneeSamples = samples
+    .map((s) => ({ ts: s.timestamp_ms, angle: s.values.knee_angle }))
+    .filter((s): s is { ts: number; angle: number } => typeof s.angle === 'number' && Number.isFinite(s.angle));
+
+  if (!kneeSamples.length) return [];
+
+  const angleAt = (targetMs: number): number | null => {
+    let best = kneeSamples[0];
+    for (const s of kneeSamples) {
+      if (Math.abs(s.ts - targetMs) < Math.abs(best.ts - targetMs)) best = s;
+    }
+    return Math.abs(best.ts - targetMs) <= 450 ? Math.round(best.angle) : null;
+  };
+
+  if (movement === 'squat' && view === 'side') {
+    const cycles = 'cycles' in measurements ? measurements.cycles : [];
+    const moments: GuidedReplayMoment[] = [];
+
+    if (cycles.length > 0) {
+      cycles.forEach((cycle, idx) => {
+        const repNum = idx + 1;
+        const setupAngle = angleAt(cycle.setup_ms);
+        const repSamples = kneeSamples.filter(
+          (s) => s.ts >= cycle.setup_ms && s.ts <= cycle.completion_ms,
+        );
+        const minPoint = repSamples.reduce(
+          (best, s) => (s.angle < best.angle ? s : best),
+          repSamples[0] ?? { ts: cycle.bottom_ms, angle: angleAt(cycle.bottom_ms) ?? 95 },
+        );
+        const bottomAngle = Math.round(minPoint.angle);
+        const bottomSec = (minPoint.ts / 1000).toFixed(1);
+        const descentSec = Math.max(0.1, (cycle.bottom_ms - cycle.descent_ms) / 1000);
+        const totalSec = Math.max(0.2, (cycle.completion_ms - cycle.setup_ms) / 1000);
+
+        if (idx === 0) {
+          moments.push({
+            id: `rep-${repNum}-setup`,
+            timestamp_ms: cycle.setup_ms,
+            label: `Rep ${repNum} · Start`,
+            phase: 'SETUP',
+            angle: setupAngle,
+            severity: 'info',
+            headline: `Standing start (${setupAngle ?? '—'}°)`,
+            narration: `Here at ${(cycle.setup_ms / 1000).toFixed(1)} seconds, you begin Rep ${repNum} standing tall${setupAngle !== null ? ` with your knee near ${setupAngle} degrees` : ''}.`,
+          });
+        }
+
+        const veryDeep = bottomAngle < 70;
+        const controlledDepth = bottomAngle >= 70 && bottomAngle <= 105;
+        const fastDrop = descentSec < 0.65;
+        const depthHeadline = veryDeep
+          ? `Rep ${repNum} bottom: ${bottomAngle}° (very deep flexion)`
+          : controlledDepth
+            ? `Rep ${repNum} bottom: ${bottomAngle}° (controlled depth)`
+            : `Rep ${repNum} bottom: ${bottomAngle}° (above parallel)`;
+        const depthNarration = veryDeep
+          ? `See here at ${bottomSec} seconds — your knee bent to ${bottomAngle} degrees. That is very deep flexion. If you feel knee strain or heel lift, slow the descent and stop closer to 90 to 100 degrees.`
+          : controlledDepth
+            ? `See here at ${bottomSec} seconds — your knee bent to ${bottomAngle} degrees, reaching solid depth.${fastDrop ? ' Your drop was quick — try a steadier 2-second descent.' : ' Nice controlled tempo at the bottom.'}`
+            : `See here at ${bottomSec} seconds — your knee bent to ${bottomAngle} degrees, staying above parallel. Try sitting your hips back slightly deeper if comfortable.`;
+
+        moments.push({
+          id: `rep-${repNum}-bottom`,
+          timestamp_ms: minPoint.ts,
+          label: `Rep ${repNum} · Bottom (${bottomAngle}°)`,
+          phase: 'BOTTOM',
+          angle: bottomAngle,
+          severity: veryDeep || fastDrop ? 'caution' : 'good',
+          headline: depthHeadline,
+          narration: depthNarration,
+        });
+
+        const endAngle = angleAt(cycle.completion_ms);
+        moments.push({
+          id: `rep-${repNum}-stand`,
+          timestamp_ms: cycle.completion_ms,
+          label: `Rep ${repNum} · Finish`,
+          phase: 'STAND',
+          angle: endAngle,
+          severity: 'good',
+          headline: `Rep ${repNum} complete (${totalSec.toFixed(1)}s cycle)`,
+          narration: `By ${(cycle.completion_ms / 1000).toFixed(1)} seconds you returned smoothly to standing${endAngle !== null ? ` at ${endAngle} degrees` : ''}, finishing Rep ${repNum} in ${totalSec.toFixed(1)} seconds.`,
+        });
+      });
+      return moments;
+    }
+
+    // No complete cycle counted — pinpoint the deepest recorded bend and explain why clearly.
+    const lowest = kneeSamples.reduce((best, s) => (s.angle < best.angle ? s : best), kneeSamples[0]);
+    const highest = kneeSamples.reduce((best, s) => (s.angle > best.angle ? s : best), kneeSamples[0]);
+    const lowAngle = Math.round(lowest.angle);
+    const lowSec = (lowest.ts / 1000).toFixed(1);
+    const hasStandingStart = kneeSamples.some((s) => s.ts < lowest.ts && s.angle >= 155);
+    const hasStandingReturn = kneeSamples.some((s) => s.ts > lowest.ts && s.angle >= 155);
+
+    const reasonText =
+      lowAngle > 105
+        ? `See here at ${lowSec} seconds — your knee only bent to ${lowAngle} degrees. To register a full squat, sit your hips back and bend toward 90 to 105 degrees within a comfortable range.`
+        : !hasStandingStart
+          ? `See here at ${lowSec} seconds — your knee reached ${lowAngle} degrees, but the recording did not catch a brief tall standing pause before you started descending.`
+          : !hasStandingReturn
+            ? `See here at ${lowSec} seconds — your knee reached ${lowAngle} degrees, but the recording paused before you stood all the way back up to 155 degrees.`
+            : `See here at ${lowSec} seconds — your knee bent to ${lowAngle} degrees (from ${Math.round(highest.angle)}° standing). Try pausing briefly upright, at the bottom, and at the top.`;
+
+    return [
+      {
+        id: 'squat-deepest',
+        timestamp_ms: lowest.ts,
+        label: `Deepest bend (${lowAngle}°)`,
+        phase: 'BOTTOM',
+        angle: lowAngle,
+        severity: 'caution',
+        headline: `Deepest recorded knee angle: ${lowAngle}° at ${lowSec}s`,
+        narration: reasonText,
+      },
+    ];
+  }
+
+  const lowest = kneeSamples.reduce((best, s) => (s.angle < best.angle ? s : best), kneeSamples[0]);
+  const lowAngle = Math.round(lowest.angle);
+  const lowSec = (lowest.ts / 1000).toFixed(1);
+  return [
+    {
+      id: 'movement-deepest',
+      timestamp_ms: lowest.ts,
+      label: `Peak bend (${lowAngle}°)`,
+      phase: 'BOTTOM',
+      angle: lowAngle,
+      severity: 'info',
+      headline: `Smallest projected knee angle: ${lowAngle}° at ${lowSec}s`,
+      narration: `See here at ${lowSec} seconds — your projected knee angle reached ${lowAngle} degrees. Scrub in slow motion to inspect your balance and alignment.`,
+    },
+  ];
 }

@@ -105,6 +105,12 @@ export function RedDeadLiftApp({
   const [movement, setMovement] = useState<Movement>('squat');
   const [view, setView] = useState<LocalView>('side');
   const [completed, setCompleted] = useState<(CompletedAssessment & { assessmentId: string; sessionId: string }) | null>(null);
+  useEffect(() => {
+    const url = completed?.localVideoUrl;
+    return () => {
+      if (url && typeof URL.revokeObjectURL === 'function') URL.revokeObjectURL(url);
+    };
+  }, [completed?.localVideoUrl]);
   const requestVersion = useRef(0);
   const [localId, setLocalId] = useState(makeLocalId);
   const screeningRequest = useRef<AbortController | null>(null);
