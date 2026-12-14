@@ -944,3 +944,34 @@ export function buildGuidedReplayMoments(
     },
   ];
 }
+
+export function buildRepCoachCue(
+  repCount: number,
+  minKneeAngle: number | null,
+  autoEnd: boolean,
+): string {
+  if (autoEnd) {
+    return 'Nice work — full squat recorded. Hold tall for a moment to finish.';
+  }
+  const deep = minKneeAngle !== null && minKneeAngle <= 100;
+  const shallow = minKneeAngle !== null && minKneeAngle > 118;
+
+  if (repCount === 1) {
+    if (deep) return 'Rep 1, awesome depth! Keep that smooth rhythm going.';
+    if (shallow) return 'Rep 1 done. Try sitting just a little deeper on the next one if it feels comfortable.';
+    return 'Rep 1, nice controlled start! Keep going at your own pace.';
+  }
+  if (repCount === 2) {
+    if (shallow) return 'Rep 2, smooth control. See if you can sink a touch lower on rep 3.';
+    return 'Rep 2, looking strong and steady. Great control.';
+  }
+  if (repCount === 3) {
+    return 'Rep 3, awesome consistency! Keep going for more reps, or walk up to the camera when you are ready to pause and review.';
+  }
+  const rotating = [
+    `Rep ${repCount}, solid form — keep breathing steady.`,
+    `Rep ${repCount}, strong and controlled — great work.`,
+    `Rep ${repCount}, smooth tempo — walk up to the camera whenever you want to pause and review.`,
+  ];
+  return rotating[(repCount - 4) % rotating.length];
+}
