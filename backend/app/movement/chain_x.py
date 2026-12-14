@@ -59,7 +59,7 @@ class Coordination:
                      for key in (self.selection.first, self.selection.second))
 
 
-def _read(sample: TraceSample, channel: Channel, side: Side) -> float | None:
+def channel_value(sample: TraceSample, channel: Channel, side: Side) -> float | None:
     if isinstance(sample, LungeSample):
         return {"hip": sample.lead_hip_degrees, "knee": sample.lead_knee_degrees,
                 "trunk": sample.trunk_inclination_degrees}.get(channel)
@@ -120,7 +120,7 @@ def coordinate(item: HistoryObservation, selection: PhaseSelection, index: int) 
     max_gap = MAX_GAP_MS[movement]
     if any(not 0 < b - a <= max_gap for a, b in zip(times, times[1:])):
         return unavailable("tracking_discontinuity")
-    left, right = ([_read(sample, channel, selection.side) for sample in trace]
+    left, right = ([channel_value(sample, channel, selection.side) for sample in trace]
                    for channel in (selection.first, selection.second))
     if any(value is None or not isfinite(value) for value in (*left, *right)):
         return unavailable("metric_unavailable")

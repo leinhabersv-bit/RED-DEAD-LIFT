@@ -1,0 +1,1599 @@
+{
+  "schema_version": 1,
+  "data": "synthetic_only",
+  "python": "3.13.15",
+  "platform": "Darwin arm64",
+  "iterations_per_case": 20,
+  "results": [
+    {
+      "movement": "squat",
+      "metric": "knee_angle",
+      "unit": "degrees",
+      "horizon_ms": 200,
+      "model": "selected",
+      "cases": 13,
+      "forecast_count": 6,
+      "availability_rate": 0.46153846153846156,
+      "abstention_rate": 0.5384615384615384,
+      "abstention_reasons": {
+        "ambiguous_movement_transition": 2,
+        "low_tracking_coverage": 1,
+        "excessive_timestamp_gap": 1,
+        "insufficient_observation_history": 2,
+        "anatomical_side_discontinuity": 1
+      },
+      "mae": 1.2772997941136808,
+      "rmse": 2.4823266254748475,
+      "signed_bias": 1.0820389179645222,
+      "paired_persistence_mae": 4.678333333333334,
+      "worse_than_persistence_cases": [
+        "future_plateau"
+      ],
+      "median_runtime_us": 7.4165,
+      "deterministic": true
+    },
+    {
+      "movement": "squat",
+      "metric": "knee_angle",
+      "unit": "degrees",
+      "horizon_ms": 200,
+      "model": "persistence",
+      "cases": 13,
+      "forecast_count": 6,
+      "availability_rate": 0.46153846153846156,
+      "abstention_rate": 0.5384615384615384,
+      "abstention_reasons": {
+        "ambiguous_movement_transition": 2,
+        "low_tracking_coverage": 1,
+        "excessive_timestamp_gap": 1,
+        "insufficient_observation_history": 2,
+        "anatomical_side_discontinuity": 1
+      },
+      "mae": 4.678333333333334,
+      "rmse": 6.002700781037371,
+      "signed_bias": -4.678333333333334,
+      "paired_persistence_mae": 4.678333333333334,
+      "worse_than_persistence_cases": [],
+      "median_runtime_us": 7.646,
+      "deterministic": true
+    },
+    {
+      "movement": "squat",
+      "metric": "knee_angle",
+      "unit": "degrees",
+      "horizon_ms": 200,
+      "model": "velocity",
+      "cases": 13,
+      "forecast_count": 6,
+      "availability_rate": 0.46153846153846156,
+      "abstention_rate": 0.5384615384615384,
+      "abstention_reasons": {
+        "ambiguous_movement_transition": 2,
+        "low_tracking_coverage": 1,
+        "excessive_timestamp_gap": 1,
+        "insufficient_observation_history": 2,
+        "anatomical_side_discontinuity": 1
+      },
+      "mae": 1.713589541080393,
+      "rmse": 2.6831106515145446,
+      "signed_bias": 0.9917720737645107,
+      "paired_persistence_mae": 4.678333333333334,
+      "worse_than_persistence_cases": [
+        "future_plateau"
+      ],
+      "median_runtime_us": 7.125,
+      "deterministic": true
+    },
+    {
+      "movement": "squat",
+      "metric": "knee_angle",
+      "unit": "degrees",
+      "horizon_ms": 200,
+      "model": "regularized_acceleration",
+      "cases": 13,
+      "forecast_count": 6,
+      "availability_rate": 0.46153846153846156,
+      "abstention_rate": 0.5384615384615384,
+      "abstention_reasons": {
+        "ambiguous_movement_transition": 2,
+        "low_tracking_coverage": 1,
+        "excessive_timestamp_gap": 1,
+        "insufficient_observation_history": 2,
+        "anatomical_side_discontinuity": 1
+      },
+      "mae": 1.4043797430140887,
+      "rmse": 2.5367287569821095,
+      "signed_bias": 1.2091188668649206,
+      "paired_persistence_mae": 4.678333333333334,
+      "worse_than_persistence_cases": [
+        "future_plateau"
+      ],
+      "median_runtime_us": 7.375,
+      "deterministic": true
+    },
+    {
+      "movement": "squat",
+      "metric": "knee_angle",
+      "unit": "degrees",
+      "horizon_ms": 300,
+      "model": "selected",
+      "cases": 13,
+      "forecast_count": 6,
+      "availability_rate": 0.46153846153846156,
+      "abstention_rate": 0.5384615384615384,
+      "abstention_reasons": {
+        "ambiguous_movement_transition": 2,
+        "low_tracking_coverage": 1,
+        "excessive_timestamp_gap": 1,
+        "insufficient_observation_history": 2,
+        "anatomical_side_discontinuity": 1
+      },
+      "mae": 1.9756254243574933,
+      "rmse": 3.7370639059243564,
+      "signed_bias": 1.5895909838736155,
+      "paired_persistence_mae": 7.095,
+      "worse_than_persistence_cases": [
+        "future_plateau"
+      ],
+      "median_runtime_us": 7.333,
+      "deterministic": true
+    },
+    {
+      "movement": "squat",
+      "metric": "knee_angle",
+      "unit": "degrees",
+      "horizon_ms": 300,
+      "model": "persistence",
+      "cases": 13,
+      "forecast_count": 6,
+      "availability_rate": 0.46153846153846156,
+      "abstention_rate": 0.5384615384615384,
+      "abstention_reasons": {
+        "ambiguous_movement_transition": 2,
+        "low_tracking_coverage": 1,
+        "excessive_timestamp_gap": 1,
+        "insufficient_observation_history": 2,
+        "anatomical_side_discontinuity": 1
+      },
+      "mae": 7.095,
+      "rmse": 9.242361711164522,
+      "signed_bias": -7.095,
+      "paired_persistence_mae": 7.095,
+      "worse_than_persistence_cases": [],
+      "median_runtime_us": 7.2915,
+      "deterministic": true
+    },
+    {
+      "movement": "squat",
+      "metric": "knee_angle",
+      "unit": "degrees",
+      "horizon_ms": 300,
+      "model": "velocity",
+      "cases": 13,
+      "forecast_count": 6,
+      "availability_rate": 0.46153846153846156,
+      "abstention_rate": 0.5384615384615384,
+      "abstention_reasons": {
+        "ambiguous_movement_transition": 2,
+        "low_tracking_coverage": 1,
+        "excessive_timestamp_gap": 1,
+        "insufficient_observation_history": 2,
+        "anatomical_side_discontinuity": 1
+      },
+      "mae": 2.842884311620594,
+      "rmse": 4.249033876979185,
+      "signed_bias": 1.4101581106467667,
+      "paired_persistence_mae": 7.095,
+      "worse_than_persistence_cases": [
+        "future_plateau"
+      ],
+      "median_runtime_us": 8.7915,
+      "deterministic": true
+    },
+    {
+      "movement": "squat",
+      "metric": "knee_angle",
+      "unit": "degrees",
+      "horizon_ms": 300,
+      "model": "regularized_acceleration",
+      "cases": 13,
+      "forecast_count": 6,
+      "availability_rate": 0.46153846153846156,
+      "abstention_rate": 0.5384615384615384,
+      "abstention_reasons": {
+        "ambiguous_movement_transition": 2,
+        "low_tracking_coverage": 1,
+        "excessive_timestamp_gap": 1,
+        "insufficient_observation_history": 2,
+        "anatomical_side_discontinuity": 1
+      },
+      "mae": 2.22823556668391,
+      "rmse": 3.849766463085335,
+      "signed_bias": 1.8422011262000157,
+      "paired_persistence_mae": 7.095,
+      "worse_than_persistence_cases": [
+        "future_plateau"
+      ],
+      "median_runtime_us": 7.146,
+      "deterministic": true
+    },
+    {
+      "movement": "squat",
+      "metric": "knee_angle",
+      "unit": "degrees",
+      "horizon_ms": 500,
+      "model": "selected",
+      "cases": 13,
+      "forecast_count": 6,
+      "availability_rate": 0.46153846153846156,
+      "abstention_rate": 0.5384615384615384,
+      "abstention_reasons": {
+        "ambiguous_movement_transition": 2,
+        "low_tracking_coverage": 1,
+        "excessive_timestamp_gap": 1,
+        "insufficient_observation_history": 2,
+        "anatomical_side_discontinuity": 1
+      },
+      "mae": 3.5266281512190596,
+      "rmse": 6.307862997115822,
+      "signed_bias": 2.572760329545472,
+      "paired_persistence_mae": 12.048333333333332,
+      "worse_than_persistence_cases": [
+        "future_plateau"
+      ],
+      "median_runtime_us": 7.188,
+      "deterministic": true
+    },
+    {
+      "movement": "squat",
+      "metric": "knee_angle",
+      "unit": "degrees",
+      "horizon_ms": 500,
+      "model": "persistence",
+      "cases": 13,
+      "forecast_count": 6,
+      "availability_rate": 0.46153846153846156,
+      "abstention_rate": 0.5384615384615384,
+      "abstention_reasons": {
+        "ambiguous_movement_transition": 2,
+        "low_tracking_coverage": 1,
+        "excessive_timestamp_gap": 1,
+        "insufficient_observation_history": 2,
+        "anatomical_side_discontinuity": 1
+      },
+      "mae": 12.048333333333332,
+      "rmse": 16.273030346762912,
+      "signed_bias": -12.048333333333332,
+      "paired_persistence_mae": 12.048333333333332,
+      "worse_than_persistence_cases": [],
+      "median_runtime_us": 7.3545,
+      "deterministic": true
+    },
+    {
+      "movement": "squat",
+      "metric": "knee_angle",
+      "unit": "degrees",
+      "horizon_ms": 500,
+      "model": "velocity",
+      "cases": 13,
+      "forecast_count": 6,
+      "availability_rate": 0.46153846153846156,
+      "abstention_rate": 0.5384615384615384,
+      "abstention_reasons": {
+        "ambiguous_movement_transition": 2,
+        "low_tracking_coverage": 1,
+        "excessive_timestamp_gap": 1,
+        "insufficient_observation_history": 2,
+        "anatomical_side_discontinuity": 1
+      },
+      "mae": 5.681473852700989,
+      "rmse": 8.060482964179274,
+      "signed_bias": 2.126930184411274,
+      "paired_persistence_mae": 12.048333333333332,
+      "worse_than_persistence_cases": [
+        "future_plateau"
+      ],
+      "median_runtime_us": 7.2705,
+      "deterministic": true
+    },
+    {
+      "movement": "squat",
+      "metric": "knee_angle",
+      "unit": "degrees",
+      "horizon_ms": 500,
+      "model": "regularized_acceleration",
+      "cases": 13,
+      "forecast_count": 6,
+      "availability_rate": 0.46153846153846156,
+      "abstention_rate": 0.5384615384615384,
+      "abstention_reasons": {
+        "ambiguous_movement_transition": 2,
+        "low_tracking_coverage": 1,
+        "excessive_timestamp_gap": 1,
+        "insufficient_observation_history": 2,
+        "anatomical_side_discontinuity": 1
+      },
+      "mae": 4.154279118349116,
+      "rmse": 6.628154375779302,
+      "signed_bias": 3.2004112966754854,
+      "paired_persistence_mae": 12.048333333333332,
+      "worse_than_persistence_cases": [
+        "future_plateau"
+      ],
+      "median_runtime_us": 7.396,
+      "deterministic": true
+    },
+    {
+      "movement": "lunge",
+      "metric": "hip_angle",
+      "unit": "degrees",
+      "horizon_ms": 200,
+      "model": "selected",
+      "cases": 13,
+      "forecast_count": 6,
+      "availability_rate": 0.46153846153846156,
+      "abstention_rate": 0.5384615384615384,
+      "abstention_reasons": {
+        "ambiguous_movement_transition": 2,
+        "low_tracking_coverage": 1,
+        "excessive_timestamp_gap": 1,
+        "insufficient_observation_history": 2,
+        "anatomical_side_discontinuity": 1
+      },
+      "mae": 1.2772997941136808,
+      "rmse": 2.4823266254748475,
+      "signed_bias": 1.0820389179645222,
+      "paired_persistence_mae": 4.678333333333334,
+      "worse_than_persistence_cases": [
+        "future_plateau"
+      ],
+      "median_runtime_us": 7.146,
+      "deterministic": true
+    },
+    {
+      "movement": "lunge",
+      "metric": "hip_angle",
+      "unit": "degrees",
+      "horizon_ms": 200,
+      "model": "persistence",
+      "cases": 13,
+      "forecast_count": 6,
+      "availability_rate": 0.46153846153846156,
+      "abstention_rate": 0.5384615384615384,
+      "abstention_reasons": {
+        "ambiguous_movement_transition": 2,
+        "low_tracking_coverage": 1,
+        "excessive_timestamp_gap": 1,
+        "insufficient_observation_history": 2,
+        "anatomical_side_discontinuity": 1
+      },
+      "mae": 4.678333333333334,
+      "rmse": 6.002700781037371,
+      "signed_bias": -4.678333333333334,
+      "paired_persistence_mae": 4.678333333333334,
+      "worse_than_persistence_cases": [],
+      "median_runtime_us": 7.375,
+      "deterministic": true
+    },
+    {
+      "movement": "lunge",
+      "metric": "hip_angle",
+      "unit": "degrees",
+      "horizon_ms": 200,
+      "model": "velocity",
+      "cases": 13,
+      "forecast_count": 6,
+      "availability_rate": 0.46153846153846156,
+      "abstention_rate": 0.5384615384615384,
+      "abstention_reasons": {
+        "ambiguous_movement_transition": 2,
+        "low_tracking_coverage": 1,
+        "excessive_timestamp_gap": 1,
+        "insufficient_observation_history": 2,
+        "anatomical_side_discontinuity": 1
+      },
+      "mae": 1.713589541080393,
+      "rmse": 2.6831106515145446,
+      "signed_bias": 0.9917720737645107,
+      "paired_persistence_mae": 4.678333333333334,
+      "worse_than_persistence_cases": [
+        "future_plateau"
+      ],
+      "median_runtime_us": 7.5835,
+      "deterministic": true
+    },
+    {
+      "movement": "lunge",
+      "metric": "hip_angle",
+      "unit": "degrees",
+      "horizon_ms": 200,
+      "model": "regularized_acceleration",
+      "cases": 13,
+      "forecast_count": 6,
+      "availability_rate": 0.46153846153846156,
+      "abstention_rate": 0.5384615384615384,
+      "abstention_reasons": {
+        "ambiguous_movement_transition": 2,
+        "low_tracking_coverage": 1,
+        "excessive_timestamp_gap": 1,
+        "insufficient_observation_history": 2,
+        "anatomical_side_discontinuity": 1
+      },
+      "mae": 1.4043797430140887,
+      "rmse": 2.5367287569821095,
+      "signed_bias": 1.2091188668649206,
+      "paired_persistence_mae": 4.678333333333334,
+      "worse_than_persistence_cases": [
+        "future_plateau"
+      ],
+      "median_runtime_us": 7.5205,
+      "deterministic": true
+    },
+    {
+      "movement": "lunge",
+      "metric": "hip_angle",
+      "unit": "degrees",
+      "horizon_ms": 300,
+      "model": "selected",
+      "cases": 13,
+      "forecast_count": 6,
+      "availability_rate": 0.46153846153846156,
+      "abstention_rate": 0.5384615384615384,
+      "abstention_reasons": {
+        "ambiguous_movement_transition": 2,
+        "low_tracking_coverage": 1,
+        "excessive_timestamp_gap": 1,
+        "insufficient_observation_history": 2,
+        "anatomical_side_discontinuity": 1
+      },
+      "mae": 1.9756254243574933,
+      "rmse": 3.7370639059243564,
+      "signed_bias": 1.5895909838736155,
+      "paired_persistence_mae": 7.095,
+      "worse_than_persistence_cases": [
+        "future_plateau"
+      ],
+      "median_runtime_us": 7.375,
+      "deterministic": true
+    },
+    {
+      "movement": "lunge",
+      "metric": "hip_angle",
+      "unit": "degrees",
+      "horizon_ms": 300,
+      "model": "persistence",
+      "cases": 13,
+      "forecast_count": 6,
+      "availability_rate": 0.46153846153846156,
+      "abstention_rate": 0.5384615384615384,
+      "abstention_reasons": {
+        "ambiguous_movement_transition": 2,
+        "low_tracking_coverage": 1,
+        "excessive_timestamp_gap": 1,
+        "insufficient_observation_history": 2,
+        "anatomical_side_discontinuity": 1
+      },
+      "mae": 7.095,
+      "rmse": 9.242361711164522,
+      "signed_bias": -7.095,
+      "paired_persistence_mae": 7.095,
+      "worse_than_persistence_cases": [],
+      "median_runtime_us": 8.1665,
+      "deterministic": true
+    },
+    {
+      "movement": "lunge",
+      "metric": "hip_angle",
+      "unit": "degrees",
+      "horizon_ms": 300,
+      "model": "velocity",
+      "cases": 13,
+      "forecast_count": 6,
+      "availability_rate": 0.46153846153846156,
+      "abstention_rate": 0.5384615384615384,
+      "abstention_reasons": {
+        "ambiguous_movement_transition": 2,
+        "low_tracking_coverage": 1,
+        "excessive_timestamp_gap": 1,
+        "insufficient_observation_history": 2,
+        "anatomical_side_discontinuity": 1
+      },
+      "mae": 2.842884311620594,
+      "rmse": 4.249033876979185,
+      "signed_bias": 1.4101581106467667,
+      "paired_persistence_mae": 7.095,
+      "worse_than_persistence_cases": [
+        "future_plateau"
+      ],
+      "median_runtime_us": 7.292,
+      "deterministic": true
+    },
+    {
+      "movement": "lunge",
+      "metric": "hip_angle",
+      "unit": "degrees",
+      "horizon_ms": 300,
+      "model": "regularized_acceleration",
+      "cases": 13,
+      "forecast_count": 6,
+      "availability_rate": 0.46153846153846156,
+      "abstention_rate": 0.5384615384615384,
+      "abstention_reasons": {
+        "ambiguous_movement_transition": 2,
+        "low_tracking_coverage": 1,
+        "excessive_timestamp_gap": 1,
+        "insufficient_observation_history": 2,
+        "anatomical_side_discontinuity": 1
+      },
+      "mae": 2.22823556668391,
+      "rmse": 3.849766463085335,
+      "signed_bias": 1.8422011262000157,
+      "paired_persistence_mae": 7.095,
+      "worse_than_persistence_cases": [
+        "future_plateau"
+      ],
+      "median_runtime_us": 7.5,
+      "deterministic": true
+    },
+    {
+      "movement": "lunge",
+      "metric": "hip_angle",
+      "unit": "degrees",
+      "horizon_ms": 500,
+      "model": "selected",
+      "cases": 13,
+      "forecast_count": 6,
+      "availability_rate": 0.46153846153846156,
+      "abstention_rate": 0.5384615384615384,
+      "abstention_reasons": {
+        "ambiguous_movement_transition": 2,
+        "low_tracking_coverage": 1,
+        "excessive_timestamp_gap": 1,
+        "insufficient_observation_history": 2,
+        "anatomical_side_discontinuity": 1
+      },
+      "mae": 3.5266281512190596,
+      "rmse": 6.307862997115822,
+      "signed_bias": 2.572760329545472,
+      "paired_persistence_mae": 12.048333333333332,
+      "worse_than_persistence_cases": [
+        "future_plateau"
+      ],
+      "median_runtime_us": 7.646,
+      "deterministic": true
+    },
+    {
+      "movement": "lunge",
+      "metric": "hip_angle",
+      "unit": "degrees",
+      "horizon_ms": 500,
+      "model": "persistence",
+      "cases": 13,
+      "forecast_count": 6,
+      "availability_rate": 0.46153846153846156,
+      "abstention_rate": 0.5384615384615384,
+      "abstention_reasons": {
+        "ambiguous_movement_transition": 2,
+        "low_tracking_coverage": 1,
+        "excessive_timestamp_gap": 1,
+        "insufficient_observation_history": 2,
+        "anatomical_side_discontinuity": 1
+      },
+      "mae": 12.048333333333332,
+      "rmse": 16.273030346762912,
+      "signed_bias": -12.048333333333332,
+      "paired_persistence_mae": 12.048333333333332,
+      "worse_than_persistence_cases": [],
+      "median_runtime_us": 7.25,
+      "deterministic": true
+    },
+    {
+      "movement": "lunge",
+      "metric": "hip_angle",
+      "unit": "degrees",
+      "horizon_ms": 500,
+      "model": "velocity",
+      "cases": 13,
+      "forecast_count": 6,
+      "availability_rate": 0.46153846153846156,
+      "abstention_rate": 0.5384615384615384,
+      "abstention_reasons": {
+        "ambiguous_movement_transition": 2,
+        "low_tracking_coverage": 1,
+        "excessive_timestamp_gap": 1,
+        "insufficient_observation_history": 2,
+        "anatomical_side_discontinuity": 1
+      },
+      "mae": 5.681473852700989,
+      "rmse": 8.060482964179274,
+      "signed_bias": 2.126930184411274,
+      "paired_persistence_mae": 12.048333333333332,
+      "worse_than_persistence_cases": [
+        "future_plateau"
+      ],
+      "median_runtime_us": 7.354,
+      "deterministic": true
+    },
+    {
+      "movement": "lunge",
+      "metric": "hip_angle",
+      "unit": "degrees",
+      "horizon_ms": 500,
+      "model": "regularized_acceleration",
+      "cases": 13,
+      "forecast_count": 6,
+      "availability_rate": 0.46153846153846156,
+      "abstention_rate": 0.5384615384615384,
+      "abstention_reasons": {
+        "ambiguous_movement_transition": 2,
+        "low_tracking_coverage": 1,
+        "excessive_timestamp_gap": 1,
+        "insufficient_observation_history": 2,
+        "anatomical_side_discontinuity": 1
+      },
+      "mae": 4.154279118349116,
+      "rmse": 6.628154375779302,
+      "signed_bias": 3.2004112966754854,
+      "paired_persistence_mae": 12.048333333333332,
+      "worse_than_persistence_cases": [
+        "future_plateau"
+      ],
+      "median_runtime_us": 7.209,
+      "deterministic": true
+    },
+    {
+      "movement": "running",
+      "metric": "knee_flexion",
+      "unit": "degrees",
+      "horizon_ms": 200,
+      "model": "selected",
+      "cases": 13,
+      "forecast_count": 6,
+      "availability_rate": 0.46153846153846156,
+      "abstention_rate": 0.5384615384615384,
+      "abstention_reasons": {
+        "ambiguous_movement_transition": 2,
+        "low_tracking_coverage": 1,
+        "excessive_timestamp_gap": 1,
+        "insufficient_observation_history": 2,
+        "anatomical_side_discontinuity": 1
+      },
+      "mae": 1.2772997941136808,
+      "rmse": 2.4823266254748475,
+      "signed_bias": 1.0820389179645222,
+      "paired_persistence_mae": 4.678333333333334,
+      "worse_than_persistence_cases": [
+        "future_plateau"
+      ],
+      "median_runtime_us": 7.229,
+      "deterministic": true
+    },
+    {
+      "movement": "running",
+      "metric": "knee_flexion",
+      "unit": "degrees",
+      "horizon_ms": 200,
+      "model": "persistence",
+      "cases": 13,
+      "forecast_count": 6,
+      "availability_rate": 0.46153846153846156,
+      "abstention_rate": 0.5384615384615384,
+      "abstention_reasons": {
+        "ambiguous_movement_transition": 2,
+        "low_tracking_coverage": 1,
+        "excessive_timestamp_gap": 1,
+        "insufficient_observation_history": 2,
+        "anatomical_side_discontinuity": 1
+      },
+      "mae": 4.678333333333334,
+      "rmse": 6.002700781037371,
+      "signed_bias": -4.678333333333334,
+      "paired_persistence_mae": 4.678333333333334,
+      "worse_than_persistence_cases": [],
+      "median_runtime_us": 7.396,
+      "deterministic": true
+    },
+    {
+      "movement": "running",
+      "metric": "knee_flexion",
+      "unit": "degrees",
+      "horizon_ms": 200,
+      "model": "velocity",
+      "cases": 13,
+      "forecast_count": 6,
+      "availability_rate": 0.46153846153846156,
+      "abstention_rate": 0.5384615384615384,
+      "abstention_reasons": {
+        "ambiguous_movement_transition": 2,
+        "low_tracking_coverage": 1,
+        "excessive_timestamp_gap": 1,
+        "insufficient_observation_history": 2,
+        "anatomical_side_discontinuity": 1
+      },
+      "mae": 1.713589541080393,
+      "rmse": 2.6831106515145446,
+      "signed_bias": 0.9917720737645107,
+      "paired_persistence_mae": 4.678333333333334,
+      "worse_than_persistence_cases": [
+        "future_plateau"
+      ],
+      "median_runtime_us": 7.375,
+      "deterministic": true
+    },
+    {
+      "movement": "running",
+      "metric": "knee_flexion",
+      "unit": "degrees",
+      "horizon_ms": 200,
+      "model": "regularized_acceleration",
+      "cases": 13,
+      "forecast_count": 6,
+      "availability_rate": 0.46153846153846156,
+      "abstention_rate": 0.5384615384615384,
+      "abstention_reasons": {
+        "ambiguous_movement_transition": 2,
+        "low_tracking_coverage": 1,
+        "excessive_timestamp_gap": 1,
+        "insufficient_observation_history": 2,
+        "anatomical_side_discontinuity": 1
+      },
+      "mae": 1.4043797430140887,
+      "rmse": 2.5367287569821095,
+      "signed_bias": 1.2091188668649206,
+      "paired_persistence_mae": 4.678333333333334,
+      "worse_than_persistence_cases": [
+        "future_plateau"
+      ],
+      "median_runtime_us": 7.25,
+      "deterministic": true
+    },
+    {
+      "movement": "running",
+      "metric": "knee_flexion",
+      "unit": "degrees",
+      "horizon_ms": 300,
+      "model": "selected",
+      "cases": 13,
+      "forecast_count": 6,
+      "availability_rate": 0.46153846153846156,
+      "abstention_rate": 0.5384615384615384,
+      "abstention_reasons": {
+        "ambiguous_movement_transition": 2,
+        "low_tracking_coverage": 1,
+        "excessive_timestamp_gap": 1,
+        "insufficient_observation_history": 2,
+        "anatomical_side_discontinuity": 1
+      },
+      "mae": 1.9756254243574933,
+      "rmse": 3.7370639059243564,
+      "signed_bias": 1.5895909838736155,
+      "paired_persistence_mae": 7.095,
+      "worse_than_persistence_cases": [
+        "future_plateau"
+      ],
+      "median_runtime_us": 7.291,
+      "deterministic": true
+    },
+    {
+      "movement": "running",
+      "metric": "knee_flexion",
+      "unit": "degrees",
+      "horizon_ms": 300,
+      "model": "persistence",
+      "cases": 13,
+      "forecast_count": 6,
+      "availability_rate": 0.46153846153846156,
+      "abstention_rate": 0.5384615384615384,
+      "abstention_reasons": {
+        "ambiguous_movement_transition": 2,
+        "low_tracking_coverage": 1,
+        "excessive_timestamp_gap": 1,
+        "insufficient_observation_history": 2,
+        "anatomical_side_discontinuity": 1
+      },
+      "mae": 7.095,
+      "rmse": 9.242361711164522,
+      "signed_bias": -7.095,
+      "paired_persistence_mae": 7.095,
+      "worse_than_persistence_cases": [],
+      "median_runtime_us": 7.333,
+      "deterministic": true
+    },
+    {
+      "movement": "running",
+      "metric": "knee_flexion",
+      "unit": "degrees",
+      "horizon_ms": 300,
+      "model": "velocity",
+      "cases": 13,
+      "forecast_count": 6,
+      "availability_rate": 0.46153846153846156,
+      "abstention_rate": 0.5384615384615384,
+      "abstention_reasons": {
+        "ambiguous_movement_transition": 2,
+        "low_tracking_coverage": 1,
+        "excessive_timestamp_gap": 1,
+        "insufficient_observation_history": 2,
+        "anatomical_side_discontinuity": 1
+      },
+      "mae": 2.842884311620594,
+      "rmse": 4.249033876979185,
+      "signed_bias": 1.4101581106467667,
+      "paired_persistence_mae": 7.095,
+      "worse_than_persistence_cases": [
+        "future_plateau"
+      ],
+      "median_runtime_us": 7.312,
+      "deterministic": true
+    },
+    {
+      "movement": "running",
+      "metric": "knee_flexion",
+      "unit": "degrees",
+      "horizon_ms": 300,
+      "model": "regularized_acceleration",
+      "cases": 13,
+      "forecast_count": 6,
+      "availability_rate": 0.46153846153846156,
+      "abstention_rate": 0.5384615384615384,
+      "abstention_reasons": {
+        "ambiguous_movement_transition": 2,
+        "low_tracking_coverage": 1,
+        "excessive_timestamp_gap": 1,
+        "insufficient_observation_history": 2,
+        "anatomical_side_discontinuity": 1
+      },
+      "mae": 2.22823556668391,
+      "rmse": 3.849766463085335,
+      "signed_bias": 1.8422011262000157,
+      "paired_persistence_mae": 7.095,
+      "worse_than_persistence_cases": [
+        "future_plateau"
+      ],
+      "median_runtime_us": 7.4585,
+      "deterministic": true
+    },
+    {
+      "movement": "running",
+      "metric": "knee_flexion",
+      "unit": "degrees",
+      "horizon_ms": 500,
+      "model": "selected",
+      "cases": 13,
+      "forecast_count": 6,
+      "availability_rate": 0.46153846153846156,
+      "abstention_rate": 0.5384615384615384,
+      "abstention_reasons": {
+        "ambiguous_movement_transition": 2,
+        "low_tracking_coverage": 1,
+        "excessive_timestamp_gap": 1,
+        "insufficient_observation_history": 2,
+        "anatomical_side_discontinuity": 1
+      },
+      "mae": 3.5266281512190596,
+      "rmse": 6.307862997115822,
+      "signed_bias": 2.572760329545472,
+      "paired_persistence_mae": 12.048333333333332,
+      "worse_than_persistence_cases": [
+        "future_plateau"
+      ],
+      "median_runtime_us": 7.396,
+      "deterministic": true
+    },
+    {
+      "movement": "running",
+      "metric": "knee_flexion",
+      "unit": "degrees",
+      "horizon_ms": 500,
+      "model": "persistence",
+      "cases": 13,
+      "forecast_count": 6,
+      "availability_rate": 0.46153846153846156,
+      "abstention_rate": 0.5384615384615384,
+      "abstention_reasons": {
+        "ambiguous_movement_transition": 2,
+        "low_tracking_coverage": 1,
+        "excessive_timestamp_gap": 1,
+        "insufficient_observation_history": 2,
+        "anatomical_side_discontinuity": 1
+      },
+      "mae": 12.048333333333332,
+      "rmse": 16.273030346762912,
+      "signed_bias": -12.048333333333332,
+      "paired_persistence_mae": 12.048333333333332,
+      "worse_than_persistence_cases": [],
+      "median_runtime_us": 7.479,
+      "deterministic": true
+    },
+    {
+      "movement": "running",
+      "metric": "knee_flexion",
+      "unit": "degrees",
+      "horizon_ms": 500,
+      "model": "velocity",
+      "cases": 13,
+      "forecast_count": 6,
+      "availability_rate": 0.46153846153846156,
+      "abstention_rate": 0.5384615384615384,
+      "abstention_reasons": {
+        "ambiguous_movement_transition": 2,
+        "low_tracking_coverage": 1,
+        "excessive_timestamp_gap": 1,
+        "insufficient_observation_history": 2,
+        "anatomical_side_discontinuity": 1
+      },
+      "mae": 5.681473852700989,
+      "rmse": 8.060482964179274,
+      "signed_bias": 2.126930184411274,
+      "paired_persistence_mae": 12.048333333333332,
+      "worse_than_persistence_cases": [
+        "future_plateau"
+      ],
+      "median_runtime_us": 7.3125,
+      "deterministic": true
+    },
+    {
+      "movement": "running",
+      "metric": "knee_flexion",
+      "unit": "degrees",
+      "horizon_ms": 500,
+      "model": "regularized_acceleration",
+      "cases": 13,
+      "forecast_count": 6,
+      "availability_rate": 0.46153846153846156,
+      "abstention_rate": 0.5384615384615384,
+      "abstention_reasons": {
+        "ambiguous_movement_transition": 2,
+        "low_tracking_coverage": 1,
+        "excessive_timestamp_gap": 1,
+        "insufficient_observation_history": 2,
+        "anatomical_side_discontinuity": 1
+      },
+      "mae": 4.154279118349116,
+      "rmse": 6.628154375779302,
+      "signed_bias": 3.2004112966754854,
+      "paired_persistence_mae": 12.048333333333332,
+      "worse_than_persistence_cases": [
+        "future_plateau"
+      ],
+      "median_runtime_us": 7.292,
+      "deterministic": true
+    },
+    {
+      "movement": "jump",
+      "metric": "hip_image_y",
+      "unit": "image_heights",
+      "horizon_ms": 200,
+      "model": "selected",
+      "cases": 13,
+      "forecast_count": 5,
+      "availability_rate": 0.38461538461538464,
+      "abstention_rate": 0.6153846153846154,
+      "abstention_reasons": {
+        "ambiguous_movement_transition": 3,
+        "low_tracking_coverage": 1,
+        "excessive_timestamp_gap": 1,
+        "insufficient_observation_history": 2,
+        "anatomical_side_discontinuity": 1
+      },
+      "mae": 0.006970725498570118,
+      "rmse": 0.013507650110409499,
+      "signed_bias": 0.00579916024167515,
+      "paired_persistence_mae": 0.022279999999999987,
+      "worse_than_persistence_cases": [
+        "future_plateau"
+      ],
+      "median_runtime_us": 7.1665,
+      "deterministic": true
+    },
+    {
+      "movement": "jump",
+      "metric": "hip_image_y",
+      "unit": "image_heights",
+      "horizon_ms": 200,
+      "model": "persistence",
+      "cases": 13,
+      "forecast_count": 5,
+      "availability_rate": 0.38461538461538464,
+      "abstention_rate": 0.6153846153846154,
+      "abstention_reasons": {
+        "ambiguous_movement_transition": 3,
+        "low_tracking_coverage": 1,
+        "excessive_timestamp_gap": 1,
+        "insufficient_observation_history": 2,
+        "anatomical_side_discontinuity": 1
+      },
+      "mae": 0.022279999999999987,
+      "rmse": 0.0302217140480152,
+      "signed_bias": -0.022279999999999987,
+      "paired_persistence_mae": 0.022279999999999987,
+      "worse_than_persistence_cases": [],
+      "median_runtime_us": 7.083,
+      "deterministic": true
+    },
+    {
+      "movement": "jump",
+      "metric": "hip_image_y",
+      "unit": "image_heights",
+      "horizon_ms": 200,
+      "model": "velocity",
+      "cases": 13,
+      "forecast_count": 5,
+      "availability_rate": 0.38461538461538464,
+      "abstention_rate": 0.6153846153846154,
+      "abstention_reasons": {
+        "ambiguous_movement_transition": 3,
+        "low_tracking_coverage": 1,
+        "excessive_timestamp_gap": 1,
+        "insufficient_observation_history": 2,
+        "anatomical_side_discontinuity": 1
+      },
+      "mae": 0.009588463980370365,
+      "rmse": 0.014614059336376382,
+      "signed_bias": 0.005257559176475102,
+      "paired_persistence_mae": 0.022279999999999987,
+      "worse_than_persistence_cases": [
+        "future_plateau"
+      ],
+      "median_runtime_us": 7.2705,
+      "deterministic": true
+    },
+    {
+      "movement": "jump",
+      "metric": "hip_image_y",
+      "unit": "image_heights",
+      "horizon_ms": 200,
+      "model": "regularized_acceleration",
+      "cases": 13,
+      "forecast_count": 5,
+      "availability_rate": 0.38461538461538464,
+      "abstention_rate": 0.6153846153846154,
+      "abstention_reasons": {
+        "ambiguous_movement_transition": 3,
+        "low_tracking_coverage": 1,
+        "excessive_timestamp_gap": 1,
+        "insufficient_observation_history": 2,
+        "anatomical_side_discontinuity": 1
+      },
+      "mae": 0.006970725498570163,
+      "rmse": 0.013507650110409547,
+      "signed_bias": 0.005799160241675194,
+      "paired_persistence_mae": 0.022279999999999987,
+      "worse_than_persistence_cases": [
+        "future_plateau"
+      ],
+      "median_runtime_us": 7.375,
+      "deterministic": true
+    },
+    {
+      "movement": "jump",
+      "metric": "hip_image_y",
+      "unit": "image_heights",
+      "horizon_ms": 300,
+      "model": "selected",
+      "cases": 13,
+      "forecast_count": 5,
+      "availability_rate": 0.38461538461538464,
+      "abstention_rate": 0.6153846153846154,
+      "abstention_reasons": {
+        "ambiguous_movement_transition": 3,
+        "low_tracking_coverage": 1,
+        "excessive_timestamp_gap": 1,
+        "insufficient_observation_history": 2,
+        "anatomical_side_discontinuity": 1
+      },
+      "mae": 0.010919142646976998,
+      "rmse": 0.020361775973396026,
+      "signed_bias": 0.008602936004073736,
+      "paired_persistence_mae": 0.03378,
+      "worse_than_persistence_cases": [
+        "future_plateau"
+      ],
+      "median_runtime_us": 7.167,
+      "deterministic": true
+    },
+    {
+      "movement": "jump",
+      "metric": "hip_image_y",
+      "unit": "image_heights",
+      "horizon_ms": 300,
+      "model": "persistence",
+      "cases": 13,
+      "forecast_count": 5,
+      "availability_rate": 0.38461538461538464,
+      "abstention_rate": 0.6153846153846154,
+      "abstention_reasons": {
+        "ambiguous_movement_transition": 3,
+        "low_tracking_coverage": 1,
+        "excessive_timestamp_gap": 1,
+        "insufficient_observation_history": 2,
+        "anatomical_side_discontinuity": 1
+      },
+      "mae": 0.03378,
+      "rmse": 0.046651012850740976,
+      "signed_bias": -0.03378,
+      "paired_persistence_mae": 0.03378,
+      "worse_than_persistence_cases": [],
+      "median_runtime_us": 7.1455,
+      "deterministic": true
+    },
+    {
+      "movement": "jump",
+      "metric": "hip_image_y",
+      "unit": "image_heights",
+      "horizon_ms": 300,
+      "model": "velocity",
+      "cases": 13,
+      "forecast_count": 5,
+      "availability_rate": 0.38461538461538464,
+      "abstention_rate": 0.6153846153846154,
+      "abstention_reasons": {
+        "ambiguous_movement_transition": 3,
+        "low_tracking_coverage": 1,
+        "excessive_timestamp_gap": 1,
+        "insufficient_observation_history": 2,
+        "anatomical_side_discontinuity": 1
+      },
+      "mae": 0.016122695970555545,
+      "rmse": 0.02317889532124843,
+      "signed_bias": 0.007526338764712637,
+      "paired_persistence_mae": 0.03378,
+      "worse_than_persistence_cases": [
+        "future_plateau"
+      ],
+      "median_runtime_us": 7.167,
+      "deterministic": true
+    },
+    {
+      "movement": "jump",
+      "metric": "hip_image_y",
+      "unit": "image_heights",
+      "horizon_ms": 300,
+      "model": "regularized_acceleration",
+      "cases": 13,
+      "forecast_count": 5,
+      "availability_rate": 0.38461538461538464,
+      "abstention_rate": 0.6153846153846154,
+      "abstention_reasons": {
+        "ambiguous_movement_transition": 3,
+        "low_tracking_coverage": 1,
+        "excessive_timestamp_gap": 1,
+        "insufficient_observation_history": 2,
+        "anatomical_side_discontinuity": 1
+      },
+      "mae": 0.010919142646977076,
+      "rmse": 0.0203617759733961,
+      "signed_bias": 0.008602936004073813,
+      "paired_persistence_mae": 0.03378,
+      "worse_than_persistence_cases": [
+        "future_plateau"
+      ],
+      "median_runtime_us": 7.166,
+      "deterministic": true
+    },
+    {
+      "movement": "jump",
+      "metric": "hip_image_y",
+      "unit": "image_heights",
+      "horizon_ms": 500,
+      "model": "selected",
+      "cases": 13,
+      "forecast_count": 5,
+      "availability_rate": 0.38461538461538464,
+      "abstention_rate": 0.6153846153846154,
+      "abstention_reasons": {
+        "ambiguous_movement_transition": 3,
+        "low_tracking_coverage": 1,
+        "excessive_timestamp_gap": 1,
+        "insufficient_observation_history": 2,
+        "anatomical_side_discontinuity": 1
+      },
+      "mae": 0.019742085742034433,
+      "rmse": 0.034403850655499425,
+      "signed_bias": 0.01401887881199292,
+      "paired_persistence_mae": 0.057499999999999975,
+      "worse_than_persistence_cases": [
+        "future_plateau"
+      ],
+      "median_runtime_us": 7.125,
+      "deterministic": true
+    },
+    {
+      "movement": "jump",
+      "metric": "hip_image_y",
+      "unit": "image_heights",
+      "horizon_ms": 500,
+      "model": "persistence",
+      "cases": 13,
+      "forecast_count": 5,
+      "availability_rate": 0.38461538461538464,
+      "abstention_rate": 0.6153846153846154,
+      "abstention_reasons": {
+        "ambiguous_movement_transition": 3,
+        "low_tracking_coverage": 1,
+        "excessive_timestamp_gap": 1,
+        "insufficient_observation_history": 2,
+        "anatomical_side_discontinuity": 1
+      },
+      "mae": 0.057499999999999975,
+      "rmse": 0.08276850246319548,
+      "signed_bias": -0.057499999999999975,
+      "paired_persistence_mae": 0.057499999999999975,
+      "worse_than_persistence_cases": [],
+      "median_runtime_us": 7.229,
+      "deterministic": true
+    },
+    {
+      "movement": "jump",
+      "metric": "hip_image_y",
+      "unit": "image_heights",
+      "horizon_ms": 500,
+      "model": "velocity",
+      "cases": 13,
+      "forecast_count": 5,
+      "availability_rate": 0.38461538461538464,
+      "abstention_rate": 0.6153846153846154,
+      "abstention_reasons": {
+        "ambiguous_movement_transition": 3,
+        "low_tracking_coverage": 1,
+        "excessive_timestamp_gap": 1,
+        "insufficient_observation_history": 2,
+        "anatomical_side_discontinuity": 1
+      },
+      "mae": 0.032671159950925885,
+      "rmse": 0.044035127349527955,
+      "signed_bias": 0.011343897941187753,
+      "paired_persistence_mae": 0.057499999999999975,
+      "worse_than_persistence_cases": [
+        "future_plateau"
+      ],
+      "median_runtime_us": 7.167,
+      "deterministic": true
+    },
+    {
+      "movement": "jump",
+      "metric": "hip_image_y",
+      "unit": "image_heights",
+      "horizon_ms": 500,
+      "model": "regularized_acceleration",
+      "cases": 13,
+      "forecast_count": 5,
+      "availability_rate": 0.38461538461538464,
+      "abstention_rate": 0.6153846153846154,
+      "abstention_reasons": {
+        "ambiguous_movement_transition": 3,
+        "low_tracking_coverage": 1,
+        "excessive_timestamp_gap": 1,
+        "insufficient_observation_history": 2,
+        "anatomical_side_discontinuity": 1
+      },
+      "mae": 0.01974208574203463,
+      "rmse": 0.03440385065549962,
+      "signed_bias": 0.014018878811993119,
+      "paired_persistence_mae": 0.057499999999999975,
+      "worse_than_persistence_cases": [
+        "future_plateau"
+      ],
+      "median_runtime_us": 7.084,
+      "deterministic": true
+    },
+    {
+      "movement": "deadlift",
+      "metric": "trunk_inclination",
+      "unit": "degrees",
+      "horizon_ms": 200,
+      "model": "selected",
+      "cases": 13,
+      "forecast_count": 6,
+      "availability_rate": 0.46153846153846156,
+      "abstention_rate": 0.5384615384615384,
+      "abstention_reasons": {
+        "ambiguous_movement_transition": 2,
+        "low_tracking_coverage": 1,
+        "excessive_timestamp_gap": 1,
+        "insufficient_observation_history": 2,
+        "anatomical_side_discontinuity": 1
+      },
+      "mae": 1.2772997941136808,
+      "rmse": 2.4823266254748475,
+      "signed_bias": 1.0820389179645222,
+      "paired_persistence_mae": 4.678333333333334,
+      "worse_than_persistence_cases": [
+        "future_plateau"
+      ],
+      "median_runtime_us": 7.375,
+      "deterministic": true
+    },
+    {
+      "movement": "deadlift",
+      "metric": "trunk_inclination",
+      "unit": "degrees",
+      "horizon_ms": 200,
+      "model": "persistence",
+      "cases": 13,
+      "forecast_count": 6,
+      "availability_rate": 0.46153846153846156,
+      "abstention_rate": 0.5384615384615384,
+      "abstention_reasons": {
+        "ambiguous_movement_transition": 2,
+        "low_tracking_coverage": 1,
+        "excessive_timestamp_gap": 1,
+        "insufficient_observation_history": 2,
+        "anatomical_side_discontinuity": 1
+      },
+      "mae": 4.678333333333334,
+      "rmse": 6.002700781037371,
+      "signed_bias": -4.678333333333334,
+      "paired_persistence_mae": 4.678333333333334,
+      "worse_than_persistence_cases": [],
+      "median_runtime_us": 7.4585,
+      "deterministic": true
+    },
+    {
+      "movement": "deadlift",
+      "metric": "trunk_inclination",
+      "unit": "degrees",
+      "horizon_ms": 200,
+      "model": "velocity",
+      "cases": 13,
+      "forecast_count": 6,
+      "availability_rate": 0.46153846153846156,
+      "abstention_rate": 0.5384615384615384,
+      "abstention_reasons": {
+        "ambiguous_movement_transition": 2,
+        "low_tracking_coverage": 1,
+        "excessive_timestamp_gap": 1,
+        "insufficient_observation_history": 2,
+        "anatomical_side_discontinuity": 1
+      },
+      "mae": 1.713589541080393,
+      "rmse": 2.6831106515145446,
+      "signed_bias": 0.9917720737645107,
+      "paired_persistence_mae": 4.678333333333334,
+      "worse_than_persistence_cases": [
+        "future_plateau"
+      ],
+      "median_runtime_us": 7.2915,
+      "deterministic": true
+    },
+    {
+      "movement": "deadlift",
+      "metric": "trunk_inclination",
+      "unit": "degrees",
+      "horizon_ms": 200,
+      "model": "regularized_acceleration",
+      "cases": 13,
+      "forecast_count": 6,
+      "availability_rate": 0.46153846153846156,
+      "abstention_rate": 0.5384615384615384,
+      "abstention_reasons": {
+        "ambiguous_movement_transition": 2,
+        "low_tracking_coverage": 1,
+        "excessive_timestamp_gap": 1,
+        "insufficient_observation_history": 2,
+        "anatomical_side_discontinuity": 1
+      },
+      "mae": 1.4043797430140887,
+      "rmse": 2.5367287569821095,
+      "signed_bias": 1.2091188668649206,
+      "paired_persistence_mae": 4.678333333333334,
+      "worse_than_persistence_cases": [
+        "future_plateau"
+      ],
+      "median_runtime_us": 7.375,
+      "deterministic": true
+    },
+    {
+      "movement": "deadlift",
+      "metric": "trunk_inclination",
+      "unit": "degrees",
+      "horizon_ms": 300,
+      "model": "selected",
+      "cases": 13,
+      "forecast_count": 6,
+      "availability_rate": 0.46153846153846156,
+      "abstention_rate": 0.5384615384615384,
+      "abstention_reasons": {
+        "ambiguous_movement_transition": 2,
+        "low_tracking_coverage": 1,
+        "excessive_timestamp_gap": 1,
+        "insufficient_observation_history": 2,
+        "anatomical_side_discontinuity": 1
+      },
+      "mae": 1.9756254243574933,
+      "rmse": 3.7370639059243564,
+      "signed_bias": 1.5895909838736155,
+      "paired_persistence_mae": 7.095,
+      "worse_than_persistence_cases": [
+        "future_plateau"
+      ],
+      "median_runtime_us": 7.375,
+      "deterministic": true
+    },
+    {
+      "movement": "deadlift",
+      "metric": "trunk_inclination",
+      "unit": "degrees",
+      "horizon_ms": 300,
+      "model": "persistence",
+      "cases": 13,
+      "forecast_count": 6,
+      "availability_rate": 0.46153846153846156,
+      "abstention_rate": 0.5384615384615384,
+      "abstention_reasons": {
+        "ambiguous_movement_transition": 2,
+        "low_tracking_coverage": 1,
+        "excessive_timestamp_gap": 1,
+        "insufficient_observation_history": 2,
+        "anatomical_side_discontinuity": 1
+      },
+      "mae": 7.095,
+      "rmse": 9.242361711164522,
+      "signed_bias": -7.095,
+      "paired_persistence_mae": 7.095,
+      "worse_than_persistence_cases": [],
+      "median_runtime_us": 8.271,
+      "deterministic": true
+    },
+    {
+      "movement": "deadlift",
+      "metric": "trunk_inclination",
+      "unit": "degrees",
+      "horizon_ms": 300,
+      "model": "velocity",
+      "cases": 13,
+      "forecast_count": 6,
+      "availability_rate": 0.46153846153846156,
+      "abstention_rate": 0.5384615384615384,
+      "abstention_reasons": {
+        "ambiguous_movement_transition": 2,
+        "low_tracking_coverage": 1,
+        "excessive_timestamp_gap": 1,
+        "insufficient_observation_history": 2,
+        "anatomical_side_discontinuity": 1
+      },
+      "mae": 2.842884311620594,
+      "rmse": 4.249033876979185,
+      "signed_bias": 1.4101581106467667,
+      "paired_persistence_mae": 7.095,
+      "worse_than_persistence_cases": [
+        "future_plateau"
+      ],
+      "median_runtime_us": 7.417,
+      "deterministic": true
+    },
+    {
+      "movement": "deadlift",
+      "metric": "trunk_inclination",
+      "unit": "degrees",
+      "horizon_ms": 300,
+      "model": "regularized_acceleration",
+      "cases": 13,
+      "forecast_count": 6,
+      "availability_rate": 0.46153846153846156,
+      "abstention_rate": 0.5384615384615384,
+      "abstention_reasons": {
+        "ambiguous_movement_transition": 2,
+        "low_tracking_coverage": 1,
+        "excessive_timestamp_gap": 1,
+        "insufficient_observation_history": 2,
+        "anatomical_side_discontinuity": 1
+      },
+      "mae": 2.22823556668391,
+      "rmse": 3.849766463085335,
+      "signed_bias": 1.8422011262000157,
+      "paired_persistence_mae": 7.095,
+      "worse_than_persistence_cases": [
+        "future_plateau"
+      ],
+      "median_runtime_us": 7.375,
+      "deterministic": true
+    },
+    {
+      "movement": "deadlift",
+      "metric": "trunk_inclination",
+      "unit": "degrees",
+      "horizon_ms": 500,
+      "model": "selected",
+      "cases": 13,
+      "forecast_count": 6,
+      "availability_rate": 0.46153846153846156,
+      "abstention_rate": 0.5384615384615384,
+      "abstention_reasons": {
+        "ambiguous_movement_transition": 2,
+        "low_tracking_coverage": 1,
+        "excessive_timestamp_gap": 1,
+        "insufficient_observation_history": 2,
+        "anatomical_side_discontinuity": 1
+      },
+      "mae": 3.5266281512190596,
+      "rmse": 6.307862997115822,
+      "signed_bias": 2.572760329545472,
+      "paired_persistence_mae": 12.048333333333332,
+      "worse_than_persistence_cases": [
+        "future_plateau"
+      ],
+      "median_runtime_us": 7.333,
+      "deterministic": true
+    },
+    {
+      "movement": "deadlift",
+      "metric": "trunk_inclination",
+      "unit": "degrees",
+      "horizon_ms": 500,
+      "model": "persistence",
+      "cases": 13,
+      "forecast_count": 6,
+      "availability_rate": 0.46153846153846156,
+      "abstention_rate": 0.5384615384615384,
+      "abstention_reasons": {
+        "ambiguous_movement_transition": 2,
+        "low_tracking_coverage": 1,
+        "excessive_timestamp_gap": 1,
+        "insufficient_observation_history": 2,
+        "anatomical_side_discontinuity": 1
+      },
+      "mae": 12.048333333333332,
+      "rmse": 16.273030346762912,
+      "signed_bias": -12.048333333333332,
+      "paired_persistence_mae": 12.048333333333332,
+      "worse_than_persistence_cases": [],
+      "median_runtime_us": 7.2705,
+      "deterministic": true
+    },
+    {
+      "movement": "deadlift",
+      "metric": "trunk_inclination",
+      "unit": "degrees",
+      "horizon_ms": 500,
+      "model": "velocity",
+      "cases": 13,
+      "forecast_count": 6,
+      "availability_rate": 0.46153846153846156,
+      "abstention_rate": 0.5384615384615384,
+      "abstention_reasons": {
+        "ambiguous_movement_transition": 2,
+        "low_tracking_coverage": 1,
+        "excessive_timestamp_gap": 1,
+        "insufficient_observation_history": 2,
+        "anatomical_side_discontinuity": 1
+      },
+      "mae": 5.681473852700989,
+      "rmse": 8.060482964179274,
+      "signed_bias": 2.126930184411274,
+      "paired_persistence_mae": 12.048333333333332,
+      "worse_than_persistence_cases": [
+        "future_plateau"
+      ],
+      "median_runtime_us": 8.271,
+      "deterministic": true
+    },
+    {
+      "movement": "deadlift",
+      "metric": "trunk_inclination",
+      "unit": "degrees",
+      "horizon_ms": 500,
+      "model": "regularized_acceleration",
+      "cases": 13,
+      "forecast_count": 6,
+      "availability_rate": 0.46153846153846156,
+      "abstention_rate": 0.5384615384615384,
+      "abstention_reasons": {
+        "ambiguous_movement_transition": 2,
+        "low_tracking_coverage": 1,
+        "excessive_timestamp_gap": 1,
+        "insufficient_observation_history": 2,
+        "anatomical_side_discontinuity": 1
+      },
+      "mae": 4.154279118349116,
+      "rmse": 6.628154375779302,
+      "signed_bias": 3.2004112966754854,
+      "paired_persistence_mae": 12.048333333333332,
+      "worse_than_persistence_cases": [
+        "future_plateau"
+      ],
+      "median_runtime_us": 7.334,
+      "deterministic": true
+    }
+  ]
+}
