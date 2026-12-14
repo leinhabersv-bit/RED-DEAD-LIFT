@@ -109,3 +109,14 @@ def definition_for(protocol: str, metric: Measurement) -> MeasurementDefinition:
     if definition is None or definition.unit != metric.unit:
         raise ValueError(f"Unregistered measurement or incompatible unit: {protocol}/{metric.name}")
     return definition
+
+
+PHASE_DERIVED_MEASUREMENTS = MappingProxyType({
+    (SQUAT, "repetition_duration"): MeasurementDefinition(
+        "repetition_duration", "Observed setup-to-completion squat duration", "milliseconds",
+        "squat", SQUAT, "side", ("hip", "knee", "ankle"),
+        "Completed squat with ordered setup and completion anchors",
+        "Same protocol, view, side and analyzer/model versions with comparable capture conditions",
+        "Elapsed time between sampled anchors; no physical or clinical interpretation",
+    ),
+})
