@@ -109,3 +109,21 @@
   .p3-root .p4-dossier .p4-metrics > div { display:flex; align-items:center; justify-content:space-between; gap:8px; }
   .p3-root .p4-dossier .p4-metrics dd { margin:0; text-align:right; }
 }
+.p3-root .phase-review { margin-top:16px; border-top:1px solid #835336; padding-block:14px; max-width:670px; }
+.p3-root .phase-review header { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+.p3-root .phase-review header span { color:#ffcb91; }
+.p3-root .phase-review select { margin-left:auto; color:#291e18; background:#fff3df; border-radius:6px; min-height:44px; padding:6px; }
+.p3-root .phase-review p { font-size:.88rem; margin:6px 0 12px; }
+.p3-root .phase-steps { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:clamp(3px,1vw,10px); }
+.p3-root .phase-steps button {
+  padding:10px 1px; display:grid; gap:4px; cursor:pointer; color:#ffedd4;
+  background:#37271d; border:1px solid #865838; border-radius:8px;
+  font:600 clamp(.72rem,2.9vw,.95rem)/1.3 var(--rdl-body);
+}
+.p3-root .phase-steps strong { font-size:clamp(1rem,4vw,1.5rem); color:#ffca86; }
+.p3-root .phase-steps button:is(:focus-visible,:hover) { background:#791f17; border-color:#ffca86; }
+.p3-root .frame-links { max-width:650px; margin-bottom:10px; }
+.p3-root .frame-links summary { cursor:pointer; padding:12px 0; color:#ffd7a4; }
+.p3-root .frame-links > div { display:grid; grid-template-columns:1fr 1fr; gap:6px; padding-block:8px; border-top:1px solid #674831; }
+.p3-root .frame-links strong { grid-column:1/-1; }
+.p3-root .frame-links .p3-btn { padding:8px; min-height:44px; }

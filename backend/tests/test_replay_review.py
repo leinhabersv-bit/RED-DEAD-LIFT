@@ -128,3 +128,34 @@ def test_replay_measure_preserves_exact_timestamp_error():
             response = client.post("/api/replay/measure", json=request)
             assert response.status_code == 422
             assert response.json() == {"detail": "Use increasing timestamps spanning at least one second."}
+
+
+def test_squat_phase_review_rejects_other_protocols_and_withholds_unstable_capture():
+    _, body = golden_squat_body()
+    with TestClient(app) as client:
+        for change in ({"view": "front"}, {"movement": "jump"}, {"score": 100}):
+            assert client.post("/api/replay/squat", json={**body, **change}).status_code == 422
+        body["samples"][5]["aspect"] = 1.2
+        response = client.post("/api/replay/squat", json=body)
+        assert response.json()["reason"] == "unstable_aspect"
+        assert response.json()["cycles"] == response.json()["repetition_timestamps_ms"] == []
+
+
+def test_squat_phase_review_returns_only_observed_phase_times():
+    from math import cos, radians, sin
+
+    _, body = golden_squat_body()
+    angles = [165, 165, 165, 140, 125, 100, 95, 100, 120, 140, 165, 165, 165]
+    from copy import deepcopy
+    body["samples"].append(deepcopy(body["samples"][-1]))
+    for i, (frame, angle) in enumerate(zip(body["samples"], angles)):
+        frame["timestamp_ms"] = i * 100
+        frame["joints"]["left_ankle"].update(
+            x=0.5 + 0.18 * sin(radians(angle)) / 1.6, y=0.5 - 0.18 * cos(radians(angle)))
+    with TestClient(app) as client:
+        response = client.post("/api/replay/squat", json=body)
+    assert response.headers["cache-control"] == "no-store"
+    data = response.json()
+    assert data["reason"] is None and data["side"] == "left"
+    assert data["cycles"] == [dict(setup_ms=0, descent_ms=300, bottom_ms=500, ascent_ms=800, completion_ms=1000)]
+    assert data["repetition_timestamps_ms"] == [1000]

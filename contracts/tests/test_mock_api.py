@@ -20,6 +20,7 @@ ROUTES = [(method, path, op) for path, methods in SPEC["paths"].items() for meth
 REQUESTS = {
     "putProfile": "profiles/athlete_update",
     "measureReplay": "http/measure_request",
+    "measureSquatReplay": "http/squat_request",
     "reviewReplay": "http/review_request",
     "recordInjury": "profiles/injury_request",
     "recordPain": "profiles/current_pain_request",

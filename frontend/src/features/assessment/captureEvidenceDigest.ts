@@ -28,7 +28,9 @@ export function captureEvidenceDigest(result: CompletedAssessment) {
     return [{...spec,minimum:Math.min(...values),maximum:Math.max(...values),samples:values.length}];
   }) : [];
   const squat = ordered && result.movement==='squat' && result.view==='side';
-  const reps = squat && validRepetitionBoundaries(result.measurements) && metrics.some(m=>m.key==='left_knee_degrees'||m.key==='right_knee_degrees') ?
+  const phases = squat && 'cycles' in result.measurements ? result.measurements : null;
+  const withheld = phases?.reason && !['no_squat_detected','incomplete_squat'].includes(phases.reason);
+  const reps = squat && !withheld && validRepetitionBoundaries(result.measurements) && metrics.some(m=>m.key==='left_knee_degrees'||m.key==='right_knee_degrees') ?
     result.measurements.repetition_timestamps_ms.length : null;
   const cycles: {side:KneeSide;reps:(RepObservation|null)[]}[] = squat ?
     (['left','right'] as const).map(side=>({side,reps:squatObservations(result.measurements,side)})) : [];
@@ -36,7 +38,7 @@ export function captureEvidenceDigest(result: CompletedAssessment) {
     movement:result.movement, name:movementNames[result.movement], view:result.view,
     durationMs, sampleCount:ordered?samples.length:0,
     acceptedPct:captureQualityPercent(result.captureQuality.observed,result.captureQuality.accepted),
-    metrics,reps,cycles,review:formReview(result,reps),
+    metrics,reps,cycles,phases:phases?.cycles ?? [],review:formReview(result,reps),
   };
 }
 export type CaptureEvidenceDigest = ReturnType<typeof captureEvidenceDigest>;
@@ -46,7 +48,7 @@ export function spokenCaptureEvidence(d:CaptureEvidenceDigest,language:'en'|'es'
   const spanish=language==='es';
   const text=[spanish?`Registro temporal de ${d.name.es.toLowerCase()}.`:`Temporary ${d.name.en.toLowerCase()} replay.`];
   if(d.acceptedPct!==null)text.push(spanish?`Se aceptó el ${d.acceptedPct} por ciento de los fotogramas observados.`:`${d.acceptedPct} percent of observed frames were accepted.`);
-  if(d.reps!==null)text.push(spanish?`El servidor detectó ${d.reps} repeticiones de sentadilla.`:`The server detected ${d.reps} squat repetitions.`);
+  if(d.reps!==null)text.push(spanish?`El servidor detectó ${d.reps} ${d.reps===1?'repetición':'repeticiones'} de sentadilla.`:`The server detected ${d.reps} squat ${d.reps===1?'repetition':'repetitions'}.`);
   for(const m of d.metrics){
     const unit=spanish?(m.unit==='°'?'grados':m.key==='hip_height_pct'?'por ciento de la altura de la imagen':'por ciento del ancho de la imagen'):(m.unit==='°'?'degrees':m.unit.replace('%','percent'));
     text.push(spanish?`${m.es}: de ${format(m.minimum)} a ${format(m.maximum)} ${unit}.`:`${m.en}: ${format(m.minimum)} to ${format(m.maximum)} ${unit}.`);
@@ -66,6 +68,7 @@ export function printableCaptureEvidence(d:CaptureEvidenceDigest) {
 <p class="label"><strong>Temporary local replay.</strong> Based on server-calculated 2D measurements; not a trusted account assessment or a medical report. No score or injury prediction is supplied.</p>
 <dl><div><dt>Retained measurement samples</dt><dd>${d.sampleCount}</dd></div><div><dt>Accepted tracking</dt><dd>${d.acceptedPct===null?'Unavailable':d.acceptedPct+'%'}</dd></div><div><dt>Measurement duration</dt><dd>${d.durationMs===null?'Unavailable':esc((d.durationMs/1000).toFixed(2))+' s'}</dd></div><div><dt>Server-detected squat repetitions</dt><dd>${d.reps===null?'Not available':d.reps}</dd></div></dl>
 <h2>${esc(d.review.title)}</h2><p>${esc(d.review.detail)}</p>
+${d.phases.length ? `<h2>Squat phases</h2><ol>${d.phases.map(rep => `<li>Start ${esc(rep.setup_ms)} ms · Down ${esc(rep.descent_ms)} ms · Bottom ${esc(rep.bottom_ms)} ms · Up ${esc(rep.ascent_ms)} ms · Stand ${esc(rep.completion_ms)} ms</li>`).join('')}</ol>` : ''}
 <h2>Projected measurements</h2>${metricRows?`<table><thead><tr><th>Measurement</th><th>Observed range</th><th>Samples</th></tr></thead><tbody>${metricRows}</tbody></table>`:'<p>No sufficient measured range available.</p>'}
 ${cycleRows?`<h2>Repetition evidence</h2><table><thead><tr><th>Knee / rep</th><th>Minimum</th><th>Bottom timestamp</th><th>Observed cycle</th></tr></thead><tbody>${cycleRows}</tbody></table>`:''}
 <h2>Interpretation limits</h2><p>Measurements depend on camera angle, framing and visible joints. Tracking acceptance is not an accuracy or safety score. Changes in angle or cycle duration do not prove fatigue, unsafe movement or recovery. Missing evidence is not estimated. Stop if discomfort occurs and seek appropriate professional review.</p>

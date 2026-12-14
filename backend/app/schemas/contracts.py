@@ -932,3 +932,19 @@ class ReplayMeasureRequest(WireModel):
 class ReplayMeasureResult(WireModel):
     samples: Annotated[list[ReplaySample], Field(min_length=12, max_length=240)]
     repetition_timestamps_ms: Annotated[list[Annotated[JsonInteger, Field(ge=0, le=30000)]], Field(max_length=240)]
+
+
+class SquatCycle(WireModel):
+    setup_ms: Annotated[JsonInteger, Field(ge=0, le=30000)]
+    descent_ms: Annotated[JsonInteger, Field(ge=0, le=30000)]
+    bottom_ms: Annotated[JsonInteger, Field(ge=0, le=30000)]
+    ascent_ms: Annotated[JsonInteger, Field(ge=0, le=30000)]
+    completion_ms: Annotated[JsonInteger, Field(ge=0, le=30000)]
+
+
+class SquatReplay(WireModel):
+    samples: Annotated[list[ReplaySample], Field(min_length=12, max_length=240)]
+    repetition_timestamps_ms: Annotated[list[Annotated[JsonInteger, Field(ge=0, le=30000)]], Field(max_length=240)]
+    cycles: Annotated[list[SquatCycle], Field(max_length=240)]
+    side: Literal['left', 'right'] | None
+    reason: Literal['insufficient_observable_joints', 'excessive_tracking_loss', 'unstable_aspect', 'no_squat_detected', 'incomplete_squat', 'unreliable_phase_evidence'] | None

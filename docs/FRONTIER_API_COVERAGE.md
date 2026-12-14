@@ -1,26 +1,34 @@
 # Frontier frontend and FastAPI coverage
 
-Reviewed 2026-12-12 against main at 03c0a09 and PR 47 at 9d2f456. The deployment entry point is `api.index:app`. Personalization routes are available when Supabase access is configured. The account status endpoint reports configuration only. It cannot confirm database migrations, grants or provider readiness.
+Reviewed 2026-12-14 with P1 b64aac8, Frontier 6107f7a and P2 8cb4a8e. The deployment entry point is `api.index:app`. Personalization routes are available when Supabase access is configured. The account status endpoint reports configuration only. It cannot confirm database migrations, grants or provider readiness.
 
 ## Route inventory
 
 | Routes under /api | Website behavior | Boundary |
 | --- | --- | --- |
 | GET info, account/status | Home exercise catalog and account availability | A missing account configuration still allows the public camera assessment. |
+| POST replay/squat | Unloaded side squat, five phase buttons per completed cycle and printable timestamps | Stateless P1 squat kernel, same six joints as public replay. Returns an explicit reason when phases are withheld. Never writes trusted evidence. |
 | POST replay/measure, replay/review | Camera analysis and replay quality | Six lower-body joints go to the server. A failed measurement keeps the capture for retry. Video remains local. |
 | GET, POST and PATCH profile | Account editor and onboarding | Saved profile values prefill the form. Saving updates the onboarding draft and clears previous camera consent. Profile edits preserve saved fitness goals. |
 | GET and POST injury-history, PATCH injury-history/{id} | Account history and optional onboarding save | Existing injuries can be updated for recovery and professional clearance. A change invalidates the displayed account decision. |
 | GET and POST pain | Symptom check-in, history, optional onboarding save | Detailed writes require an explicit choice. Check saved history after an uncertain write. A camera discomfort stop sends a safety check without inventing symptom values. |
 | POST safety/check, screening/generate | Local stop first, signed-in screening and exercise selection | A second decision can narrow permission. Locked exercises show the reason sent by the server. |
-| GET progress, GET alerts, GET pain/trends | Progress, symptoms, alerts, chart and comparison | The general view consumes the alert and trend objects inside one progress response. Standalone reads would duplicate that snapshot. A user-selected comparison supplies movement and two session IDs. Missing measurements remain gaps. |
+| GET progress, GET alerts, GET pain/trends | Progress, symptoms, alerts, chart and comparison | Refresh compares standalone alert and trend reads with the progress snapshot. Verified holds propagate to coaching, audio and comparison. A user-selected comparison supplies movement and two session IDs. Missing measurements remain gaps. |
 | POST progress, alerts/{id}/acknowledge | Self-reported practice and alert acknowledgement | Acknowledging an alert does not clear a safety hold. Practice is separate from measured performance. |
 | GET report/{id}/pdf | Saved session reports | Uses the server report ID. GET report/{id} is deprecated and expects a session ID. A temporary capture cannot supply either one. |
 | POST coach/session, coach/recommend | Account check and replay coaching | The recommendation response includes explanations. The UI uses practice_name, observation, focus and reason. A restricted decision, different movement, unknown source or mock response cannot supply practice cards. |
 | POST voice/speak, voice/chat | Opt-in audio, text and chat | Follow-ups send conversation_id. Browser speech and provider audio have distinct availability. Live provider execution requires configured credentials. |
-| POST coach/explain, recommendations | Combined in the coach/recommend response | The website uses the combined route to avoid issuing redundant inference requests. |
+| POST coach/explain, recommendations | Separate explanation and practice controls | Signed-in only and subject to the current safety decision and verified evidence. |
 | POST assessment/complete, plan/generate | **Missing trusted capture producer** | No end-to-end save or plan from current camera replay. See below. |
 
 The FastAPI root and /health are operational endpoints. The website serves its own homepage at /. The planned movement/analyze, movement/predict and integrations/status paths in the shared draft client are absent from this FastAPI app. They cannot substitute for actual server measurements.
+
+## P1 and P2 boundaries
+
+- The live side squat uses the five time anchors from the P1 kernel. The bottom anchor marks entry into the bottom phase. The smallest knee angle can occur later. A tracked frame percentage measures visibility only.
+- Running, lunge, unloaded hinge and jump expose projected angles or image-space metrics with low/high replay links. P1’s corresponding offline analyzers require synthetic side-view protocols. The camera does not issue stride, landing force or back-position scores.
+- BIO-TWIN, BIO-MEMORY, ASYM-X, CHAIN-X, CROSS-MOTION, FATIGUE-SENSE, PRECOG, SAMIE, RISK-MAP, EXPLAIN-X, WHAT-IF and REPAIR remain offline. The private objects have no live observation source or authorized read contract. See [P1 intelligence handoff](P1_P2_P4_INTELLIGENCE_HANDOFF.md).
+- P2 R4 adds SQL and Python for consent, issue, stop, cancellation, revocation and publication. Its authority explicitly requires synthetic mode and fixture provenance. The proposed router stays unmounted for real cameras. Applying migrations alone cannot change that. See [P2 handoff](P2_ASSESSMENT_AUTHORITY_HANDOFF.md).
 
 ## Outstanding integration dependencies
 

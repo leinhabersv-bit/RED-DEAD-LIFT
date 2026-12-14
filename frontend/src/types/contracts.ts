@@ -874,3 +874,19 @@ export interface ReplayMeasureResult {
     samples: Array<ReplaySample>;
     repetition_timestamps_ms: Array<number>;
 }
+
+export interface SquatCycle {
+    setup_ms: number;
+    descent_ms: number;
+    bottom_ms: number;
+    ascent_ms: number;
+    completion_ms: number;
+}
+
+export interface SquatReplay {
+    samples: Array<ReplaySample>;
+    repetition_timestamps_ms: Array<number>;
+    cycles: Array<SquatCycle>;
+    side: "left" | "right" | null;
+    reason: "insufficient_observable_joints" | "excessive_tracking_loss" | "unstable_aspect" | "no_squat_detected" | "incomplete_squat" | "unreliable_phase_evidence" | null;
+}

@@ -19,6 +19,7 @@ export function TrustedAssessmentPanel({
   onReceipt,
   onHold,
   held,
+  forecastAvailable = false,
 }: {
   reference?: TrustedGuidanceReference | null;
   movement: Movement;
@@ -27,6 +28,7 @@ export function TrustedAssessmentPanel({
   onReceipt: (receipt: TrustedReceipt) => void;
   onHold: () => void;
   held: boolean;
+  forecastAvailable?: boolean;
 }) {
   const token = getToken?.() || null,
     ref = parseTrustedGuidanceReference(reference);
@@ -76,6 +78,7 @@ export function TrustedAssessmentPanel({
       !t ||
       !ref ||
       !available ||
+      (kind === 'forecast' && !forecastAvailable) ||
       busy ||
       req.current ||
       (kind === 'forecast' &&
@@ -262,7 +265,7 @@ export function TrustedAssessmentPanel({
           >
             Download account PDF
           </button>
-          {available && !visibleReceipt.hold && visibleReceipt.status === 'measured' && (
+          {forecastAvailable && available && !visibleReceipt.hold && visibleReceipt.status === 'measured' && (
             <button
               type="button"
               className="p3-btn"
@@ -274,7 +277,7 @@ export function TrustedAssessmentPanel({
           )}
         </div>
       )}
-      {forecast && available && (
+      {forecastAvailable && forecast && available && (
         <section className="p4-section">
           <h3>
             <Activity size={18} aria-hidden="true" /> Predictive movement evidence

@@ -1,8 +1,12 @@
+import { phaseReasons } from './squatPhases.ts';
 import type { CompletedAssessment } from './p3Types.ts';
 
 // These are the replay detector's recognition limits, never training targets.
 export function formReview({ movement, view, measurements }: Pick<CompletedAssessment,'movement'|'view'|'measurements'>, count: number | null) {
   const samples = measurements.samples;
+  if ('cycles' in measurements && measurements.reason && measurements.reason !== 'incomplete_squat' && measurements.reason !== 'no_squat_detected') {
+    return {title:'Rep count unavailable', detail:phaseReasons[measurements.reason]};
+  }
   const knees = samples.flatMap(s => {
     const angle = s.values.knee_angle;
     return angle !== null && Number.isFinite(angle) && angle >= 0 && angle <= 180
@@ -40,5 +44,5 @@ export function formReview({ movement, view, measurements }: Pick<CompletedAsses
   if (lowest.angle > 105) return {title,detail:'Lowest knee angle was '+lowest.angle+'°. The counter needs 105° or less. This is a counting rule, not a depth goal. Never force a deeper bend.',time};
   if (!knees.some(k => k.time > time && k.angle >= 155))
     return {title, detail:'The recording ends without a clear return to standing (155° or more).',time};
-  return {title,detail:'The angle range was visible, but the timing did not match a continuous repetition. Check the start and finish in replay.',time};
+  return {title,detail:'The range was visible, but the camera missed a steady phase. Check the pauses at the start, bottom and finish.',time};
 }

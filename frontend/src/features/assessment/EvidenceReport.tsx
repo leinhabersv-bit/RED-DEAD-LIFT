@@ -1,3 +1,4 @@
+import { PhaseReplay } from './PhaseReplay.tsx';
 import { summarizeMotion } from './motionMeasurements.ts';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Download, Film } from 'lucide-react';
@@ -101,9 +102,8 @@ export function EvidenceReport({
   const digest = useMemo(() => captureEvidenceDigest(result), [result]);
   const { review } = digest;
   const readout = useMemo(() => ({ en: spokenCaptureEvidence(digest,'en'), es: spokenCaptureEvidence(digest,'es') }),[digest]);
-  const motion = useMemo(() => movement === 'running' || movement === 'jump' || (movement === 'lunge' && view === 'front')
-    ? summarizeMotion(measurements.samples)
-    : null, [movement, view, measurements]);
+  const ranges = useMemo(() => summarizeMotion(measurements.samples), [measurements]);
+  const motion = movement === 'running' || movement === 'jump' || (movement === 'lunge' && view === 'front') ? ranges : null;
   const frame = frames[Math.min(index, Math.max(0, frames.length - 1))];
 
   useEffect(() => {
@@ -162,7 +162,7 @@ export function EvidenceReport({
       account_saved: false,
       movement: result.movement,
       view: result.view,
-      repetitions: movement === 'squat' && validAngles.length ? result.reps : null,
+      repetitions: digest.reps,
       findings: result.findings,
       frames: result.frames,
       backend_analysis: measurements,
@@ -195,6 +195,28 @@ export function EvidenceReport({
           ))}
         </div>
         <p>{review.detail}</p>
+        {movement !== 'squat' && digest.metrics.length > 0 && (
+          <details className="frame-links">
+            <summary>Replay each measurement</summary>
+            {digest.metrics.map(metric => {
+              const range = ranges[metric.key];
+              if (!range) return null;
+              return <div key={metric.key}>
+                <strong>{metric.en}</strong>
+                {(['min','max'] as const).map(bound => {
+                  const point = range[bound];
+                  const label = bound === 'min' ? 'Low' : 'High';
+                  return <button key={bound} type="button" className="p3-btn"
+                    aria-label={metric.en + ' ' + label + ' at ' + point.timestamp_ms + ' milliseconds'}
+                    onClick={() => jumpToTimestamp(point.timestamp_ms)}>
+                    {label} · {(point.timestamp_ms / 1000).toFixed(2)}s
+                  </button>;
+                })}
+              </div>;
+            })}
+          </details>
+        )}
+        {'cycles' in measurements && <PhaseReplay report={measurements} jump={jumpToTimestamp} />}
         {review.time !== undefined && <button type="button" className="p3-btn" onClick={() => jumpToTimestamp(review.time!)}>
           <Film size={16} aria-hidden="true"/> {movement === 'jump' ? 'See highest hips' : 'See deepest bend'} · {(review.time/1000).toFixed(1)}s
         </button>}
@@ -366,7 +388,7 @@ export function EvidenceReport({
               </div>
               {movement === 'squat' && view === 'side' && <div className="p3-metric-box">
                 <span>Estimated squat reps</span>
-                <strong>{validAngles.length > 0 ? result.reps : '—'}</strong>
+                <strong>{digest.reps ?? '—'}</strong>
               </div>}
               <div className="p3-metric-box">
                 <span>Frames tracked</span>
@@ -406,7 +428,7 @@ export function EvidenceReport({
             <ul className="p3-findings-list">
               {movement !== 'squat' && !result.findings.length ? <li><span>Exercise-specific findings are not available from this replay. Review the measured ranges and limitations above.</span></li> : result.findings.length === 0 ? (
                 <li>
-                  <span>{view==='side'?'No complete squat repetitions were detected.':'Repetition detection is unavailable for this camera view.'}</span>
+                  <span>{view==='side'?review.detail:'Repetition detection is unavailable for this camera view.'}</span>
                 </li>
               ) : (
                 result.findings.map((f, idx) => (
@@ -486,7 +508,7 @@ export function EvidenceReport({
             movement={movement}
             safetyIntake={safetyIntake}
             findings={result.findings}
-            reps={result.reps}
+            reps={digest.reps ?? undefined}
             qualityPct={quality}
             localEvidence={readout}
             trustedReference={approvedReference}
@@ -499,7 +521,7 @@ export function EvidenceReport({
             assessmentId={assessmentId}
             sessionId={sessionId}
             movement={movement}
-            reps={result.reps}
+            reps={digest.reps ?? undefined}
             qualityPct={quality}
             getToken={getToken}
             onSafetyHold={holdGuidance}

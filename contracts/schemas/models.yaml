@@ -1130,3 +1130,24 @@ $defs:
     properties:
       samples: {type: array, minItems: 12, maxItems: 240, items: {$ref: '#/$defs/ReplaySample'}}
       repetition_timestamps_ms: {type: array, maxItems: 240, items: {type: integer, minimum: 0, maximum: 30000}}
+
+  SquatCycle:
+    type: object
+    additionalProperties: false
+    required: [setup_ms, descent_ms, bottom_ms, ascent_ms, completion_ms]
+    properties:
+      setup_ms: {type: integer, minimum: 0, maximum: 30000}
+      descent_ms: {type: integer, minimum: 0, maximum: 30000}
+      bottom_ms: {type: integer, minimum: 0, maximum: 30000}
+      ascent_ms: {type: integer, minimum: 0, maximum: 30000}
+      completion_ms: {type: integer, minimum: 0, maximum: 30000}
+  SquatReplay:
+    type: object
+    additionalProperties: false
+    required: [samples, repetition_timestamps_ms, cycles, side, reason]
+    properties:
+      samples: {type: array, minItems: 12, maxItems: 240, items: {$ref: '#/$defs/ReplaySample'}}
+      repetition_timestamps_ms: {type: array, maxItems: 240, items: {type: integer, minimum: 0, maximum: 30000}}
+      cycles: {type: array, maxItems: 240, items: {$ref: '#/$defs/SquatCycle'}}
+      side: {anyOf: [{type: string, enum: [left, right]}, {type: "null"}]}
+      reason: {anyOf: [{type: string, enum: [insufficient_observable_joints, excessive_tracking_loss, unstable_aspect, no_squat_detected, incomplete_squat, unreliable_phase_evidence]}, {type: "null"}]}

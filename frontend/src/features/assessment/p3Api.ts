@@ -1,6 +1,7 @@
+import { validSquatPhases } from './squatPhases.ts';
 import type {
   ReplayMeasureRequest,
-  ReplayMeasureResult,
+  ReplayMeasureResult, SquatReplay,
   ReplayReview,
   ReplaySample,
   Movement,
@@ -354,7 +355,7 @@ export async function submitOnboardingAndSafety(
 
 export async function measureCapturedBatch(
   movement: Movement, view: LocalView, frames: LocalFrame[], signal: AbortSignal,
-): Promise<ReplayMeasureResult> {
+): Promise<ReplayMeasureResult | SquatReplay> {
   const joint = (frame: LocalFrame, index: number) => {
     const point = frame.landmarks[index];
     if (!point || !(point.x > 0 && point.x < 1 && point.y > 0 && point.y < 1)
@@ -370,7 +371,8 @@ export async function measureCapturedBatch(
       left_ankle: joint(frame, 27), right_ankle: joint(frame, 28),
     },
   }));
-  const response = await fetch('/api/replay/measure', {
+  const usePhases = movement === 'squat' && view === 'side';
+  const response = await fetch(usePhases ? '/api/replay/squat' : '/api/replay/measure', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ movement, view, samples } satisfies ReplayMeasureRequest),
@@ -389,7 +391,7 @@ export async function measureCapturedBatch(
       Object.entries(limits).some(([key, max]) => {
         const value = sample.values[key as keyof typeof limits];
         return value !== null && (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > max);
-      }))) {
+      })) || (usePhases && !validSquatPhases(result as SquatReplay))) {
     throw new Error('Measurement service returned an incomplete report.');
   }
   return result;

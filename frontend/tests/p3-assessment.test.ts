@@ -455,7 +455,7 @@ test('measurement response rejects missing, out-of-range and non-numeric evidenc
     timestamp_ms: i * 100, aspect: 1.6, landmarks: sampleSquatPose(i / 10), angle: null, phase: 'UNKNOWN',
   }));
   const values = { knee_angle: 135, left_knee_degrees: 135, right_knee_degrees: null, hip_height_pct: null, knee_spacing_pct: null };
-  const valid = { samples: frames.map(frame => ({ timestamp_ms: frame.timestamp_ms, values: { ...values } })), repetition_timestamps_ms: [] };
+  const valid = { side:'left', reason:'no_squat_detected', cycles:[], samples: frames.map(frame => ({ timestamp_ms: frame.timestamp_ms, values: { ...values } })), repetition_timestamps_ms: [] };
   const original = globalThis.fetch;
   try {
     for (const result of [null, { ...valid, samples: {} }, { ...valid, repetition_timestamps_ms: ['100'] }, { ...valid, repetition_timestamps_ms: [101] }, { ...valid, repetition_timestamps_ms: [100,100] }, { ...valid, repetition_timestamps_ms: [200,100] },
@@ -822,4 +822,26 @@ test('Form review distinguishes missing phases, tracking gaps and recognized squ
   assert.match(review([170,140,95,110]).review.detail,/return to standing/);
   assert.match(review([170,null,95,160]).review.detail,/gaps/);
   assert.match(review([null,null]).review.title,/unavailable/);
+});
+
+import { validSquatPhases } from '../src/features/assessment/squatPhases.ts';
+test('side squat phase times must be observed, ordered and locked to one knee', () => {
+  const measurements = v14MeasuredFixture([165,165,165,140,125,100,95,100,120,140,165,165,165], [1000]);
+  const cycle = {setup_ms:0, descent_ms:300, bottom_ms:500, ascent_ms:800, completion_ms:1000};
+  const report = {...measurements, side:'left' as const, cycles:[cycle], reason:null};
+  assert.ok(validSquatPhases(report));
+  assert.ok(!validSquatPhases({...report, side:'right'}));
+  assert.ok(!validSquatPhases({...report, reason:'incomplete_squat'}));
+  for (const invalid of [{bottom_ms:501},{bottom_ms:800},{ascent_ms:300},{completion_ms:1100}]) {
+    assert.ok(!validSquatPhases({...report, cycles:[{...cycle,...invalid}]}));
+  }
+  const result:CompletedAssessment = {movement:'squat',view:'side',reps:1,frames:[],findings:[],
+    measurements:report,captureQuality:{accepted:13,observed:13}};
+  assert.match(printableCaptureEvidence(captureEvidenceDigest(result)), /Bottom 500 ms/);
+  const unavailable = captureEvidenceDigest({...result, reps:0, measurements:{
+    ...report, cycles:[], repetition_timestamps_ms:[], reason:'unstable_aspect',
+  }});
+  assert.equal(unavailable.reps,null);
+  assert.match(unavailable.review.detail,/orientation/);
+  assert.doesNotMatch(spokenCaptureEvidence(unavailable,'en'),/0 squat/);
 });

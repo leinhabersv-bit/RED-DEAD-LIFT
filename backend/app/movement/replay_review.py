@@ -1,12 +1,16 @@
 """Stateless review of numeric measurements from the public camera replay."""
 
+from dataclasses import asdict
+
 from fastapi import APIRouter, HTTPException, Response
 
 from ..schemas.contracts import (
-    ReplayMeasurementRange, ReplayMeasurements, ReplayMeasureRequest,
+    ReplayJoint, SquatCycle, SquatReplay, ReplayMeasurementRange, ReplayMeasurements, ReplayMeasureRequest,
     ReplayMeasureResult, ReplayReview, ReplayReviewRequest, ReplaySample, ReplayValues,
 )
 from .pose_geometry import knee_angle, visible
+
+from .squat_kernel import Leg, MeasuredSquat, PoseJoint, SquatFrame, analyze_squat
 
 router = APIRouter()
 
@@ -62,8 +66,7 @@ def squat_repetitions(samples: list[ReplaySample]) -> list[int]:
     return timestamps
 
 
-@router.post("/api/replay/measure", response_model=ReplayMeasureResult)
-def measure_replay(data: ReplayMeasureRequest, response: Response) -> ReplayMeasureResult:
+def _project_samples(data: ReplayMeasureRequest) -> list[ReplaySample]:
     if data.samples[-1].timestamp_ms - data.samples[0].timestamp_ms < 1000 or any(
         b.timestamp_ms <= a.timestamp_ms for a, b in zip(data.samples, data.samples[1:])
     ):
@@ -91,8 +94,43 @@ def measure_replay(data: ReplayMeasureRequest, response: Response) -> ReplayMeas
             hip_height_pct=hip_height, knee_spacing_pct=knee_spacing,
         )))
 
+    return samples
+
+
+@router.post("/api/replay/measure", response_model=ReplayMeasureResult)
+def measure_replay(data: ReplayMeasureRequest, response: Response) -> ReplayMeasureResult:
+    samples = _project_samples(data)
     response.headers["Cache-Control"] = "no-store"
     return ReplayMeasureResult(
         samples=samples,
         repetition_timestamps_ms=squat_repetitions(samples) if data.movement == "squat" and data.view == "side" else [],
+    )
+
+
+def _pose_joint(joint: ReplayJoint | None) -> PoseJoint | None:
+    return PoseJoint(joint.x, joint.y, joint.visibility) if joint else None
+
+
+@router.post("/api/replay/squat", response_model=SquatReplay)
+def measure_squat_replay(data: ReplayMeasureRequest, response: Response) -> SquatReplay:
+    """Ephemeral camera observations only. Never publish an account assessment."""
+    if data.movement != "squat" or data.view != "side":
+        raise HTTPException(status_code=422, detail="Expected a side-view squat.")
+    samples = _project_samples(data)
+    frames = []
+    for frame in data.samples:
+        j = frame.joints
+        frames.append(SquatFrame(
+            frame.timestamp_ms, frame.aspect,
+            Leg(_pose_joint(j.left_hip), _pose_joint(j.left_knee), _pose_joint(j.left_ankle)),
+            Leg(_pose_joint(j.right_hip), _pose_joint(j.right_knee), _pose_joint(j.right_ankle)),
+        ))
+    result = analyze_squat(frames, movement="squat", view="side")
+    measured = isinstance(result, MeasuredSquat)
+    cycles = [SquatCycle(**asdict(rep)) for rep in result.repetitions] if measured else []
+    response.headers["Cache-Control"] = "no-store"
+    return SquatReplay(
+        samples=samples, cycles=cycles, side=result.conditions.side,
+        repetition_timestamps_ms=[rep.completion_ms for rep in cycles],
+        reason=None if measured else result.reason,
     )

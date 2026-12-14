@@ -1,5 +1,5 @@
 import type {
-  ReplayMeasureResult,
+  ReplayMeasureResult, SquatReplay,
   CameraView,
   Movement,
   SafetyDecision,
@@ -102,6 +102,6 @@ export interface CompletedAssessment {
   reps: number;
   frames: LocalFrame[];
   findings: LocalFinding[];
-  measurements: ReplayMeasureResult;
+  measurements: ReplayMeasureResult | SquatReplay;
   captureQuality: { observed: number; accepted: number };
 }

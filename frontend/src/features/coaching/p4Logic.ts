@@ -146,7 +146,7 @@ export function buildLocalSessionSummary(params: {
     movement: params.movement,
     repsLabel:
       typeof params.reps === 'number' && params.movement === 'squat'
-        ? `${params.reps} reps`
+        ? `${params.reps} ${params.reps === 1 ? 'rep' : 'reps'}`
         : 'Captured',
     qualityLabel: typeof params.qualityPct === 'number' ? `${params.qualityPct}%` : '—',
     statusLabel: 'On-device session',

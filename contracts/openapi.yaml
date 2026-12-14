@@ -70,6 +70,23 @@ paths:
           content:
             application/json:
               schema: {$ref: ./schemas/models.yaml#/$defs/ReplayMeasureResult}
+  /api/replay/squat:
+    post:
+      operationId: measureSquatReplay
+      x-status: implemented
+      security: []
+      description: Analyze an unloaded side-view squat without persisting or issuing trusted evidence. Samples use increasing relative timestamps and span at least one second.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: ./schemas/models.yaml#/$defs/ReplayMeasureRequest}
+      responses:
+        '200':
+          description: Projected angles and five observed times per complete repetition, or a reason for withholding phases.
+          content:
+            application/json:
+              schema: {$ref: ./schemas/models.yaml#/$defs/SquatReplay}
   /api/profile:
     get:
       operationId: getProfile

@@ -631,7 +631,9 @@ function CameraCapture({
           <p>
             {diagnostic
               ? 'Check framing and tracking while standing still. This is a preview, not a movement test. Complete safety screening before performing the exercise.'
-              : <>Set your camera at hip height. {view === 'side' ? 'Stand sideways' : 'Face the camera'} with your head and feet in view. Wait for the countdown, then move.</>}
+              : <>Set your camera at hip height. {view === 'side' ? 'Stand sideways' : 'Face the camera'} with your head and feet in view. {movement === 'squat' && view === 'side'
+                ? 'After the countdown, stand still briefly. Move at a comfortable pace and pause again when upright.'
+                : 'Wait for the countdown, then move.'}</>}
           </p>
         </div>
         {onChangeMovement && <button type="button" className="p3-btn" onClick={onChangeMovement}>← Change exercise</button>}
