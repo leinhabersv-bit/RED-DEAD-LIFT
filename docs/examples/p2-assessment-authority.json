@@ -1,0 +1,43 @@
+{
+  "consent_request": {
+    "status": "granted", "policy_version": "assessment-v1", "scope": "assessment", "data_mode": "synthetic"
+  },
+  "issue_request": {
+    "movement": "squat", "variant": "unloaded", "protocol": "bodyweight_v1", "data_mode": "synthetic",
+    "safety_intake": {
+      "injury_history_confirmed": true,
+      "has_current_symptoms": false,
+      "red_flags": {
+        "chest_pain": false, "difficulty_breathing": false, "fainting_or_loss_of_consciousness": false,
+        "new_numbness_or_weakness": false, "unable_to_bear_weight": false
+      },
+      "professional_clearance": {"status": "not_required"}
+    }
+  },
+  "issue_response": {
+    "safety": {
+      "status": "eligible", "reason_codes": ["prototype_criteria_met"],
+      "allowed_movements": ["squat", "lunge", "running", "jump", "deadlift"],
+      "restricted_movements": [], "movement_restriction_reasons": {},
+      "explanation": "Your answers meet the prototype criteria for movement screening candidates. This prototype provides neither diagnoses nor medical clearance.",
+      "escalation_message": null
+    },
+    "authority": {
+      "session_id": "d3b13a92-4743-4270-aa5e-91804e1bcf9a",
+      "safety_decision_id": "67ae1950-c193-44fc-9f6e-3b013db8b896",
+      "attempt_id": "c37b184c-e35d-4cc2-a321-8cd8f2f40500",
+      "movement": "squat", "variant": "unloaded", "protocol": "bodyweight_v1", "data_mode": "synthetic",
+      "provenance": "synthetic_fixture", "expires_at": "2026-12-14T07:57:51.110470Z"
+    }
+  },
+  "capture_reference": {
+    "session_id": "d3b13a92-4743-4270-aa5e-91804e1bcf9a",
+    "safety_decision_id": "67ae1950-c193-44fc-9f6e-3b013db8b896",
+    "attempt_id": "c37b184c-e35d-4cc2-a321-8cd8f2f40500",
+    "movement": "squat", "protocol": "bodyweight_v1", "data_mode": "synthetic"
+  },
+  "withdraw_request": {
+    "status": "withdrawn", "policy_version": "assessment-v1", "scope": "assessment", "data_mode": "synthetic"
+  },
+  "pending_capture_after_withdrawal": {"http_status": 409, "code": "stale_safety"}
+}
