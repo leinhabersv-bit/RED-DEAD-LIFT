@@ -977,18 +977,18 @@ test('approach-camera detection, walk-up trimming, and guided slow-mo replay mom
   assert.match(shallowMoments[0].narration, /124 degrees/i);
 });
 
-test('adaptive rep coaching varies by rep count and knee depth without repeating robotically', () => {
-  const rep1Deep = buildRepCoachCue(1, 92, false);
-  const rep1Shallow = buildRepCoachCue(1, 124, false);
-  const rep2 = buildRepCoachCue(2, 98, false);
-  const rep3 = buildRepCoachCue(3, 95, false);
-  const rep4 = buildRepCoachCue(4, 96, false);
-  const rep5 = buildRepCoachCue(5, 96, false);
-  assert.match(rep1Deep, /Rep 1.*depth/i);
-  assert.match(rep1Shallow, /Rep 1.*deeper/i);
-  assert.match(rep2, /Rep 2/i);
-  assert.match(rep3, /Rep 3.*pause and review/i);
-  assert.notEqual(rep4, rep5);
+test('adaptive rep coaching varies naturally by depth and enthusiasm without robotic numbered spam', () => {
+  const deep1 = buildRepCoachCue(1, 92, false);
+  const deep2 = buildRepCoachCue(2, 95, false);
+  const shallow1 = buildRepCoachCue(1, 124, false);
+  const mod1 = buildRepCoachCue(1, 108, false);
+  const mod2 = buildRepCoachCue(2, 108, false);
+  assert.match(deep1, /depth/i);
+  assert.notEqual(deep1, deep2);
+  assert.match(shallow1, /lower|deeper/i);
+  assert.notEqual(mod1, mod2);
+  assert.doesNotMatch(deep2, /\bRep\s+\d/i);
+  assert.doesNotMatch(mod2, /\bRep\s+\d/i);
   assert.match(buildRepCoachCue(1, 95, true), /Hold tall/i);
 });
 

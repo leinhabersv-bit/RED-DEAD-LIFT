@@ -250,16 +250,17 @@ export function ReferenceFormCoach({
     setPlaying(true);
     setSlowMo(true);
     const script =
-      `Here is how to perform a controlled bodyweight squat. ` +
-      `Step 1: Start tall with feet shoulder-width apart and knees straight near 170 degrees. ` +
-      `Step 2: Sit your hips back and down slowly over 2 seconds, keeping your heels planted and chest tall. ` +
-      `Step 3: Reach controlled depth near 90 to 100 degrees at the bottom without letting your back round. ` +
-      `Step 4: Drive evenly through your feet back to full standing height. ` +
+      `Hey! Mandy here — let me walk you through a super smooth bodyweight squat! ` +
+      `First, stand tall with your feet about shoulder-width apart. ` +
+      `Next, sit your hips back and lower down smoothly over about 2 seconds, keeping your heels down and your chest proud. ` +
+      `At the bottom, aim for around 90 to 100 degrees — only as low as feels comfortable and steady. ` +
+      `Then push evenly through your feet and stand right back up! ` +
       comparisonText;
     setSpeaking(true);
     const started = speakBrowserText(script, {
       lang: 'en',
-      rate: 0.94,
+      rate: 0.96,
+      pitch: 1.06,
       onEnd: () => setSpeaking(false),
       onError: () => setSpeaking(false),
     });
@@ -277,7 +278,7 @@ export function ReferenceFormCoach({
         <div className="p3-ref-actions">
           <button type="button" className="p3-btn primary" onClick={toggleVoiceDemo}>
             {speaking ? <Square size={15} aria-hidden="true" /> : <Volume2 size={15} aria-hidden="true" />}
-            {speaking ? 'Stop narration' : 'Explain proper form aloud'}
+            {speaking ? 'Stop Mandy' : 'Let Mandy explain proper form'}
           </button>
         </div>
       </div>

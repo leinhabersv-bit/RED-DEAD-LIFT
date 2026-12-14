@@ -119,8 +119,6 @@ function CameraCapture({
   const lastGuidanceSpokenRef = useRef<{ text: string; at: number }>({ text: '', at: 0 });
   const lastSquatStageSpokenRef = useRef<string>('');
   const lastRepCountSpokenRef = useRef(0);
-  const lastRepActivityAtRef = useRef(0);
-  const idleNudgeSpokenForRepRef = useRef(-1);
   const squatCompleteAtRef = useRef<number | null>(null);
   const [availableVoices, setAvailableVoices] = useState<string[]>([]);
   const [selectedVoice, setSelectedVoice] = useState<string>(() => getPreferredVoiceName() ?? '');
@@ -448,21 +446,21 @@ function CameraCapture({
     if (!diagnostic && !activeRecording && !countdownActive && voiceRef.current) {
       let framingPrompt: string | null = null;
       if (dim) {
-        framingPrompt = 'It looks a bit dim in here. Try facing toward your room light so I can track you clearly.';
+        framingPrompt = 'It looks a little dim in here! Face toward your room light so I can see you clearly.';
       } else if (position.guidance?.includes('head and feet')) {
-        framingPrompt = 'Take a small step back so both your head and feet are clearly visible.';
+        framingPrompt = 'Take a small step back so I can see both your head and your feet!';
       } else if (position.guidance?.includes('Move closer')) {
-        framingPrompt = 'Come a little closer so your full body fills the frame nicely.';
+        framingPrompt = 'Come a little closer so your full body fills the frame!';
       } else if (position.guidance?.includes('side-on')) {
-        framingPrompt = 'Great, I can see your head and feet. Now turn sideways to the camera.';
+        framingPrompt = 'Awesome, I can see your head and feet! Now turn sideways to the camera.';
       } else if (position.guidance?.includes('face the camera')) {
-        framingPrompt = 'Great, I can see your head and feet. Now turn to face the camera.';
+        framingPrompt = 'Awesome, I can see your head and feet! Now turn to face the camera.';
       } else if (!insp.usable) {
-        framingPrompt = 'Step back slightly so your full body from head to feet fits inside the frame.';
+        framingPrompt = 'Step back just a little so your whole body from head to feet fits in view.';
       } else if (!prevReady && nextCal.ready && !armedRef.current) {
-        framingPrompt = 'Looking good — position locked. Tap Start Capture whenever you are ready.';
-      } else if (!prevReady && !nextCal.ready && nextCal.progress >= 25 && lastGuidanceSpokenRef.current.text !== 'Awesome, hold steady right there.') {
-        framingPrompt = 'Awesome, hold steady right there.';
+        framingPrompt = 'Looking great — you are locked in! Tap Start Capture whenever you are ready.';
+      } else if (!prevReady && !nextCal.ready && nextCal.progress >= 25 && lastGuidanceSpokenRef.current.text !== 'Perfect! Hold right there for the countdown.') {
+        framingPrompt = 'Perfect! Hold right there for the countdown.';
       }
       if (
         framingPrompt &&
@@ -508,8 +506,6 @@ function CameraCapture({
         lastCountdownSpokenRef.current = null;
         lastSquatStageSpokenRef.current = '';
         lastRepCountSpokenRef.current = 0;
-        lastRepActivityAtRef.current = nowWall;
-        idleNudgeSpokenForRepRef.current = -1;
         squatCompleteAtRef.current = null;
         approachSinceRef.current = null;
         standingHeightRef.current = estimateStandingHeight(pts);
@@ -518,15 +514,15 @@ function CameraCapture({
         startLocalRecorder();
         const startText = movement === 'squat' && view === 'side'
           ? autoEndRef.current
-            ? 'You may start now. Stand tall for a moment, lower into a smooth squat, and come right back up.'
-            : 'You may start now. Take your time and squat smoothly at your own pace — I will count every rep with you.'
+            ? 'You may start now! Stand tall for a moment, lower into a smooth squat, and stand right back up.'
+            : 'You may start now! Squat smoothly at your own pace — and whenever you want to finish, just walk up to the camera!'
           : movement === 'deadlift'
-            ? 'You may start now. Hinge smoothly at the hips, then stand tall. Walk toward the camera when you want to pause.'
+            ? 'You may start now! Hinge smoothly at the hips, then stand tall. Whenever you want to finish, just walk up to the camera!'
             : movement === 'lunge'
-              ? 'You may start now. Step into a controlled lunge and return to standing. Walk toward the camera to pause.'
+              ? 'You may start now! Step into a smooth lunge and stand back up. Whenever you want to finish, just walk up to the camera!'
               : movement === 'jump'
-                ? 'You may start now. Stand tall, jump comfortably, and land softly.'
-                : 'You may start now. Move steadily across the frame.';
+                ? 'You may start now! Stand tall, jump comfortably, and land softly.'
+                : 'You may start now! Move steadily across the frame — walk up to the camera whenever you want to finish.';
         setStatusMsg(startText);
         if (voiceRef.current) emitVoiceCue(meta?.cueId ?? 'assessment.squat.start', startText);
       }
@@ -546,8 +542,8 @@ function CameraCapture({
         approachSinceRef.current ??= elapsedMs;
         if (elapsedMs - approachSinceRef.current >= 320) {
           pauseActiveCapture(
-            'Paused automatically as you approached the camera. Tap Finish & Review for your slow-motion breakdown, or step back and Resume.',
-            'All set — I have paused your capture. Tap Finish and Review to watch your slow-motion replay, or step back and resume.',
+            'Paused — take a break if you want! Tap Finish & Review to watch your slow-motion replay, or step back and Resume.',
+            'Hey, take a break if you want — I have it paused for you! Tap Finish and Review whenever you are ready to watch your replay, or step back to keep going.',
             true,
           );
           return;
@@ -563,8 +559,8 @@ function CameraCapture({
             endTake('Tracking ended. Your usable take is ready for review.');
           } else {
             pauseActiveCapture(
-              'Paused automatically when you stepped out of frame. Tap Finish & Review to analyze, or step back and Resume.',
-              'Capture paused. Tap Finish and Review to inspect your squats, or step back and Resume.',
+              'Paused — take a break if you want! Tap Finish & Review to watch your replay, or step back and Resume.',
+              'Hey, take a break if you want — I have it paused for you! Tap Finish and Review to watch your replay, or step back to keep going.',
               true,
             );
           }
@@ -594,7 +590,6 @@ function CameraCapture({
           if (nextSquatProgress.repsObserved > lastRepCountSpokenRef.current) {
             lastRepCountSpokenRef.current = nextSquatProgress.repsObserved;
             lastSquatStageSpokenRef.current = 'completed';
-            lastRepActivityAtRef.current = nowWall;
             emitVoiceCue(
               `assessment.squat.rep.${nextSquatProgress.repsObserved}`,
               buildRepCoachCue(
@@ -608,33 +603,16 @@ function CameraCapture({
             lastSquatStageSpokenRef.current !== 'bottom_reached'
           ) {
             lastSquatStageSpokenRef.current = 'bottom_reached';
-            lastRepActivityAtRef.current = nowWall;
-            // Only speak bottom cue if coach isn't mid-sentence so rep counts never get cut off.
+            // Only speak bottom cue if Mandy isn't mid-sentence so encouragement never gets cut off.
             if (!isVoiceSpeaking()) {
               const depthCue =
                 nextSquatProgress.minAngle !== null && nextSquatProgress.minAngle <= 102
-                  ? 'Nice depth — drive smoothly back up.'
-                  : 'Good control — push through your heels and stand tall.';
+                  ? 'Awesome depth — drive right back up!'
+                  : 'Nice control — push up and stand tall!';
               emitVoiceCue('assessment.squat.bottom', depthCue);
             }
-          } else if (nextSquatProgress.stage === 'descending') {
-            lastRepActivityAtRef.current = nowWall;
-            if (lastSquatStageSpokenRef.current === 'completed') {
-              lastSquatStageSpokenRef.current = 'descending';
-            }
-          } else if (
-            !autoEndRef.current &&
-            !isVoiceSpeaking() &&
-            idleNudgeSpokenForRepRef.current !== lastRepCountSpokenRef.current &&
-            nowWall - lastRepActivityAtRef.current >= 7500
-          ) {
-            idleNudgeSpokenForRepRef.current = lastRepCountSpokenRef.current;
-            emitVoiceCue(
-              `assessment.squat.nudge.${lastRepCountSpokenRef.current}`,
-              lastRepCountSpokenRef.current === 0
-                ? 'Whenever you are ready, lower smoothly into your first squat.'
-                : 'Take a breath if you need one. Go for another rep when ready, or walk toward the camera to pause and review.',
-            );
+          } else if (nextSquatProgress.stage === 'descending' && lastSquatStageSpokenRef.current === 'completed') {
+            lastSquatStageSpokenRef.current = 'descending';
           }
         }
         if (nextSquatProgress.repsObserved >= 1 && nextSquatProgress.stage === 'completed') {
@@ -709,7 +687,7 @@ function CameraCapture({
       primeVoiceSynthesis();
       emitVoiceCue(
         'assessment.opening',
-        'Hey, welcome to Red Dead Lift. I am opening your camera now — step back so I can see both your head and feet.',
+        'Hey there! I am Mandy, your coach. Opening your camera now — step back so I can see both your head and feet!',
       );
     }
 
@@ -777,8 +755,8 @@ function CameraCapture({
         emitVoiceCue(
           'assessment.camera.ready',
           automatic
-            ? `Camera is ready. Step back so both your head and feet are in frame, then ${view === 'side' ? 'turn sideways to the camera' : 'face the camera'}.`
-            : `Camera is ready. Show both your head and feet, then tap Start Capture and ${view === 'side' ? 'turn sideways' : 'face the camera'}.`,
+            ? `Camera is ready! Show both your head and feet, then ${view === 'side' ? 'turn sideways to the camera' : 'face the camera'}.`
+            : `Camera is ready! Show both your head and feet, tap Start Capture, and ${view === 'side' ? 'turn sideways' : 'face the camera'}.`,
         );
       }
       const sampler = document.createElement('canvas');
@@ -1298,7 +1276,9 @@ function CameraCapture({
                           capturing
                             ? 'Capture paused. Tap Finish & Review or Resume capture.'
                             : 'Tracking paused. The camera remains on until you stop.',
-                          capturing ? 'Capture paused.' : 'Tracking paused.',
+                          capturing
+                            ? 'Hey, take a break if you want — I have it paused for you!'
+                            : 'Hey, take a break if you want — I have tracking paused.',
                           false,
                         );
                       } else {
@@ -1391,9 +1371,9 @@ function CameraCapture({
           </div>
 
           {!diagnostic && <div className="p3-panel p3-paper">
-            <h2>Voice coach</h2>
+            <h2>Mandy · Voice Coach</h2>
             <p className="p3-field-note">
-              Adaptive spoken greeting, framing, rep counting, and replay guidance using your browser&apos;s best natural voice (server ElevenLabs audio activates when signed-in account voice is enabled).
+              Mandy greets you, guides your setup, cheers you on during your set, and pauses automatically when you walk up to the camera.
             </p>
             {allowLive && <label className="p3-check" style={{ marginTop: 10 }}>
               <input
@@ -1406,18 +1386,18 @@ function CameraCapture({
                   setVoiceEnabled(e.target.checked);
                   if (e.target.checked) {
                     primeVoiceSynthesis();
-                    emitVoiceCue('assessment.voice.on', 'Voice coach is ready. I will guide you through your set.');
+                    emitVoiceCue('assessment.voice.on', 'Hey! Mandy here — ready to coach you through your set!');
                   } else {
                     stopVoiceCues();
                   }
                 }}
               />
-              <span>Enable spoken coaching cues</span>
+              <span>Enable Mandy&apos;s voice coaching</span>
             </label>}
             {allowLive && voiceEnabled && availableVoices.length > 1 && (
               <div style={{ marginTop: 10 }}>
                 <label className="p3-field-note" htmlFor="p3-coach-voice-select" style={{ display: 'block', marginBottom: 4 }}>
-                  Coach voice
+                  Mandy&apos;s voice
                 </label>
                 <select
                   id="p3-coach-voice-select"
@@ -1429,7 +1409,7 @@ function CameraCapture({
                     setPreferredVoiceName(next || null);
                     emitVoiceCue(
                       'assessment.voice.sample',
-                      'Hey there — you may start when ready, and I will coach you through every rep.',
+                      'Hey there! I am Mandy — whenever you are ready to finish, just walk up to the camera!',
                       'urgent',
                     );
                   }}

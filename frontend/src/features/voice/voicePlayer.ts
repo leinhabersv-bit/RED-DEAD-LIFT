@@ -16,12 +16,11 @@ export interface BrowserSpeechOptions {
 }
 
 const NEURAL_NATURAL_PATTERNS = [
-  /microsoft\s+(aria|jenny|ava|emma|andrew|brian|guy|sonia|libby|ryan|natasha|clara).*natural/i,
-  /\bnatural\b/i,
-  /google us english/i,
+  /microsoft\s+(aria|jenny|ava|emma|sonia|libby|natasha|clara).*natural/i,
   /google uk english female/i,
-  /google uk english male/i,
-  /\b(samantha|karen|moira|tessa|allison|serena|ava|daniel)\b/i,
+  /google us english/i,
+  /\b(aria|jenny|ava|emma|samantha|karen|tessa|moira|allison|serena)\b/i,
+  /\bnatural\b/i,
 ];
 
 const ROBOTIC_LEGACY_PATTERN = /\b(microsoft\s+(david|zira|mark|george|hazel|susan|heera|ravi)|espeak|festival)\b/i;
@@ -218,8 +217,8 @@ function speakNextChunk(sessionId: number, isFirstChunk: boolean): void {
     const voice = selectCoachVoice(lang, activeOptions.preferLocalOnly ?? false);
     if (voice) utterance.voice = voice;
     utterance.lang = voice?.lang || (lang === 'es' ? 'es-ES' : 'en-US');
-    utterance.rate = activeOptions.rate ?? 0.94;
-    utterance.pitch = activeOptions.pitch ?? 1.02;
+    utterance.rate = activeOptions.rate ?? 0.96;
+    utterance.pitch = activeOptions.pitch ?? 1.06;
     utterance.volume = 1.0;
 
     activeUtterance = utterance;
@@ -385,8 +384,8 @@ export function registerVoiceListener(): () => void {
 
     speakBrowserText(detail.text, {
       lang: 'en',
-      rate: isCountdown ? 1.0 : 0.94,
-      pitch: isCountdown ? 1.0 : 1.02,
+      rate: isCountdown ? 1.0 : 0.96,
+      pitch: isCountdown ? 1.02 : 1.06,
       interrupt: shouldInterrupt,
     });
   };
