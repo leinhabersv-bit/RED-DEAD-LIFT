@@ -861,15 +861,15 @@ export function buildGuidedReplayMoments(
         const controlledDepth = bottomAngle >= 70 && bottomAngle <= 105;
         const fastDrop = descentSec < 0.65;
         const depthHeadline = veryDeep
-          ? `Rep ${repNum} bottom: ${bottomAngle}° (very deep flexion)`
+          ? `Very deep bend (${bottomAngle}°)`
           : controlledDepth
-            ? `Rep ${repNum} bottom: ${bottomAngle}° (controlled depth)`
-            : `Rep ${repNum} bottom: ${bottomAngle}° (above parallel)`;
+            ? `Great squat depth (${bottomAngle}°)`
+            : `Slightly shallow (${bottomAngle}°)`;
         const depthNarration = veryDeep
-          ? `See here at ${bottomSec} seconds — your knee bent to ${bottomAngle} degrees. That is very deep flexion. If you feel knee strain or heel lift, slow the descent and stop closer to 90 to 100 degrees.`
+          ? `See right here at ${bottomSec} seconds — your knees bent down to ${bottomAngle} degrees. That is super deep! If your knees feel tight or your heels lift, slow down a bit and stop closer to 90 degrees.`
           : controlledDepth
-            ? `See here at ${bottomSec} seconds — your knee bent to ${bottomAngle} degrees, reaching solid depth.${fastDrop ? ' Your drop was quick — try a steadier 2-second descent.' : ' Nice controlled tempo at the bottom.'}`
-            : `See here at ${bottomSec} seconds — your knee bent to ${bottomAngle} degrees, staying above parallel. Try sitting your hips back slightly deeper if comfortable.`;
+            ? `See right here at ${bottomSec} seconds — your knees bent to ${bottomAngle} degrees!${fastDrop ? ' You dropped down pretty quick, so try slowing the way down for even better control.' : ' Awesome depth and really smooth control!'}`
+            : `See right here at ${bottomSec} seconds — your knees bent to ${bottomAngle} degrees. Try sitting your hips back just a little lower if it feels comfortable!`;
 
         moments.push({
           id: `rep-${repNum}-bottom`,
@@ -939,8 +939,8 @@ export function buildGuidedReplayMoments(
       phase: 'BOTTOM',
       angle: lowAngle,
       severity: 'info',
-      headline: `Smallest projected knee angle: ${lowAngle}° at ${lowSec}s`,
-      narration: `See here at ${lowSec} seconds — your projected knee angle reached ${lowAngle} degrees. Scrub in slow motion to inspect your balance and alignment.`,
+      headline: `Deepest knee bend: ${lowAngle}° at ${lowSec}s`,
+      narration: `See right here at ${lowSec} seconds — your knees bent to ${lowAngle} degrees. Use slow motion to watch your balance and posture.`,
     },
   ];
 }
@@ -951,27 +951,32 @@ export function buildRepCoachCue(
   autoEnd: boolean,
 ): string {
   if (autoEnd) {
-    return 'Nice work — full squat recorded. Hold tall for a moment to finish.';
+    return 'Awesome job! Hold tall for just a second to wrap up.';
   }
   const deep = minKneeAngle !== null && minKneeAngle <= 100;
   const shallow = minKneeAngle !== null && minKneeAngle > 118;
 
-  if (repCount === 1) {
-    if (deep) return 'Rep 1, awesome depth! Keep that smooth rhythm going.';
-    if (shallow) return 'Rep 1 done. Try sitting just a little deeper on the next one if it feels comfortable.';
-    return 'Rep 1, nice controlled start! Keep going at your own pace.';
+  if (shallow) {
+    const gentleCues = [
+      'Nice and smooth! Try sitting just a bit lower on the next one if it feels good.',
+      'Great control! See if you can bend a touch deeper if that feels comfortable.',
+    ];
+    return gentleCues[(Math.max(1, repCount) - 1) % gentleCues.length];
   }
-  if (repCount === 2) {
-    if (shallow) return 'Rep 2, smooth control. See if you can sink a touch lower on rep 3.';
-    return 'Rep 2, looking strong and steady. Great control.';
+  if (deep) {
+    const deepCues = [
+      'Yes! Awesome depth — keep that energy going!',
+      'Love that depth! Looking super strong!',
+      'So smooth! Keep flowing at your own pace!',
+      'Crushing it! Nice and steady!',
+    ];
+    return deepCues[(Math.max(1, repCount) - 1) % deepCues.length];
   }
-  if (repCount === 3) {
-    return 'Rep 3, awesome consistency! Keep going for more reps, or walk up to the camera when you are ready to pause and review.';
-  }
-  const rotating = [
-    `Rep ${repCount}, solid form — keep breathing steady.`,
-    `Rep ${repCount}, strong and controlled — great work.`,
-    `Rep ${repCount}, smooth tempo — walk up to the camera whenever you want to pause and review.`,
+  const warmCues = [
+    'Nice one! Keep that smooth rhythm going!',
+    'Looking strong — love that control!',
+    'Awesome form! Keep going whenever you are ready!',
+    'You have got this — nice and steady!',
   ];
-  return rotating[(repCount - 4) % rotating.length];
+  return warmCues[(Math.max(1, repCount) - 1) % warmCues.length];
 }
