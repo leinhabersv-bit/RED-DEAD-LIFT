@@ -127,3 +127,70 @@
 .p3-root .frame-links > div { display:grid; grid-template-columns:1fr 1fr; gap:6px; padding-block:8px; border-top:1px solid #674831; }
 .p3-root .frame-links strong { grid-column:1/-1; }
 .p3-root .frame-links .p3-btn { padding:8px; min-height:44px; }
+
+/* Unified Western Editorial Capture Flow: 5-step strip, voice coach pill, live banner & analyzing stage */
+.p3-root .p3-voice-toggle {
+  display:inline-flex; align-items:center; gap:6px; min-height:34px; padding:5px 11px;
+  border-radius:8px; border:1px solid #8a6445; cursor:pointer;
+  font:800 .76rem/1 var(--body); letter-spacing:.05em; text-transform:uppercase;
+  transition:background .15s ease, border-color .15s ease, color .15s ease;
+}
+.p3-root .p3-voice-toggle.on { background:#2a1b14; color:#ffcf87; border-color:#d19252; }
+.p3-root .p3-voice-toggle.on:hover { background:#3a241a; border-color:#ffb900; }
+.p3-root .p3-voice-toggle.off { background:#efe2cc; color:#5a4332; border-color:#bfa689; }
+.p3-root .p3-voice-toggle.off:hover { background:#e6d4b7; color:#2b1e16; }
+
+.p3-root .p3-capture-steps {
+  display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:4px;
+  margin:0; padding:8px 12px; list-style:none;
+  background:#17120f; border-top:1px solid #493426; border-bottom:1px solid #593e2c;
+}
+.p3-root .p3-capture-steps li {
+  display:flex; align-items:center; justify-content:center; gap:6px;
+  padding:5px 4px; border-radius:6px; color:#9d8b7b;
+  font:700 clamp(.68rem,1.4vw,.78rem)/1.1 var(--body); letter-spacing:.04em; text-transform:uppercase;
+}
+.p3-root .p3-capture-steps li b {
+  display:grid; place-items:center; width:20px; height:20px; flex:none; border-radius:50%;
+  border:1px solid #5d4736; font-size:.68rem; color:inherit;
+}
+.p3-root .p3-capture-steps li[data-state='done'] { color:#efba84; }
+.p3-root .p3-capture-steps li[data-state='done'] b { background:#593b25; border-color:#c99156; color:#ffdfba; }
+.p3-root .p3-capture-steps li[data-state='active'] { background:#3a1914; color:#fff2dc; border:1px solid #a83328; }
+.p3-root .p3-capture-steps li[data-state='active'] b { background:var(--frontier-red); border-color:#f05944; color:#fff; }
+
+.p3-root .p3-camera-analyzing {
+  position:absolute; inset:0; display:grid; place-content:center; justify-items:center; gap:10px;
+  padding:24px; background:radial-gradient(circle at center,#2c1610ee,#100d0cf2);
+  color:#fff2dc; text-align:center; z-index:4;
+}
+.p3-root .p3-camera-analyzing strong { font-family:var(--display); font-size:clamp(1.15rem,2.6vw,1.7rem); letter-spacing:.02em; }
+.p3-root .p3-camera-analyzing span { color:#e4ccb0; max-width:34ch; font-size:.95rem; }
+.p3-root .p3-spin { color:#ffb900; animation:p3-spin 1s linear infinite; }
+@keyframes p3-spin { from { transform:rotate(0deg); } to { transform:rotate(360deg); } }
+
+.p3-root .p3-coach-banner {
+  background:linear-gradient(120deg,#251611,#16110f); color:#fff4e2;
+  border-top:2px solid #8c5c39; border-bottom:2px solid var(--frontier-red);
+  padding:14px 18px; display:grid; gap:6px;
+}
+.p3-root .p3-coach-banner[data-phase='bottom_reached'],
+.p3-root .p3-coach-banner[data-phase='completed'] {
+  background:linear-gradient(120deg,#2d1a11,#17130f); border-bottom-color:#ffb900;
+}
+.p3-root .p3-coach-banner-head { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+.p3-root .p3-coach-badge {
+  padding:3px 9px; border-radius:6px; background:#3b261b; border:1px solid #a97848;
+  color:#ffda9c; font-size:.78rem; font-weight:700;
+}
+.p3-root .p3-coach-banner strong {
+  font-family:var(--display); font-size:clamp(1.08rem,2.2vw,1.45rem); line-height:1.25; color:#fff5e4;
+}
+.p3-root .p3-coach-banner span[role='status'] { color:#e6d2ba; font-size:.94rem; line-height:1.4; }
+.p3-root .p3-coach-banner small { color:#b9a087; font-size:.78rem; }
+
+@media (max-width:600px) {
+  .p3-root .p3-capture-steps { padding:6px 8px; gap:2px; }
+  .p3-root .p3-capture-steps li { flex-direction:column; gap:3px; font-size:.64rem; }
+  .p3-root .p3-coach-banner { padding:12px 14px; }
+}

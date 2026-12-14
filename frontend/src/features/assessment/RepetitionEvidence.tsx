@@ -9,9 +9,12 @@ export function RepetitionEvidence({
   result: CompletedAssessment;
   onJump: (timestamp: number) => void;
 }) {
-  const [side, setSide] = useState<KneeSide>(() =>
-    squatObservations(result.measurements, 'left').some(Boolean) ? 'left' : 'right',
-  );
+  const [side, setSide] = useState<KneeSide>(() => {
+    if ('side' in result.measurements && (result.measurements.side === 'left' || result.measurements.side === 'right')) {
+      return result.measurements.side;
+    }
+    return squatObservations(result.measurements, 'left').some(Boolean) ? 'left' : 'right';
+  });
   const observations = useMemo(
     () => squatObservations(result.measurements, side),
     [result.measurements, side],

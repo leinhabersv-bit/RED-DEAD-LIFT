@@ -1,4 +1,5 @@
 
+import os
 from pathlib import Path
 
 from fastapi import APIRouter, FastAPI, Request, Response
@@ -60,9 +61,10 @@ def project_info(request: Request, response: Response):
 
     coaching = request.app.state.coaching_provider.status
     speech = request.app.state.speech_provider.status
+    supabase_state = "configured" if getattr(request.app.state, "supabase", None) is not None else "pending"
     return {
         **info,
-        "integrations": {"adaption_ai": coaching.state, "elevenlabs": speech.state, "supabase": "pending"},
+        "integrations": {"adaption_ai": coaching.state, "elevenlabs": speech.state, "supabase": supabase_state},
         "provider_status": {"adaption_ai": coaching, "elevenlabs": speech},
     }
 
@@ -86,9 +88,15 @@ def create_app(
         description="Personalized movement intelligence platform",
         version="0.1.0",
     )
+    extra_origins = [
+        origin.strip()
+        for origin in os.getenv("SAFEMOVE_CORS_ORIGINS", "").split(",")
+        if origin.strip() and origin.strip() != "*"
+    ]
+    cors_origins = list(dict.fromkeys(["http://localhost:5173", "http://127.0.0.1:5173", *extra_origins]))
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+        allow_origins=cors_origins,
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
