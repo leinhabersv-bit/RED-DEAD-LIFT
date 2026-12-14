@@ -12,7 +12,7 @@ from .bio_memory import BioMemory, HistoryObservation, MetricSelection, utc_inst
 MIN_SESSIONS = 5
 
 
-def _context(item: HistoryObservation) -> tuple:
+def comparison_context(item: HistoryObservation) -> tuple:
     evidence = item.evidence
     binding = evidence.capture
     conditions = evidence.conditions
@@ -81,7 +81,7 @@ def create_baseline(
     if not target_metrics:
         return BaselineBuild(None, "metric_unavailable")
     unit = target_metrics[0].unit
-    context = _context(target)
+    context = comparison_context(target)
     accepted = {}
     excluded = []
     for item in history.observations:
@@ -93,7 +93,7 @@ def create_baseline(
             reason = "reference_leakage"
         elif not item.comparison_eligible:
             reason = "observation_not_comparable"
-        elif _context(item) != context:
+        elif comparison_context(item) != context:
             reason = "incompatible_capture_context"
         elif not metrics:
             reason = "metric_unavailable"
@@ -146,7 +146,7 @@ def compare(baseline: Baseline, target: HistoryObservation) -> MovementCompariso
         return MovementComparison(False, "subject_mismatch", count)
     if not target.comparison_eligible:
         return MovementComparison(False, "observation_not_comparable", count)
-    if _context(target) != baseline.context:
+    if comparison_context(target) != baseline.context:
         return MovementComparison(False, "incompatible_capture_context", count)
     if target.captured_at <= baseline.window[1] or any(
         item.observation_id == target.observation_id or item.session_id == target.session_id

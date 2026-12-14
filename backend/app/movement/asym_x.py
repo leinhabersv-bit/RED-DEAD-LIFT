@@ -12,6 +12,15 @@ from .running_analyzer import MeasuredRunningEvidence
 
 
 @dataclass(frozen=True, slots=True)
+class BilateralPair:
+    left_index: int
+    right_index: int
+    timestamp_ms: int
+    left: float
+    right: float
+
+
+@dataclass(frozen=True, slots=True)
 class BilateralResult:
     reason: str | None
     observation_id: UUID
@@ -28,6 +37,7 @@ class BilateralResult:
     difference_sd: float | None = None
     confidence: None = None
     trusted_coaching_eligible: Literal[False] = False
+    aligned_pairs: tuple[BilateralPair, ...] = ()
 
     @property
     def eligible(self) -> bool:
@@ -70,7 +80,7 @@ def compare_bilateral(item: HistoryObservation, metric: str, *, verified_side_id
         for pair in native.comparisons:
             a, b = pair.left_repetition, pair.right_repetition
             if a in left and b in right and a not in used_left and b not in used_right:
-                pairs.append((left[a][0], right[b][0]))
+                pairs.append(BilateralPair(a, b, max(left[a][1], right[b][1]), left[a][0], right[b][0]))
                 used_left.add(a)
                 used_right.add(b)
     elif isinstance(native, MeasuredRunningEvidence):
@@ -80,21 +90,23 @@ def compare_bilateral(item: HistoryObservation, metric: str, *, verified_side_id
         if window is not None and window.unit == definition.unit:
             left = values("left", window.left_cycle_numbers)
             right = values("right", window.right_cycle_numbers)
-            available = list(right.values())
-            for value, start, end in left.values():
-                match = next((i for i, (_, a, b) in enumerate(available) if max(a, start) < min(b, end)), None)
+            available = list(right.items())
+            for left_index, (value, start, end) in left.items():
+                match = next((i for i, (_, (_, a, b)) in enumerate(available) if max(a, start) < min(b, end)), None)
                 if match is not None:
-                    pairs.append((value, available.pop(match)[0]))
+                    right_index, (other_value, other_start, _) = available.pop(match)
+                    pairs.append(BilateralPair(left_index, right_index, max(start, other_start), value, other_value))
     else:
         return reject("metric_unavailable")
     minimum = 2 if evidence.capture.movement == "running" else 1
     if len(pairs) < minimum:
         return reject("insufficient_aligned_pairs")
-    left_mean, right_mean = map(fmean, zip(*pairs, strict=True))
+    left_mean, right_mean = map(fmean, zip(*((pair.left, pair.right) for pair in pairs), strict=True))
     delta = left_mean - right_mean
     ratio_scale = definition.unit == "milliseconds" and min(left_mean, right_mean) >= 0
     reason = "unsuitable_percentage_scale" if not ratio_scale else "zero_denominator" if left_mean + right_mean == 0 else None
     percent = 200 * delta / (left_mean + right_mean) if reason is None else None
     return BilateralResult(None, item.observation_id, metric, definition.unit, left_mean, right_mean, delta,
                            abs(delta), percent, abs(percent) if percent is not None else None, reason, len(pairs),
-                           pstdev(a-b for a,b in pairs) if len(pairs) > 1 else None)
+                           pstdev(pair.left - pair.right for pair in pairs) if len(pairs) > 1 else None,
+                           aligned_pairs=tuple(pairs))
