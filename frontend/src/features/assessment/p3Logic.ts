@@ -17,6 +17,16 @@ import type {
 export const MIN_VISIBILITY = 0.65;
 export const REPLAY_LIMIT = 240;
 
+/** Views with measured evidence in the public replay API. */
+export function supportsMeasuredView(movement: Movement, view: LocalView): boolean {
+  return view === 'side' || movement === 'jump' || movement === 'lunge';
+}
+
+/** Movement guidance is withheld until the post-capture check is complete. */
+export function canOfferReviewGuidance(reviewed: boolean, held: boolean): boolean {
+  return reviewed && !held;
+}
+
 export const MOVEMENTS_META: Array<{
   id: Movement;
   title: string;
