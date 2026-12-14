@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Eye, EyeOff, Pause, Play, Square, Volume2 } from 'lucide-react';
-import type { Movement } from '../../types/contracts.ts';
 import type { CompletedAssessment, LocalFrame } from './p3Types.ts';
 import { primeVoiceSynthesis, speakBrowserText, stopBrowserSpeech } from '../voice/voicePlayer.ts';
 
@@ -183,13 +182,11 @@ function buildUserBottomOverlay(
 }
 
 interface ReferenceFormCoachProps {
-  movement: Movement;
   result: CompletedAssessment;
   minObservedKnee: number | null;
 }
 
 export function ReferenceFormCoach({
-  movement,
   result,
   minObservedKnee,
 }: ReferenceFormCoachProps) {
@@ -220,25 +217,10 @@ export function ReferenceFormCoach({
     return () => cancelAnimationFrame(raf);
   }, [playing, slowMo]);
 
-  useEffect(() => () => stopBrowserSpeech(), []);
-
   const { pose, stageIndex } = interpolatePose(progress);
-  const comparisonText = useMemo(() => {
-    if (movement !== 'squat') {
-      return 'Watch the controlled tempo, tall torso, and steady knee-over-foot alignment demonstrated by the reference character.';
-    }
-    if (minObservedKnee === null) {
-      return 'Record from the side with head and feet visible so we can compare your bottom knee angle directly against this ~90°–100° reference demonstration.';
-    }
-    if (minObservedKnee < 70) {
-      return `Your deepest bend reached ${minObservedKnee}° (very deep flexion). Compare with the ~92° reference pose — stopping closer to parallel can reduce knee pressure while keeping heels flat.`;
-    }
-    if (minObservedKnee <= 105) {
-      return `Your deepest bend reached ${minObservedKnee}°, closely matching the ~90°–100° reference zone. Focus on matching the smooth 2-second descent and tall chest on the way up.`;
-    }
-    const diff = Math.round(minObservedKnee - 95);
-    return `Your deepest bend reached ${minObservedKnee}°, about ${diff}° higher than the ~95° reference pose. Sit your hips back slightly deeper within a comfortable, pain-free range.`;
-  }, [minObservedKnee, movement]);
+  const comparisonText = minObservedKnee === null
+    ? 'Watch the standing start, the bend and the return. A side view can capture those moments in your own replay.'
+    : `The deepest bend in your recording was ${minObservedKnee}°. Use the example to follow the sequence and keep your own comfortable range.`;
 
   function toggleVoiceDemo() {
     if (speaking) {
@@ -249,13 +231,8 @@ export function ReferenceFormCoach({
     primeVoiceSynthesis();
     setPlaying(true);
     setSlowMo(true);
-    const script =
-      `Hey! Mandy here — let me walk you through a super smooth bodyweight squat! ` +
-      `First, stand tall with your feet about shoulder-width apart. ` +
-      `Next, sit your hips back and lower down smoothly over about 2 seconds, keeping your heels down and your chest proud. ` +
-      `At the bottom, aim for around 90 to 100 degrees — only as low as feels comfortable and steady. ` +
-      `Then push evenly through your feet and stand right back up! ` +
-      comparisonText;
+    const script = 'Start by standing still. Lower at a comfortable pace, then return to standing. ' +
+      'Wait a moment before walking toward the camera so your recording includes the finish.';
     setSpeaking(true);
     const started = speakBrowserText(script, {
       lang: 'en',
@@ -263,6 +240,7 @@ export function ReferenceFormCoach({
       pitch: 1.06,
       onEnd: () => setSpeaking(false),
       onError: () => setSpeaking(false),
+      onCancel: () => setSpeaking(false),
     });
     if (!started) setSpeaking(false);
   }
@@ -397,7 +375,7 @@ export function ReferenceFormCoach({
 
         <div className="p3-ref-sidebar">
           <div className="p3-ref-legend">
-            <span><i style={{ background: '#FFB900' }} /> Ideal reference character</span>
+            <span><i style={{ background: '#FFB900' }} /> Example squat</span>
             {userOverlay && <span><i style={{ background: '#D40810' }} /> Your deepest recorded leg angle ({userOverlay.angle}°)</span>}
           </div>
           <div className="p3-ref-controls">

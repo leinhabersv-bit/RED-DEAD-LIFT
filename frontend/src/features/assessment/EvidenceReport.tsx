@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Film, Pause, Play, Square, Video, Volume2, VolumeX } from 'lucide-react';
+import { Download, FileText, Film, Pause, Play, Square, Video, Volume2, VolumeX } from 'lucide-react';
 import { CoachingPanel } from '../coaching/CoachingPanel.tsx';
 import { ProgressPanel } from '../dashboard/ProgressPanel.tsx';
-import { primeVoiceSynthesis, speakBrowserText, stopBrowserSpeech } from '../voice/voicePlayer.ts';
+import { clearQueuedSpeech, primeVoiceSynthesis, speakBrowserText, stopBrowserSpeech } from '../voice/voicePlayer.ts';
 import type { TokenProvider } from './p3Api.ts';
 import {
   buildGuidedReplayMoments,
@@ -16,7 +16,8 @@ import { ReferenceFormCoach } from './ReferenceFormCoach.tsx';
 import type { LocalBaseline } from './localComparison.ts';
 import { TrustedAssessmentPanel } from './TrustedAssessmentPanel.tsx';
 import type { TrustedReceipt } from './trustedAssessment.ts';
-import { captureEvidenceDigest, spokenCaptureEvidence } from './captureEvidenceDigest.ts';
+import { reviewNextStep } from './formReview.ts';
+import { captureEvidenceDigest, printableCaptureEvidence, spokenCaptureEvidence } from './captureEvidenceDigest.ts';
 
 const SKELETON_LINKS: Array<[number, number]> = [
   [11, 12],
@@ -74,6 +75,7 @@ export function EvidenceReport({
   const [holdMessage, setHoldMessage] = useState('');
   const holdGuidance = useCallback(
     (message?: string) => {
+      stopBrowserSpeech();
       setTrustedHold(true);
       onClearBaseline();
       if (message) setHoldMessage(message);
@@ -88,10 +90,13 @@ export function EvidenceReport({
   const [playing, setPlaying] = useState(false);
   const [replaySpeed, setReplaySpeed] = useState<0.25 | 0.5 | 1>(0.5);
   const [showVideoLayer, setShowVideoLayer] = useState(Boolean(result.localVideoUrl));
-  const [guidedVoice, setGuidedVoice] = useState(true);
+  const [guidedVoice, setGuidedVoice] = useState(result.coachVoiceEnabled ?? true);
+  const [voiceMessage, setVoiceMessage] = useState('');
   const [speakingSummary, setSpeakingSummary] = useState(false);
+  const [narratingReplay, setNarratingReplay] = useState(false);
+  const [reportUrl, setReportUrl] = useState<string | null>(null);
   const replayVideoRef = useRef<HTMLVideoElement | null>(null);
-  const lastNarratedMomentRef = useRef<string | null>(null);
+  const narratedMoments = useRef(new Set<string>());
 
   const { frames, movement, view, measurements } = result;
   const frame = frames[index];
@@ -101,6 +106,17 @@ export function EvidenceReport({
   );
   const movementName = MOVEMENTS_META.find((m) => m.id === movement)?.title ?? movement;
   const digest = useMemo(() => captureEvidenceDigest(result), [result]);
+  const report = useMemo(() => printableCaptureEvidence(digest), [digest]);
+  useEffect(() => {
+    const url = URL.createObjectURL(new Blob([report], { type: 'text/html;charset=utf-8' }));
+    let current = true;
+    queueMicrotask(() => { if (current) setReportUrl(url); });
+    return () => {
+      current = false;
+      URL.revokeObjectURL(url);
+    };
+  }, [report]);
+
   const readout = useMemo(
     () => ({
       en: spokenCaptureEvidence(digest, 'en'),
@@ -136,15 +152,18 @@ export function EvidenceReport({
   }, [frame, guidedMoments]);
 
   const keyMomentTime = useMemo(() => {
-    const bottom = guidedMoments.find((m) => m.phase === 'BOTTOM');
-    return bottom?.timestamp_ms ?? guidedMoments[0]?.timestamp_ms;
-  }, [guidedMoments]);
+    return digest.review.time ?? guidedMoments[0]?.timestamp_ms;
+  }, [digest.review.time, guidedMoments]);
 
   // Clean up speech synthesis on session change or unmount
   useEffect(() => {
-    lastNarratedMomentRef.current = null;
-    stopBrowserSpeech();
-    return () => stopBrowserSpeech();
+    narratedMoments.current.clear();
+    const onHide = () => { if (document.hidden) stopBrowserSpeech(); };
+    document.addEventListener('visibilitychange', onHide);
+    return () => {
+      document.removeEventListener('visibilitychange', onHide);
+      stopBrowserSpeech();
+    };
   }, [sessionId]);
 
   // Sync local recorded video playback position with current replay frame
@@ -167,40 +186,43 @@ export function EvidenceReport({
     const video = replayVideoRef.current;
     if (!video) return;
     video.playbackRate = replaySpeed;
-    if (playing && showVideoLayer) {
+    if (playing && !narratingReplay && !speakingSummary && showVideoLayer) {
       video.play().catch(() => {});
     } else {
       video.pause();
     }
-  }, [playing, replaySpeed, showVideoLayer]);
+  }, [playing, narratingReplay, speakingSummary, replaySpeed, showVideoLayer]);
 
-  // Slow-motion frame playback + live Mandy coaching narration at key moments
+  // Hold the video on the measured frame while Mandy explains it.
   useEffect(() => {
-    if (!playing || frames.length < 2) return;
-    const baseDelay =
-      index < frames.length - 1
-        ? Math.max(40, frames[index + 1].timestamp_ms - frames[index].timestamp_ms)
-        : 100;
-    const stepMs = Math.max(60, Math.round(baseDelay / replaySpeed));
-    const timer = window.setTimeout(() => {
-      const nextIdx = Math.min(frames.length - 1, index + 1);
-      setIndex(nextIdx);
-      const nextFrame = frames[nextIdx];
-      if (guidedVoice && nextFrame && guidedMoments.length) {
-        const hit = guidedMoments.find(
-          (m) =>
-            Math.abs(m.timestamp_ms - nextFrame.timestamp_ms) <= 180 &&
-            lastNarratedMomentRef.current !== m.id,
-        );
-        if (hit) {
-          lastNarratedMomentRef.current = hit.id;
-          speakBrowserText(hit.narration, { lang: 'en', rate: 0.96, pitch: 1.06, interrupt: false });
-        }
+    if (!playing || narratingReplay || speakingSummary || frames.length < 2) return;
+    if (guidedVoice && !trustedHold) {
+      const moment = guidedMoments.find(item =>
+        !narratedMoments.current.has(item.id) &&
+        item.timestamp_ms <= frames[index].timestamp_ms &&
+        (index === 0 || item.timestamp_ms >= frames[index - 1].timestamp_ms));
+      if (moment) {
+        const timer = window.setTimeout(() => {
+          narratedMoments.current.add(moment.id);
+          setNarratingReplay(true);
+          const done = () => setNarratingReplay(false);
+          if (!speakBrowserText(moment.narration, {
+            preferLocalOnly: true, onEnd: done, onError: done, onCancel: done,
+          })) done();
+        }, 0);
+        return () => window.clearTimeout(timer);
       }
-      if (nextIdx === frames.length - 1) setPlaying(false);
-    }, stepMs);
+    }
+    if (index >= frames.length - 1) {
+      const timer = window.setTimeout(() => setPlaying(false), 0);
+      return () => window.clearTimeout(timer);
+    }
+    const frameInterval = frames[index + 1].timestamp_ms - frames[index].timestamp_ms;
+    const timer = window.setTimeout(() => {
+      setIndex(index + 1);
+    }, Math.max(60, Math.round(frameInterval / replaySpeed)));
     return () => window.clearTimeout(timer);
-  }, [playing, index, frames, replaySpeed, guidedVoice, guidedMoments]);
+  }, [playing, narratingReplay, speakingSummary, index, frames, replaySpeed, guidedVoice, guidedMoments, trustedHold]);
 
   function jumpToTimestamp(ms: number) {
     setPlaying(false);
@@ -211,58 +233,17 @@ export function EvidenceReport({
 
   function inspectGuidedMoment(moment: GuidedReplayMoment) {
     jumpToTimestamp(moment.timestamp_ms);
-    if (guidedVoice) {
-      lastNarratedMomentRef.current = moment.id;
+    if (guidedVoice && !trustedHold) {
+      narratedMoments.current.add(moment.id);
       primeVoiceSynthesis();
-      speakBrowserText(moment.narration, { lang: 'en', rate: 0.96, pitch: 1.06, interrupt: true });
+      speakBrowserText(moment.narration, { preferLocalOnly: true });
     }
   }
 
-  // Plain-English, zero-jargon summary from Mandy
-  const mandySummary = useMemo(() => {
-    if (movement === 'squat' && view === 'side') {
-      const reps = digest.reps ?? 0;
-      if (reps > 0) {
-        const headline =
-          reps === 1
-            ? 'Nice squat! Here is your breakdown'
-            : `Awesome set — ${reps} squats recorded!`;
-        const tips: string[] = [];
-        if (minKneeNumeric !== null) {
-          if (minKneeNumeric < 70) {
-            tips.push(
-              `Your knees bent super deeply to about ${minKneeNumeric}°. Only go that low if your knees feel completely steady and comfortable.`,
-            );
-          } else if (minKneeNumeric <= 105) {
-            tips.push(
-              `Your knees bent to about ${minKneeNumeric}° at the bottom — right in a great, controlled range!`,
-            );
-          } else {
-            tips.push(
-              `Your knees bent to about ${minKneeNumeric}°. Try sitting your hips back a little lower next time if it feels good.`,
-            );
-          }
-        }
-        tips.push('Hit Play Slow-Mo below to watch your video while Mandy walks through your form!');
-        return { headline, tips };
-      }
-      const tips: string[] = [
-        minKneeNumeric !== null && minKneeNumeric > 105
-          ? `Your deepest bend was around ${minKneeNumeric}°. Try sitting your hips a little lower (closer to 90°) if comfortable.`
-          : 'Pause standing tall for half a second before going down, then stand all the way back up.',
-        'Watch the slow-motion replay and Mandy’s reference coach below to see the exact rhythm.',
-      ];
-      return { headline: 'Let’s dial in your squat together!', tips };
-    }
-
-    const tips: string[] = [
-      minKneeNumeric !== null
-        ? `Your deepest knee bend was around ${minKneeNumeric}°.`
-        : 'Watch your slow-motion replay below to check your balance and control.',
-      'Use the 0.5× slow-motion player to inspect each part of your movement.',
-    ];
-    return { headline: `Nice work on your ${movementName}!`, tips };
-  }, [digest.reps, minKneeNumeric, movement, movementName, view]);
+  const nextStep = reviewNextStep(movement);
+  const paceNote = digest.reps ? guidedMoments.find(moment =>
+    moment.phase === 'BOTTOM' && moment.severity === 'caution') : undefined;
+  const tips = [digest.review.detail, paceNote?.narration ?? nextStep];
 
   function toggleSummaryAudio() {
     if (speakingSummary) {
@@ -271,36 +252,43 @@ export function EvidenceReport({
       return;
     }
     primeVoiceSynthesis();
-    const spoken = `Hey, Mandy here! ${mandySummary.headline}. ${mandySummary.tips.join(' ')}`;
+    setVoiceMessage('');
+    const spoken = `${digest.review.title}. ${tips.join(' ')}`;
     setSpeakingSummary(true);
     const started = speakBrowserText(spoken, {
       lang: 'en',
-      rate: 0.96,
-      pitch: 1.06,
+      preferLocalOnly: true,
       onEnd: () => setSpeakingSummary(false),
-      onError: () => setSpeakingSummary(false),
+      onError: () => {
+        setSpeakingSummary(false);
+        setVoiceMessage('Device voice is unavailable. You can read Mandy’s review above.');
+      },
+      onCancel: () => setSpeakingSummary(false),
     });
-    if (!started) setSpeakingSummary(false);
+    if (!started) {
+      setSpeakingSummary(false);
+      setVoiceMessage('Device voice is unavailable. You can read Mandy’s review above.');
+    }
   }
 
   return (
     <section className="p3-screen p3-evidence p3-workbench" aria-label="Mandy slow-motion movement review">
       <section className="result-first" aria-label="Mandy quick summary">
         <span className="p3-cap p3-gold">Mandy&apos;s Review · {movementName}</span>
-        <h1>{mandySummary.headline}</h1>
+        <h1>{digest.review.title}</h1>
         <ul className="result-advice-list" aria-label="Plain-English takeaways">
-          {mandySummary.tips.map((tip, idx) => (
+          {tips.map((tip, idx) => (
             <li key={idx}>{tip}</li>
           ))}
         </ul>
         <div className="result-first-actions">
-          <button type="button" className="p3-btn primary" onClick={toggleSummaryAudio}>
+          <button type="button" className="p3-btn primary" onClick={toggleSummaryAudio} disabled={trustedHold}>
             {speakingSummary ? <Square size={15} aria-hidden="true" /> : <Volume2 size={15} aria-hidden="true" />}
             {speakingSummary ? 'Stop Mandy' : 'Hear Mandy’s review'}
           </button>
           {keyMomentTime !== undefined && (
             <button type="button" className="p3-btn" onClick={() => jumpToTimestamp(keyMomentTime)}>
-              <Film size={16} aria-hidden="true" /> Jump to deepest bend · {(keyMomentTime / 1000).toFixed(1)}s
+              <Film size={16} aria-hidden="true" /> {movement === 'jump' ? 'Highest hip position' : 'Review key frame'} · {(keyMomentTime / 1000).toFixed(1)}s
             </button>
           )}
           <button type="button" className="p3-btn" onClick={onReassess}>
@@ -310,6 +298,17 @@ export function EvidenceReport({
             Switch exercise
           </button>
         </div>
+        {voiceMessage && <p role="status">{voiceMessage}</p>}
+        {reportUrl && (
+          <div className="result-first-actions" aria-label="Assessment report">
+            <a className="p3-btn primary" href={reportUrl} target="_blank" rel="noopener noreferrer">
+              <FileText size={16} aria-hidden="true" /> Open assessment report
+            </a>
+            <a className="p3-btn" href={reportUrl} download={`red-dead-lift-${movement}-report.html`}>
+              <Download size={16} aria-hidden="true" /> Download printable report
+            </a>
+          </div>
+        )}
       </section>
 
       <div className="p3-viewport p3-paper" id="p3-replay-evidence">
@@ -477,13 +476,13 @@ export function EvidenceReport({
             onClick={() => {
               if (playing) {
                 setPlaying(false);
-                stopBrowserSpeech();
+                clearQueuedSpeech();
                 return;
               }
               if (guidedVoice) primeVoiceSynthesis();
               if (index >= frames.length - 1) {
                 setIndex(0);
-                lastNarratedMomentRef.current = null;
+                narratedMoments.current.clear();
               }
               setPlaying(true);
             }}
@@ -507,7 +506,7 @@ export function EvidenceReport({
         </div>
       </div>
 
-      <ReferenceFormCoach movement={movement} result={result} minObservedKnee={minKneeNumeric} />
+      {movement === 'squat' && view === 'side' && <ReferenceFormCoach result={result} minObservedKnee={minKneeNumeric} />}
 
       <section className="p3-panel p3-paper p3-post-capture" id="p3-post-capture" aria-label="Post-capture check-in">
         <div>
