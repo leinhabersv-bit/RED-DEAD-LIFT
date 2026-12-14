@@ -12,7 +12,7 @@ from uuid import UUID
 from . import asym_x, bio_twin, chain_x, cross_motion, fatigue_sense, precog
 from .bio_memory import BioMemory, HistoryObservation, utc_instant
 from .cross_motion import FeatureRequest
-from .evidence import Movement, Side, TrackingEvidence
+from .evidence import CaptureBinding, Movement, Side, TrackingEvidence
 from .measurement_registry import MEASUREMENTS, PHASE_DERIVED_MEASUREMENTS
 from .unified_evidence import PHASES
 
@@ -146,6 +146,7 @@ class Profile:
     independent_observation_ids: tuple[UUID, ...]
     cross_motion: cross_motion.CrossMotionSummary | None
     safety_restrictions: tuple[str, ...]
+    capture_binding: CaptureBinding | None = None
     scalar: None = field(default=None, init=False)
     calibrated_confidence: None = field(default=None, init=False)
     coaching_authorized: Literal[False] = field(default=False, init=False)
@@ -570,5 +571,5 @@ def build_profile(
         target.subject_id, target.session_id, capture.movement, capture.protocol,
         tuple(_group(name, evidence[name], notices[name]) for name, _ in RESEARCH_WEIGHTS),
         tuple(sorted(roots)),
-        cross, restrictions,
+        cross, restrictions, capture_binding=capture,
     )
