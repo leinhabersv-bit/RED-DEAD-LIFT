@@ -11,7 +11,8 @@ insert into public.user_profiles (
 
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-000000004001","is_anonymous":false}', true);
-select public.safemove_assessment_consent('granted','assessment-v1','assessment','synthetic');
+select public.safemove_record_assessment_consent(
+    gen_random_uuid(), 0, 'granted','assessment-v1','assessment','synthetic');
 set local role service_role;
 do $$
 declare
@@ -121,7 +122,9 @@ set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-000000004001","is_anonymous":false}', true);
 do $$
 begin
-    perform public.safemove_assessment_consent('withdrawn','assessment-v1','assessment','synthetic');
+    perform public.safemove_record_assessment_consent(gen_random_uuid(),
+        (public.safemove_assessment_consent_state('synthetic')->>'consent_revision')::bigint,
+        'withdrawn','assessment-v1','assessment','synthetic');
     if has_schema_privilege(current_user, 'safemove_evidence', 'USAGE')
         or has_function_privilege(current_user, 'public.safemove_squat_evidence(uuid,jsonb)', 'EXECUTE')
         or has_function_privilege(current_user, 'public.safemove_complete_trusted_squat(uuid,jsonb,jsonb,text,jsonb)', 'EXECUTE')

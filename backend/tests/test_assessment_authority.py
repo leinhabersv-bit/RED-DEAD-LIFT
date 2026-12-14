@@ -19,6 +19,7 @@ from app.personalization.repository import RepositoryUnavailableError
 from app.personalization.safe_gate import SafeGate, SafetyRules
 from app.personalization.screening_schemas import SafetyDecision
 from app.personalization.sport_dna import SportDNA
+from app.personalization.squat_publication import publish_squat
 from app.personalization.supabase_repository import SupabaseUserIntelligenceRepository
 
 
@@ -99,7 +100,8 @@ def local_api(local_db):
     # The network boundary is synthetic. The two credentials use their real
     # database roles and execute the exact RPC arguments from the adapter.
     rpcs = {
-        "safemove_assessment_consent": ("authenticated", "status policy_version scope data_mode"),
+        "safemove_record_assessment_consent": ("authenticated", "request_id expected_consent_revision status policy_version scope data_mode"),
+        "safemove_assessment_consent_state": ("authenticated", "data_mode"),
         "safemove_screening_history": ("authenticated", "since"),
         "safemove_assessment_issuance_snapshot": ("service_role", "owner_id"),
         "safemove_issue_squat_assessment": ("service_role", "owner_id safety_revision consent_event_id intake decision"),
@@ -126,7 +128,7 @@ def local_api(local_db):
             if status is None:
                 raise
             return httpx.Response(status, json={"code": error.sqlstate, "message": error.diag.message_primary})
-        if name in ("safemove_assessment_consent", "safemove_assessment_capture"):
+        if name in ("safemove_record_assessment_consent", "safemove_assessment_capture"):
             return httpx.Response(204)
         return httpx.Response(200, content=json.dumps(value), headers={"Content-Type": "application/json"})
 
@@ -142,19 +144,28 @@ def capture_reference(authority):
     return {field: authority[field] for field in CaptureReference.model_fields}
 
 
+def record_choice(client, choice):
+    state = client.get("/api/assessment/consent", params={"data_mode": choice["data_mode"]})
+    assert state.status_code == 200, state.text
+    assert state.headers["Cache-Control"] == "private, no-store"
+    return client.post("/api/assessment/consent", json={
+        **choice, "request_id": str(uuid4()), "expected_consent_revision": state.json()["consent_revision"],
+    })
+
+
 def test_withdrawal_blocks_pending_capture_and_evidence(local_db, local_api, example):
     import psycopg
+    from datetime import UTC, datetime
     from psycopg.types.json import Jsonb
 
     connect, admin, owner, _ = local_db
     client, repo = local_api
     issue = "/api/assessment/issue"
-    consent = "/api/assessment/consent"
     body = example["issue_request"]
 
     denied = client.post(issue, json=body)
     assert (denied.status_code, denied.json()["code"]) == (409, "consent_required")
-    assert client.post(consent, json=example["consent_request"]).status_code == 204
+    assert record_choice(client, example["consent_request"]).status_code == 204
     response = client.post(issue, json=body)
     assert response.status_code == 200, response.text
     authority = response.json()["authority"]
@@ -166,52 +177,82 @@ def test_withdrawal_blocks_pending_capture_and_evidence(local_db, local_api, exa
     reference = CaptureReference.model_validate(refs)
     repo.transition_capture(owner, reference, "check")
     before_withdrawal = repo.get_issuance_snapshot(owner)
-
     source = json.loads((EXAMPLES / "p2-squat-handoff.json").read_text())["seed"]["analysis"]
-    payload = {key: value for key, value in source.items() if key not in {
-        "user_id", "session_id", "safety_decision_id", "analysis_id", "movement", "data_mode", "measured_at", "analyzed_at",
-    }}
 
-    def store_capture(db, refs, attempt):
-        return db.execute("""insert into safemove_evidence.squat_analyses
-            (user_id,session_id,safety_decision_id,attempt_id,data_mode,measured_at,analyzed_at,payload)
-            values (%s,%s,%s,%s,'synthetic',statement_timestamp(),statement_timestamp(),%s) returning analysis_id""",
-            (owner, refs["session_id"], refs["safety_decision_id"], attempt, Jsonb(payload))).fetchone()[0]
+    def evidence_counts():
+        return admin.execute("""select
+            (select count(*) from safemove_evidence.squat_analyses where user_id=%s),
+            (select count(*) from safemove_evidence.squat_publication_receipts r
+             join safemove_evidence.squat_analyses a using(analysis_id) where a.user_id=%s)""",
+                             (owner, owner)).fetchone()
 
+    def make_result(reference):
+        now = datetime.now(UTC)
+        return {**source, **reference.model_dump(mode="json"), "user_id": str(owner),
+                "analysis_id": str(uuid4()), "measured_at": now, "analyzed_at": now}
+
+    @contextmanager
+    def publisher():
+        with connect() as db, db.transaction():
+            db.execute("set local role safemove_squat_publisher")
+            yield db
+
+    with connect("service_role") as writer:
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            writer.execute("""insert into safemove_evidence.squat_analyses
+                (user_id,session_id,safety_decision_id,attempt_id,data_mode,measured_at,analyzed_at,payload)
+                values (%s,%s,%s,%s,'synthetic',clock_timestamp(),clock_timestamp(),%s)""",
+                (owner, reference.session_id, reference.safety_decision_id, reference.attempt_id, Jsonb(source)))
+    assert evidence_counts() == (0, 0)
+    assert record_choice(client, example["withdraw_request"]).status_code == 204
+    with pytest.raises(AssessmentSafetyConflict, match="^stale_safety$"):
+        repo.issue_assessment(owner, before_withdrawal, AssessmentIssue.model_validate(body),
+                              SafetyDecision.model_validate(response.json()["safety"]))
+    with pytest.raises(AssessmentSafetyConflict, match="^stale_safety$"):
+        repo.transition_capture(owner, reference, "check")
+    with pytest.raises(psycopg.Error) as withdrawn:
+        publish_squat(publisher, owner, reference, make_result(reference))
+    assert withdrawn.value.sqlstate == "PT409"
+    assert evidence_counts() == (0, 0)
+
+    assert record_choice(client, example["consent_request"]).status_code == 204
+    new_refs = capture_reference(client.post(issue, json=body).json()["authority"])
+    assert new_refs["attempt_id"] != refs["attempt_id"]
+    fresh = CaptureReference.model_validate(new_refs)
+    result = make_result(fresh)
+    receipt = publish_squat(publisher, owner, fresh, result)
+    assert publish_squat(publisher, owner, fresh, result) == receipt
+    assert evidence_counts() == (1, 1)
+    with pytest.raises(AssessmentSafetyConflict, match="^attempt_used$"):
+        repo.transition_capture(owner, fresh, "check")
+
+    evidence_ref = AssessmentReference(session_id=fresh.session_id, safety_decision_id=fresh.safety_decision_id,
+                                       analysis_id=receipt.analysis_id, data_mode=fresh.data_mode)
+    evidence = repo.get_assessment_evidence(owner, evidence_ref)
+    assert evidence.analysis.attempt_id == fresh.attempt_id
+
+
+@pytest.mark.skipif(not os.getenv("R3_PREFIX_ONLY"), reason="explicit R3-prefix database lane only")
+def test_r3_prefix_rejects_missing_attempt_in_trigger(local_db):
+    import psycopg
+    from psycopg.types.json import Jsonb
+
+    connect, admin, owner, _ = local_db
+    assert admin.execute("select to_regclass('safemove_evidence.squat_publication_receipts')").fetchone() == (None,)
+    with connect("authenticated", owner) as caller:
+        caller.execute("select public.safemove_assessment_consent('granted','assessment-v1','assessment','synthetic')")
     with connect("service_role") as writer:
         legacy_session, legacy_decision = writer.execute("""insert into safemove_evidence.squat_authorizations
             (user_id,safety_revision,data_mode,expires_at,safety_intake)
             values (%s,1,'synthetic',clock_timestamp()+interval '10 minutes','{}') returning session_id,safety_decision_id""",
             (owner,)).fetchone()
-        with pytest.raises(psycopg.Error) as legacy:
-            store_capture(writer, {"session_id": legacy_session, "safety_decision_id": legacy_decision}, None)
-        assert legacy.value.sqlstate == "PT404"
-
         with pytest.raises(psycopg.Error) as missing:
-            store_capture(writer, refs, None)
+            writer.execute("""insert into safemove_evidence.squat_analyses
+                (user_id,session_id,safety_decision_id,attempt_id,data_mode,measured_at,analyzed_at,payload)
+                values (%s,%s,%s,null,'synthetic',now(),now(),%s)""", (owner, legacy_session, legacy_decision, Jsonb({})))
         assert missing.value.sqlstate == "PT404"
-        assert client.post(consent, json=example["withdraw_request"]).status_code == 204
-        with pytest.raises(AssessmentSafetyConflict, match="^stale_safety$"):
-            repo.issue_assessment(owner, before_withdrawal, AssessmentIssue.model_validate(body),
-                                  SafetyDecision.model_validate(response.json()["safety"]))
-        with pytest.raises(AssessmentSafetyConflict, match="^stale_safety$"):
-            repo.transition_capture(owner, reference, "check")
-        with pytest.raises(psycopg.Error) as withdrawn:
-            store_capture(writer, refs, refs["attempt_id"])
-        assert withdrawn.value.sqlstate == "PT409"
-        assert admin.execute("select count(*) from safemove_evidence.squat_analyses where user_id=%s", (owner,)).fetchone() == (0,)
-
-        assert client.post(consent, json=example["consent_request"]).status_code == 204
-        new_refs = capture_reference(client.post(issue, json=body).json()["authority"])
-        assert new_refs["attempt_id"] != refs["attempt_id"]
-        analysis_id = store_capture(writer, new_refs, new_refs["attempt_id"])
-        with pytest.raises(AssessmentSafetyConflict, match="^attempt_used$"):
-            repo.transition_capture(owner, CaptureReference.model_validate(new_refs), "check")
-
-        evidence_ref = AssessmentReference(session_id=new_refs["session_id"], safety_decision_id=new_refs["safety_decision_id"],
-                                           analysis_id=analysis_id, data_mode="synthetic")
-        evidence = repo.get_assessment_evidence(owner, evidence_ref)
-        assert evidence.analysis.attempt_id == UUID(new_refs["attempt_id"])
+    assert admin.execute("select count(*) from safemove_evidence.squat_analyses where user_id=%s",
+                         (owner,)).fetchone() == (0,)
 
 
 @pytest.mark.parametrize(("change", "error"), [
@@ -223,7 +264,7 @@ def test_capture_lifecycle_rejects_stale_references(local_db, local_api, example
     _, admin, owner, _ = local_db
     client, repo = local_api
     body = example["issue_request"]
-    assert client.post("/api/assessment/consent", json=example["consent_request"]).status_code == 204
+    assert record_choice(client, example["consent_request"]).status_code == 204
     authority = client.post("/api/assessment/issue", json=body).json()["authority"]
     refs = capture_reference(authority)
     reference = CaptureReference.model_validate(refs)
@@ -243,7 +284,7 @@ def test_capture_lifecycle_rejects_stale_references(local_db, local_api, example
     elif change == "profile_revision":
         admin.execute("update public.user_profiles set age=age+1 where user_id=%s", (owner,))
     elif change == "regrant":
-        assert client.post("/api/assessment/consent", json=example["consent_request"]).status_code == 204
+        assert record_choice(client, example["consent_request"]).status_code == 204
 
     with pytest.raises(AssessmentSafetyConflict, match=f"^{error}$"):
         repo.transition_capture(owner, reference, "check")
@@ -256,7 +297,7 @@ def test_capture_denies_foreign_or_mismatched_references(local_db, local_api, ex
     connect, _, owner, other = local_db
     client, repo = local_api
     body = example["issue_request"]
-    assert client.post("/api/assessment/consent", json=example["consent_request"]).status_code == 204
+    assert record_choice(client, example["consent_request"]).status_code == 204
     authority = client.post("/api/assessment/issue", json=body).json()["authority"]
     refs = capture_reference(authority)
     foreign = client.post("/api/assessment/capture/stop", json=refs, headers={"Authorization": "Bearer other"})
@@ -289,7 +330,7 @@ def test_gate_holds_and_revision_compare_and_swap(local_db, local_api, example):
     _, admin, owner, _ = local_db
     client, repo = local_api
     body = example["issue_request"]
-    assert client.post("/api/assessment/consent", json=example["consent_request"]).status_code == 204
+    assert record_choice(client, example["consent_request"]).status_code == 204
     baseline = client.post("/api/assessment/issue", json=body).json()
     before_mutation = repo.get_issuance_snapshot(owner)
     admin.execute("update public.user_profiles set age=age+1 where user_id=%s", (owner,))
@@ -326,7 +367,7 @@ def test_urgent_response_survives_issuance_failures(local_db, local_api, example
     _, admin, owner, _ = local_db
     client, repo = local_api
     body = example["issue_request"]
-    assert client.post("/api/assessment/consent", json=example["consent_request"]).status_code == 204
+    assert record_choice(client, example["consent_request"]).status_code == 204
     current = client.post("/api/assessment/issue", json=body).json()["authority"]
     read_snapshot = SupabaseUserIntelligenceRepository.get_issuance_snapshot
 
