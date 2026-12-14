@@ -3,9 +3,10 @@ from logging import getLogger
 from fastapi import APIRouter, Response
 
 from ..longitudinal.analysis import LongitudinalRules
+from ..schemas.contracts import DataMode
 from .assessment_authority import AssessmentIssue, AssessmentIssuance, CaptureAction, CaptureReference
 from .assessment_evidence import AssessmentSafetyConflict
-from .consent import AssessmentConsent
+from .consent import AssessmentConsent, AssessmentConsentState
 from .data_access import CurrentUserData
 from .repository import RepositoryUnavailableError
 from .router import UserIntelligenceRoute
@@ -25,6 +26,10 @@ def create_assessment_authority_router(
         if not isinstance(access.repository, SupabaseUserIntelligenceRepository):
             raise RepositoryUnavailableError
         return access.repository
+
+    @router.get("/consent")
+    def consent_state(access: CurrentUserData, data_mode: DataMode) -> AssessmentConsentState:
+        return authenticated_repository(access).assessment_consent_state(access.user_id, data_mode)
 
     @router.post("/consent", status_code=204, response_class=Response)
     def record_consent(access: CurrentUserData, choice: AssessmentConsent) -> Response:

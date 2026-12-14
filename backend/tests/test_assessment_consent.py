@@ -12,7 +12,8 @@ from app.personalization.supabase_repository import SupabaseUserIntelligenceRepo
 @pytest.mark.parametrize("status", ["granted", "withdrawn"])
 def test_consent_uses_owner_client_only(status):
     owner = uuid4()
-    body = dict(status=status, scope="assessment", policy_version="assessment-v1", data_mode="synthetic")
+    body = dict(status=status, scope="assessment", policy_version="assessment-v1", data_mode="synthetic",
+                request_id=str(uuid4()), expected_consent_revision=0)
     choice = AssessmentConsent(**body)
     calls = []
 
@@ -26,8 +27,9 @@ def test_consent_uses_owner_client_only(status):
             repo.record_assessment_consent(uuid4(), choice)
         repo.record_assessment_consent(owner, choice)
     request, = calls
-    assert request.url.path == "/rest/v1/rpc/safemove_assessment_consent"
+    assert request.url.path == "/rest/v1/rpc/safemove_record_assessment_consent"
     assert json.loads(request.content) == body
-    for invalid in (dict(user_id=owner), dict(scope="camera"), dict(status="unknown"), dict(policy_version=" ")):
+    for invalid in (dict(user_id=owner), dict(scope="camera"), dict(status="unknown"), dict(policy_version=" "),
+                    dict(expected_consent_revision=-1), dict(expected_consent_revision=True), dict(request_id=owner.int)):
         with pytest.raises(ValidationError):
             AssessmentConsent(**(body | invalid))

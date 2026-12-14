@@ -1,6 +1,7 @@
 {
   "consent_request": {
-    "status": "granted", "policy_version": "assessment-v1", "scope": "assessment", "data_mode": "synthetic"
+    "status": "granted", "policy_version": "assessment-v1", "scope": "assessment", "data_mode": "synthetic",
+    "request_id": "dbe4bd4b-824e-4c32-8502-bc4463e037dd", "expected_consent_revision": 0
   },
   "issue_request": {
     "movement": "squat", "variant": "unloaded", "protocol": "bodyweight_v1", "data_mode": "synthetic",
@@ -37,7 +38,8 @@
     "movement": "squat", "protocol": "bodyweight_v1", "data_mode": "synthetic"
   },
   "withdraw_request": {
-    "status": "withdrawn", "policy_version": "assessment-v1", "scope": "assessment", "data_mode": "synthetic"
+    "status": "withdrawn", "policy_version": "assessment-v1", "scope": "assessment", "data_mode": "synthetic",
+    "request_id": "bb5a9729-d35f-401f-87bd-24ec2b47150a", "expected_consent_revision": 1
   },
   "pending_capture_after_withdrawal": {"http_status": 409, "code": "stale_safety"}
 }

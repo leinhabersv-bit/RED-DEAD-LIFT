@@ -9,7 +9,7 @@ from pydantic import ValidationError
 from ..longitudinal.schemas import Alert, Assessment, MovementObservation, PracticeLog
 from .assessment_authority import AssessmentIssue, CaptureAction, CaptureAuthority, CaptureReference, IssuanceSnapshot
 from .assessment_evidence import AssessmentEvidence, AssessmentSafetyConflict
-from .consent import AssessmentConsent
+from .consent import AssessmentConsent, AssessmentConsentState
 from .recommendation_schemas import AssessmentReference
 from .repository import DuplicateRecordError, RepositoryUnavailableError, ScreeningHistory
 from .schemas import InjuryRecord, InjuryUpdate, PainRecord, ProfileRecord, ProfileUpdate, Schema
@@ -117,9 +117,22 @@ class SupabaseUserIntelligenceRepository:
     def record_assessment_consent(self, user_id: UUID, choice: AssessmentConsent) -> None:
         self._scope(user_id)
         response = self._request(
-            "POST", "rpc/safemove_assessment_consent", json=choice.model_dump(mode="json"),
+            "POST", "rpc/safemove_record_assessment_consent", json=choice.model_dump(mode="json"),
         )
+        if response.status_code == 409 and error_code(response) == "PT409":
+            reason = response_json(response).get("message")
+            supported = ("consent_request_conflict", "consent_policy_changed", "consent_profile_required")
+            raise AssessmentSafetyConflict(reason if reason in supported else "stale_consent")
         self._require_success(response)
+
+    def assessment_consent_state(self, user_id: UUID, data_mode: str) -> AssessmentConsentState:
+        self._scope(user_id)
+        response = self._request("POST", "rpc/safemove_assessment_consent_state", json={"data_mode": data_mode})
+        self._require_success(response)
+        try:
+            return AssessmentConsentState.model_validate(response_json(response))
+        except ValidationError:
+            raise RepositoryUnavailableError from None
 
     def _authority_rpc(self, user_id: UUID, name: str, **params):
         self._scope(user_id)

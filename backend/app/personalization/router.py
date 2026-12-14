@@ -81,6 +81,10 @@ class UserIntelligenceRoute(APIRoute):
                 )
             except AssessmentSafetyConflict as error:
                 message = {
+                    "stale_consent": "Refresh assessment consent before recording a new choice.",
+                    "consent_request_conflict": "This consent request cannot be reused for a different choice.",
+                    "consent_policy_changed": "Review the current assessment consent policy before granting consent.",
+                    "consent_profile_required": "Complete your profile before granting assessment consent.",
                     "consent_required": "Grant current assessment consent before capturing.",
                     "attempt_used": "This capture attempt already has recorded evidence.",
                 }.get(error.code, "Assessment completion is paused. Run a new safety check.")
