@@ -32,7 +32,7 @@ export interface NormalizedProgressSession {
   detailLabel: string;
   dateLabel: string;
   limitations?: string[];
-  observations?: { movement: string; details: string[] }[];
+  observations?: { movement: string; protocol?: string; details: string[] }[];
 }
 
 export interface NormalizedAlertItem {
@@ -206,13 +206,15 @@ function savedObservation(raw: unknown) {
       }
     }
   }
+  let protocol: string | undefined;
   if (row.conditions && typeof row.conditions === 'object') {
     const c = row.conditions as Record<string, unknown>;
+    protocol = typeof c.protocol === 'string' ? c.protocol.trim() || undefined : undefined;
     const setup = [text(c.camera_view), text(c.protocol), text(c.scoring_version)].filter(Boolean);
     if (setup.length) details.push('Setup · ' + setup.join(' · '));
   }
   if (row.data_mode) details.push('Source · ' + text(row.data_mode));
-  return [{ movement: row.movement, details }];
+  return [{ movement: row.movement, protocol, details }];
 }
 
 export function normalizeProgressPayload(raw: unknown): {
@@ -399,5 +401,15 @@ export function verifiedPracticeCards(data: GuidanceEnvelope & { recommendations
   return data.recommendations.flatMap(row => {
     if (!row || ![row.practice_name, row.observation, row.focus, row.reason].every(text => typeof text === 'string' && text.trim())) return [];
     return [{ name: String(row.practice_name), observation: String(row.observation), focus: String(row.focus), reason: String(row.reason) }];
+  });
+}
+
+
+export function filterSessions(sessions: NormalizedProgressSession[], movement: string, protocol: string, reportsOnly: boolean) {
+  return sessions.filter(session => {
+    if (reportsOnly && !session.reportId) return false;
+    if (!movement && !protocol) return true;
+    return session.observations?.some(item =>
+      (!movement || item.movement === movement) && (!protocol || item.protocol === protocol));
   });
 }

@@ -1,3 +1,4 @@
+import { ResearchPreview } from './ResearchPreview.tsx';
 import { useCallback,useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { CoachingPanel } from '../../../src/features/coaching/CoachingPanel.tsx';
@@ -14,6 +15,10 @@ const safety={status:'eligible',allowed_movements:['squat'],restricted_movements
 const envelope={safety,decision:{status:'available',movement:'squat'},visual_safety_message:'Fixture visual safety notice. Stop for discomfort.'};
 const calls:{path:string;body:Record<string,unknown>}[]=[];
 let fresh=0,urgent=false,playbacks=0,release:(()=>void)|null=null;
+if (location.search === '?playback') {
+  // Isolate playback controls from the browser codec and audio hardware.
+  window.Audio = class extends Audio { constructor() { super(); } };
+}
 const audioPlay=HTMLMediaElement.prototype.play;
 HTMLMediaElement.prototype.play=function(){playbacks++;return Promise.resolve();};
 const originalFetch=window.fetch.bind(window);
@@ -34,6 +39,7 @@ window.fetch=async(input,init)=>{
     return json({...envelope,conversation_id:ids[index],status:'answered',text:index===0?'First fixture answer':'New fixture answer'});
   }
   if(path==='/api/voice/speak'){
+    if(location.search==='?playback')return json({...envelope,status:'audio',text:'Test playback',audio_base64:'AAAA',media_type:'audio/mpeg'});
     if(body.conversation_id===ids[0]){
       // Intentionally deliver the result even after cancellation to exercise the stale response guard.
       await new Promise<void>(resolve=>{release=()=>{release=null;resolve();};});
@@ -63,4 +69,4 @@ export function Fixture(){
   const withProgress=new URLSearchParams(location.search).has('progress-hold');
   return <main className="p3-root"><h1>Test-only recovery</h1>{hold?<p role="alert">{hold}</p>:<><CoachingPanel assessmentId="fixture" sessionId="fixture" movement="squat" getToken={getToken} safetyIntake={safetyIntake} trustedReference={reference} onTrustedHold={onHold} localEvidence={{en:'Fixture measurement summary.',es:'Resumen de prueba.'}}/>{withProgress&&<ProgressPanel assessmentId="fixture" sessionId="fixture" movement="squat" getToken={getToken} onSafetyHold={onHold}/>}</>}</main>;
 }
-createRoot(document.getElementById('root')!).render(<Fixture/>);
+createRoot(document.getElementById('root')!).render(location.search==='?research' ? <ResearchPreview/> : <Fixture/>);
