@@ -139,6 +139,8 @@ class BioMemory:
         ids: dict[UUID, HistoryObservation] = {}
         attempts: dict[UUID, UUID] = {}
         for observation in self.observations:
+            if not isinstance(observation, HistoryObservation):
+                raise ValueError("measured_history_requires_history_observation")
             if observation.subject_id != self.subject_id:
                 raise ValueError("subject_mismatch")
             old = ids.get(observation.observation_id)
