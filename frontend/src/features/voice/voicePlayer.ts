@@ -125,9 +125,13 @@ export function selectCoachVoice(
 export function splitIntoNaturalSentences(text: string): string[] {
   const cleaned = text.replace(/\s+/g, ' ').trim();
   if (!cleaned) return [];
-  const sentences = new Intl.Segmenter(undefined, { granularity: 'sentence' }).segment(cleaned);
+  // Older WebViews may not implement Intl.Segmenter. Keep punctuation and
+  // decimal numbers intact when using the compatibility path.
+  const sentences = typeof Intl.Segmenter === 'function'
+    ? Array.from(new Intl.Segmenter(undefined, { granularity: 'sentence' }).segment(cleaned), part => part.segment)
+    : (cleaned.match(/.*?[.!?]+(?=\s|$)|.+$/g) ?? [cleaned]);
   const chunks: string[] = [];
-  for (const { segment } of sentences) {
+  for (const segment of sentences) {
     let remaining = segment.trim();
     // Keep speech engine requests short. Split at a word boundary when a sentence is long.
     while (remaining.length > 155) {

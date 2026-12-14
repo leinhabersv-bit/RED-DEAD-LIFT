@@ -16,7 +16,7 @@ import {
   toBackendSafetyIntake,
   type TokenProvider,
 } from './p3Api.ts';
-import { evaluateLocalSafety, isMovementAllowed, MOVEMENTS_META, validateOnboarding } from './p3Logic.ts';
+import { evaluateLocalSafety, isMovementAllowed, MOVEMENTS_META, supportsMeasuredView, validateOnboarding } from './p3Logic.ts';
 import type {
   AssessmentBundle,
   CompletedAssessment,
@@ -215,7 +215,7 @@ export function RedDeadLiftApp({
   const selectedSession = bundle?.screening?.status === 'ready' ? bundle.screening.sessions.find(s => s.movement === movement && s.data_mode === 'real') : undefined;
   const selectedStep = bundle?.screening?.status === 'ready' ? bundle.screening.steps.find(step => step.movement === movement) : undefined;
   const sessionId = selectedSession?.id ?? `${localId}-${movement}`;
-  const canEnterLab = movementChosen && isMovementAllowed(bundle?.safety ?? null, movement);
+  const canEnterLab = movementChosen && supportsMeasuredView(movement, view) && isMovementAllowed(bundle?.safety ?? null, movement);
   const requiresSession = bundle?.sourceMode === 'api';
   const hasToken = Boolean(getToken ? getToken() : authToken);
   const allowLive = authReady && draft.consent && (bundle?.sourceMode === 'local' ? !hasToken : requiresSession && !!selectedSession && hasToken);

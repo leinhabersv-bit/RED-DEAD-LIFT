@@ -3,6 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   appendReplay,
+  supportsMeasuredView,
+  canOfferReviewGuidance,
   assignSquatFramePhases,
   buildGuidedReplayMoments,
   buildRepCoachCue,
@@ -1004,4 +1006,35 @@ test('voice ranking prefers natural/neural voices over legacy robotic voices and
   const chunks = splitIntoNaturalSentences(longText);
   assert.ok(chunks.length >= 2);
   assert.equal(chunks.join(' '), longText);
+});
+
+test('public replay only permits views with measured evidence', () => {
+  for (const movement of ['squat', 'running', 'deadlift'] as const) {
+    assert.equal(supportsMeasuredView(movement, 'side'), true);
+    assert.equal(supportsMeasuredView(movement, 'front'), false);
+  }
+  for (const movement of ['jump', 'lunge'] as const) {
+    assert.equal(supportsMeasuredView(movement, 'side'), true);
+    assert.equal(supportsMeasuredView(movement, 'front'), true);
+  }
+});
+
+test('post-capture guidance fails closed before review and on any hold', () => {
+  assert.equal(canOfferReviewGuidance(false, false), false);
+  assert.equal(canOfferReviewGuidance(false, true), false);
+  assert.equal(canOfferReviewGuidance(true, true), false);
+  assert.equal(canOfferReviewGuidance(true, false), true);
+});
+
+test('Mandy splits speech on older browsers without Intl.Segmenter', () => {
+  const descriptor = Object.getOwnPropertyDescriptor(Intl, 'Segmenter');
+  try {
+    Object.defineProperty(Intl, 'Segmenter', { configurable: true, value: undefined });
+    const sentence = 'Pause at 1.25 seconds. Keep your usual range. Ready?';
+    const parts = splitIntoNaturalSentences(sentence);
+    assert.deepEqual(parts, ['Pause at 1.25 seconds.', 'Keep your usual range.', 'Ready?']);
+  } finally {
+    if (descriptor) Object.defineProperty(Intl, 'Segmenter', descriptor);
+    else Reflect.deleteProperty(Intl, 'Segmenter');
+  }
 });

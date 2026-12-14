@@ -17,6 +17,7 @@ import type { LocalBaseline } from './localComparison.ts';
 import { TrustedAssessmentPanel } from './TrustedAssessmentPanel.tsx';
 import type { TrustedReceipt } from './trustedAssessment.ts';
 import { reviewNextStep } from './formReview.ts';
+import { canOfferReviewGuidance } from './p3Logic.ts';
 import { captureEvidenceDigest, printableCaptureEvidence, spokenCaptureEvidence } from './captureEvidenceDigest.ts';
 
 const SKELETON_LINKS: Array<[number, number]> = [
@@ -73,6 +74,7 @@ export function EvidenceReport({
     trustedReceiptState?.token === getToken?.() ? trustedReceiptState?.receipt ?? null : null;
   const [trustedHold, setTrustedHold] = useState(false);
   const [holdMessage, setHoldMessage] = useState('');
+  const guidanceAllowed = canOfferReviewGuidance(postCaptureReviewed, trustedHold);
   const holdGuidance = useCallback(
     (message?: string) => {
       stopBrowserSpeech();
@@ -196,7 +198,7 @@ export function EvidenceReport({
   // Hold the video on the measured frame while Mandy explains it.
   useEffect(() => {
     if (!playing || narratingReplay || speakingSummary || frames.length < 2) return;
-    if (guidedVoice && !trustedHold) {
+    if (guidedVoice && guidanceAllowed) {
       const moment = guidedMoments.find(item =>
         !narratedMoments.current.has(item.id) &&
         item.timestamp_ms <= frames[index].timestamp_ms &&
@@ -222,7 +224,7 @@ export function EvidenceReport({
       setIndex(index + 1);
     }, Math.max(60, Math.round(frameInterval / replaySpeed)));
     return () => window.clearTimeout(timer);
-  }, [playing, narratingReplay, speakingSummary, index, frames, replaySpeed, guidedVoice, guidedMoments, trustedHold]);
+  }, [playing, narratingReplay, speakingSummary, index, frames, replaySpeed, guidedVoice, guidedMoments, guidanceAllowed]);
 
   function jumpToTimestamp(ms: number) {
     setPlaying(false);
@@ -233,7 +235,7 @@ export function EvidenceReport({
 
   function inspectGuidedMoment(moment: GuidedReplayMoment) {
     jumpToTimestamp(moment.timestamp_ms);
-    if (guidedVoice && !trustedHold) {
+    if (guidedVoice && guidanceAllowed) {
       narratedMoments.current.add(moment.id);
       primeVoiceSynthesis();
       speakBrowserText(moment.narration, { preferLocalOnly: true });
@@ -246,6 +248,7 @@ export function EvidenceReport({
   const tips = [digest.review.detail, paceNote?.narration ?? nextStep];
 
   function toggleSummaryAudio() {
+    if (!guidanceAllowed) return;
     if (speakingSummary) {
       stopBrowserSpeech();
       setSpeakingSummary(false);
@@ -276,13 +279,14 @@ export function EvidenceReport({
       <section className="result-first" aria-label="Mandy quick summary">
         <span className="p3-cap p3-gold">Mandy&apos;s Review · {movementName}</span>
         <h1>{digest.review.title}</h1>
-        <ul className="result-advice-list" aria-label="Plain-English takeaways">
+        {!guidanceAllowed && <p role="status">{trustedHold ? 'Coaching is paused. Start a fresh safety check.' : 'Complete the check-in below to unlock coaching and movement guidance.'}</p>}
+        {guidanceAllowed && <ul className="result-advice-list" aria-label="Plain-English takeaways">
           {tips.map((tip, idx) => (
             <li key={idx}>{tip}</li>
           ))}
-        </ul>
+        </ul>}
         <div className="result-first-actions">
-          <button type="button" className="p3-btn primary" onClick={toggleSummaryAudio} disabled={trustedHold}>
+          <button type="button" className="p3-btn primary" onClick={toggleSummaryAudio} disabled={!guidanceAllowed}>
             {speakingSummary ? <Square size={15} aria-hidden="true" /> : <Volume2 size={15} aria-hidden="true" />}
             {speakingSummary ? 'Stop Mandy' : 'Hear Mandy’s review'}
           </button>
@@ -291,15 +295,15 @@ export function EvidenceReport({
               <Film size={16} aria-hidden="true" /> {movement === 'jump' ? 'Highest hip position' : 'Review key frame'} · {(keyMomentTime / 1000).toFixed(1)}s
             </button>
           )}
-          <button type="button" className="p3-btn" onClick={onReassess}>
+          <button type="button" className="p3-btn" onClick={onReassess} disabled={!guidanceAllowed}>
             Try another set
           </button>
-          <button type="button" className="p3-btn" onClick={onChangeMovement}>
+          <button type="button" className="p3-btn" onClick={onChangeMovement} disabled={!guidanceAllowed}>
             Switch exercise
           </button>
         </div>
         {voiceMessage && <p role="status">{voiceMessage}</p>}
-        {reportUrl && (
+        {guidanceAllowed && reportUrl && (
           <div className="result-first-actions" aria-label="Assessment report">
             <a className="p3-btn primary" href={reportUrl} target="_blank" rel="noopener noreferrer">
               <FileText size={16} aria-hidden="true" /> Open assessment report
@@ -320,7 +324,8 @@ export function EvidenceReport({
             <button
               type="button"
               className={`p3-voice-toggle ${guidedVoice ? 'on' : 'off'}`}
-              aria-pressed={guidedVoice}
+              aria-pressed={guidedVoice && guidanceAllowed}
+              disabled={!guidanceAllowed}
               onClick={() => {
                 const next = !guidedVoice;
                 setGuidedVoice(next);
@@ -421,7 +426,7 @@ export function EvidenceReport({
           </span>
         </div>
 
-        {activeMoment && (
+        {guidanceAllowed && activeMoment && (
           <div className="p3-coach-banner p3-replay-callout" data-severity={activeMoment.severity} role="status" aria-live="polite">
             <div className="p3-coach-banner-head">
               <span className="p3-cap p3-gold">Mandy&apos;s note · {activeMoment.label}</span>
@@ -506,7 +511,7 @@ export function EvidenceReport({
         </div>
       </div>
 
-      {movement === 'squat' && view === 'side' && <ReferenceFormCoach result={result} minObservedKnee={minKneeNumeric} />}
+      {guidanceAllowed && movement === 'squat' && view === 'side' && <ReferenceFormCoach result={result} minObservedKnee={minKneeNumeric} />}
 
       <section className="p3-panel p3-paper p3-post-capture" id="p3-post-capture" aria-label="Post-capture check-in">
         <div>

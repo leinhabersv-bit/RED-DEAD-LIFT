@@ -15,6 +15,7 @@ import {
   assignSquatFramePhases,
   buildRepCoachCue,
   CAPTURE_LIMIT_MS,
+  REPLAY_LIMIT,
   captureIsReviewable,
   captureCountdown,
   captureBoundary,
@@ -142,6 +143,8 @@ function CameraCapture({
   const approachSinceRef = useRef<number | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const recordedChunksRef = useRef<Blob[]>([]);
+  // Keep the finalized video private and available for a failed-measurement retry.
+  const finalizedVideoRef = useRef<Blob | null>(null);
   const [squatProgress, setSquatProgress] = useState<LiveSquatProgress | null>(null);
 
   const [calibration, setCalibration] = useState<CalibrationState>({
@@ -191,6 +194,7 @@ function CameraCapture({
       }
     }
     recordedChunksRef.current = [];
+    finalizedVideoRef.current = null;
   }, []);
 
   const startLocalRecorder = useCallback(() => {
@@ -213,7 +217,8 @@ function CameraCapture({
     }
   }, [discardLocalRecorder]);
 
-  const finalizeLocalVideoUrl = useCallback(async (): Promise<string | null> => {
+  const finalizeLocalVideo = useCallback(async (): Promise<Blob | null> => {
+    if (finalizedVideoRef.current) return finalizedVideoRef.current;
     const rec = recorderRef.current;
     recorderRef.current = null;
     if (rec && rec.state !== 'inactive') {
@@ -234,10 +239,10 @@ function CameraCapture({
     }
     const chunks = recordedChunksRef.current;
     recordedChunksRef.current = [];
-    if (!chunks.length || typeof URL.createObjectURL !== 'function') return null;
+    if (!chunks.length) return null;
     try {
       const blob = new Blob(chunks, { type: chunks[0]?.type || 'video/webm' });
-      return blob.size > 0 ? URL.createObjectURL(blob) : null;
+      return blob.size > 0 ? blob : null;
     } catch {
       return null;
     }
@@ -579,6 +584,12 @@ function CameraCapture({
         });
       }
       nextReviewable = captureIsReviewable(framesRef.current, qualityRef.current);
+      // The API accepts a bounded frame window. Never silently roll the start out
+      // of the retained pose stream while keeping the full recorded video.
+      if (framesRef.current.length >= REPLAY_LIMIT) {
+        endTake('Capture window ended. Preparing your retained take.');
+        return;
+      }
 
       if (movement === 'squat' && view === 'side') {
         nextSquatProgress = liveSquatStage(framesRef.current, view, sideRef.current);
@@ -888,24 +899,22 @@ function CameraCapture({
       return;
     }
     const rawCaptured = [...framesRef.current];
-    const baseTs = rawCaptured[0]?.timestamp_ms ?? 0;
-    const captured = baseTs > 0 || (rawCaptured.at(-1)?.timestamp_ms ?? 0) > 30000
-      ? rawCaptured.map((f) => ({ ...f, timestamp_ms: Math.max(0, f.timestamp_ms - baseTs) }))
-      : rawCaptured;
+    // Capture timestamps share the recorder's active timeline, including its
+    // initial offset. Rebasing to the first pose would shift the video overlay.
+    const captured = rawCaptured;
     const measurementToken = getToken?.() ?? null;
     const captureQuality = {...qualityRef.current};
-    const video = finalizeLocalVideoUrl();
+    const video = finalizeLocalVideo();
     stopAll(true, true);
     const request = new AbortController();
     abortRef.current = request;
     setFinishing(true);
     setIsError(false);
     setStatusMsg('Preparing your replay and report…');
-    const localVideoUrl = await video;
-    if (request.signal.aborted) {
-      if (localVideoUrl) URL.revokeObjectURL(localVideoUrl);
-      return;
-    }
+    const videoBlob = await video;
+    if (request.signal.aborted) return;
+    finalizedVideoRef.current = videoBlob;
+    let localVideoUrl: string | null = null;
     try {
       const measurements = await measureCapturedBatch(movement, view, captured, request.signal);
       if (request.signal.aborted) {
@@ -919,6 +928,10 @@ function CameraCapture({
         return;
       }
       const labeledFrames = assignSquatFramePhases(captured, measurements);
+      if (videoBlob && typeof URL.createObjectURL === 'function') {
+        try { localVideoUrl = URL.createObjectURL(videoBlob); } catch { /* Skeleton-only replay remains available. */ }
+      }
+      finalizedVideoRef.current = null;
       preserveSpeechOnExit.current = true;
       onComplete({
         movement,

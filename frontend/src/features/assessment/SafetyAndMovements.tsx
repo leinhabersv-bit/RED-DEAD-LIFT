@@ -1,7 +1,7 @@
 import type { AssessmentBundle } from './p3Types.ts';
 import { ShieldAlert, ShieldCheck } from 'lucide-react';
 import type { Movement, SafetyDecision, ScreeningStep } from '../../types/contracts.ts';
-import { isMovementAllowed, MOVEMENTS_META } from './p3Logic.ts';
+import { isMovementAllowed, MOVEMENTS_META, supportsMeasuredView } from './p3Logic.ts';
 import type { LocalView } from './p3Types.ts';
 import squatArt from './art/movement-squat.webp';
 import lungeArt from './art/movement-lunge.webp';
@@ -156,7 +156,7 @@ export function SafetyAndMovements({
           <div>
             <h2>Camera orientation</h2>
             <p>
-              Use the recommended angle shown on the exercise card, or choose another view for landmark replay.
+              Choose a camera angle supported by the measurement service. Unsupported views are disabled.
             </p>
           </div>
           <div className="p3-choice-row" aria-label="Camera orientation">
@@ -172,6 +172,7 @@ export function SafetyAndMovements({
               type="button"
               className="p3-choice-btn"
               aria-pressed={selectedView === 'front'}
+              disabled={!supportsMeasuredView(selectedMovement, 'front')}
               onClick={() => onSelectView('front')}
             >
               Front View
@@ -192,7 +193,7 @@ export function SafetyAndMovements({
           <button
             type="button"
             className="p3-btn primary"
-            disabled={blocked || !selectedMovement || !isMovementAllowed(safety, selectedMovement)}
+            disabled={blocked || !selectedMovement || !isMovementAllowed(safety, selectedMovement) || !supportsMeasuredView(selectedMovement, selectedView)}
             onClick={onProceed}
           >
             Open camera lab →
