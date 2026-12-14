@@ -21,6 +21,7 @@ def account_status(response: Response):
 
 if supabase is None:
     @app.api_route("/api/profile", methods=["GET", "POST", "PATCH"])
+    @app.get("/api/integrations/status")
     @app.post("/api/safety/check")
     @app.post("/api/coach/session")
     @app.post("/api/assessment/complete")

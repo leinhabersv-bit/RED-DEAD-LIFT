@@ -1,4 +1,5 @@
 from base64 import b64encode
+from datetime import UTC, datetime
 from hashlib import sha256
 from typing import Literal, Self
 from uuid import UUID
@@ -204,6 +205,38 @@ async def speech_result(
     )
 
 
+def _capability_status(capability: str, status: ProviderStatus, checked_at: str) -> dict:
+    if status.state in ("available", "configured", "mock"):
+        availability = "available"
+        failure = None
+    elif status.state == "degraded":
+        availability = "degraded"
+        code = status.reason if status.reason in ("missing_credentials", "timeout", "rate_limited", "invalid_response", "unavailable") else "unavailable"
+        failure = {
+            "code": code,
+            "retryable": code in ("timeout", "rate_limited", "unavailable"),
+            "retry_after_seconds": None,
+            "message": status.reason or "Provider degraded.",
+        }
+    else:
+        availability = "unavailable"
+        code = "missing_credentials" if status.reason in ("missing_api_key", "missing_model_id", "missing_voice_id") else "unavailable"
+        failure = {
+            "code": code,
+            "retryable": False,
+            "retry_after_seconds": None,
+            "message": status.reason or "Provider unconfigured.",
+        }
+    return {
+        "capability": capability,
+        "provider_name": status.provider,
+        "availability": availability,
+        "checked_at": checked_at,
+        "model_version": None,
+        "failure": failure,
+    }
+
+
 def create_integration_router(
     safe_gate: SafeGate, sport_dna: SportDNA, library: PracticeLibrary,
     coach: CoachingProvider, speech: ElevenLabsSpeech, rules: LongitudinalRules | None = None,
@@ -305,5 +338,21 @@ def create_integration_router(
         else:
             text = assessment_text(result, language)
         return ChatResponse(**fields, conversation_id=conversation_id, status="answered", text=text)
+
+    @router.get("/integrations/status")
+    def integration_status(access: CurrentUserData, response: Response) -> dict:
+        _ = access.user_id
+        response.headers["Cache-Control"] = "no-store"
+        checked_at = datetime.now(UTC).isoformat().replace("+00:00", "Z")
+        data_mode = "mock" if coach.status.state == "mock" else "real"
+        return {
+            "capabilities": [
+                _capability_status("coaching_explanation", coach.status, checked_at),
+                _capability_status("coaching_recommendation", coach.status, checked_at),
+                _capability_status("text_to_speech", speech.status, checked_at),
+                _capability_status("conversational_coaching", coach.status, checked_at),
+            ],
+            "data_mode": data_mode,
+        }
 
     return router

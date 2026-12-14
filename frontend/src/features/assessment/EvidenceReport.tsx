@@ -238,7 +238,7 @@ export function EvidenceReport({
           {getToken?.() && <small>Reporting symptoms requests a safety hold. Unsure pauses this session only.</small>}
         </div>
       </section>
-      <details className="review-section" id="review-replay" onToggle={event => { if (!event.currentTarget.open) setPlaying(false); }}>
+      <details className="review-section" id="review-replay" open onToggle={event => { if (!event.currentTarget.open) setPlaying(false); }}>
         <summary>Replay &amp; frame details</summary>
       <div className="p3-lab-layout">
         <div className="p3-viewport p3-paper" id="p3-replay-evidence">

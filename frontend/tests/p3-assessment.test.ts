@@ -3,10 +3,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   appendReplay,
+  assignSquatFramePhases,
   captureQualityPercent,
   captureIsReviewable,
   captureCountdown,
   captureBoundary,
+  isActiveFrameAcceptable,
+  liveSquatStage,
   returnedToStart,
   reviewBlocker,
   motionCue,
@@ -844,4 +847,49 @@ test('side squat phase times must be observed, ordered and locked to one knee', 
   assert.equal(unavailable.reps,null);
   assert.match(unavailable.review.detail,/orientation/);
   assert.doesNotMatch(spokenCaptureEvidence(unavailable,'en'),/0 squat/);
+});
+
+test('active side-squat frame check accepts deep squat lean and tracks live squat stages', () => {
+  const bottomPose = sampleSquatPose(1.5).map((p, idx) =>
+    // Simulate forward torso lean + arm crossing near shoulder + head dropping in squat
+    idx === 11 ? { ...p, visibility: 0.2 } : idx === 0 ? { ...p, y: 0.65 } : p,
+  );
+  assert.equal(isActiveFrameAcceptable(bottomPose, 'side', 'squat', 'left', false), true);
+  assert.equal(isActiveFrameAcceptable(bottomPose, 'side', 'squat', 'left', true), false);
+
+  const makeAngleFrame = (timestamp_ms: number, deg: number) => {
+    const rad = (deg * Math.PI) / 180;
+    const pts: NormalizedPoint[] = Array.from({ length: 33 }, () => ({ x: 0, y: 0, z: 0, visibility: 0 }));
+    pts[23] = { x: 0.5, y: 0.32, z: 0, visibility: 0.96 };
+    pts[25] = { x: 0.5, y: 0.5, z: 0, visibility: 0.96 };
+    pts[27] = {
+      x: 0.5 + (0.18 * Math.sin(rad)) / 1.6,
+      y: 0.5 - 0.18 * Math.cos(rad),
+      z: 0,
+      visibility: 0.96,
+    };
+    return { timestamp_ms, landmarks: pts, aspect: 1.6, angle: null, phase: 'UNKNOWN' };
+  };
+
+  const angles = [165, 165, 165, 140, 125, 100, 95, 100, 120, 140, 165, 165, 165];
+  const frames = angles.map((a, i) => makeAngleFrame(i * 100, a));
+  assert.equal(liveSquatStage(frames.slice(0, 3), 'side', 'left').stage, 'ready_to_squat');
+  assert.equal(liveSquatStage(frames.slice(0, 5), 'side', 'left').stage, 'descending');
+  assert.equal(liveSquatStage(frames.slice(0, 8), 'side', 'left').stage, 'bottom_reached');
+  assert.equal(liveSquatStage(frames.slice(0, 10), 'side', 'left').stage, 'rising');
+  const done = liveSquatStage(frames, 'side', 'left');
+  assert.equal(done.stage, 'completed');
+  assert.equal(done.repsObserved, 1);
+
+  const report = {
+    ...v14MeasuredFixture(angles, [1000]),
+    side: 'left' as const,
+    cycles: [{ setup_ms: 0, descent_ms: 300, bottom_ms: 500, ascent_ms: 800, completion_ms: 1000 }],
+    reason: null,
+  };
+  const labeled = assignSquatFramePhases(frames, report);
+  assert.deepEqual(
+    [labeled[0].phase, labeled[3].phase, labeled[6].phase, labeled[8].phase, labeled[10].phase],
+    ['SETUP', 'DESCENT', 'BOTTOM', 'ASCENT', 'STAND'],
+  );
 });

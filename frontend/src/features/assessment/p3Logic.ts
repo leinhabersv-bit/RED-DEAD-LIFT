@@ -1,6 +1,8 @@
 import type {
   Movement,
+  ReplayMeasureResult,
   SafetyDecision,
+  SquatReplay,
 } from '../../types/contracts.ts';
 import type {
   CalibrationState,
@@ -523,4 +525,203 @@ export function estimateKneeAnglePreview(
     (Math.acos(Math.max(-1, Math.min(1, (u[0] * v[0] + u[1] * v[1]) / denom))) * 180) /
       Math.PI,
   );
+}
+
+// During active recording, allow natural torso lean, head drop, and arm raise
+// without rejecting frames when the required lower-body joints stay clearly visible.
+export function isActiveFrameAcceptable(
+  landmarks: NormalizedPoint[],
+  view: LocalView,
+  movement: Movement,
+  lockedSide: 'left' | 'right' | null,
+  dim: boolean,
+): boolean {
+  if (dim || landmarks.length === 0) return false;
+  if (view === 'side' && (movement === 'squat' || movement === 'running')) {
+    const legIds =
+      lockedSide === 'right'
+        ? [24, 26, 28]
+        : lockedSide === 'left'
+          ? [23, 25, 27]
+          : null;
+    if (legIds) {
+      return legIds.every((id) => pointQuality(landmarks[id]) >= MIN_VISIBILITY);
+    }
+    const leftOk = [23, 25, 27].every((id) => pointQuality(landmarks[id]) >= MIN_VISIBILITY);
+    const rightOk = [24, 26, 28].every((id) => pointQuality(landmarks[id]) >= MIN_VISIBILITY);
+    return leftOk || rightOk;
+  }
+  const dynamic = movement === 'running' || movement === 'jump';
+  return inspectCapture(landmarks, view, dynamic ? null : lockedSide).usable;
+}
+
+export type LiveSquatStage =
+  | 'stand_first'
+  | 'ready_to_squat'
+  | 'descending'
+  | 'bottom_reached'
+  | 'rising'
+  | 'completed';
+
+export interface LiveSquatProgress {
+  stage: LiveSquatStage;
+  repsObserved: number;
+  minAngle: number | null;
+  currentAngle: number | null;
+  cue: string;
+}
+
+// Mirrors the side-view squat phase sequence for real-time user guidance only.
+// Authoritative repetition counts and phase timestamps still come from the server.
+export function liveSquatStage(
+  frames: readonly LocalFrame[],
+  view: LocalView,
+  lockedSide: 'left' | 'right' | null,
+): LiveSquatProgress {
+  if (view !== 'side' || frames.length === 0) {
+    return {
+      stage: 'stand_first',
+      repsObserved: 0,
+      minAngle: null,
+      currentAngle: null,
+      cue: 'Stand tall briefly, then squat down smoothly.',
+    };
+  }
+
+  let setup: number | null = null;
+  let armed = false;
+  let descent: number | null = null;
+  let bottom: number | null = null;
+  let bottomHeld = false;
+  let ascent: number | null = null;
+  let returnToStanding: number | null = null;
+  let repsObserved = 0;
+  let minAngle: number | null = null;
+  let currentAngle: number | null = null;
+
+  for (const frame of frames) {
+    const angle = estimateKneeAnglePreview(frame.landmarks, view, frame.aspect, lockedSide);
+    const time = frame.timestamp_ms;
+    currentAngle = angle;
+    if (angle === null) {
+      setup = descent = bottom = ascent = returnToStanding = null;
+      armed = bottomHeld = false;
+      continue;
+    }
+    minAngle = minAngle === null ? angle : Math.min(minAngle, angle);
+    if (angle >= 155) {
+      if (descent !== null) {
+        if (
+          setup !== null &&
+          bottom !== null &&
+          ascent !== null &&
+          time - bottom >= 220 &&
+          time - ascent >= 100
+        ) {
+          if (returnToStanding === null) {
+            returnToStanding = time;
+            continue;
+          }
+          if (time - returnToStanding < 120) {
+            continue;
+          }
+          repsObserved += 1;
+          setup = returnToStanding;
+          armed = true;
+          descent = bottom = ascent = returnToStanding = null;
+          bottomHeld = false;
+        } else {
+          setup = time;
+          armed = false;
+          descent = bottom = ascent = returnToStanding = null;
+          bottomHeld = false;
+        }
+      } else if (setup === null) {
+        setup = time;
+      } else {
+        armed = time - setup >= 120;
+      }
+      continue;
+    }
+
+    returnToStanding = null;
+    if (!armed) {
+      setup = descent = bottom = ascent = null;
+      bottomHeld = false;
+      continue;
+    }
+    if (descent === null) {
+      if (angle < 145) descent = time;
+      continue;
+    }
+    if (angle <= 105) {
+      if (ascent !== null) {
+        bottom = ascent = null;
+        bottomHeld = false;
+      }
+      if (time - descent >= 180) {
+        if (bottom === null) {
+          bottom = time;
+        } else if (time - bottom >= 120) {
+          bottomHeld = true;
+        }
+      }
+    } else if (!bottomHeld) {
+      bottom = null;
+    } else if (ascent === null && angle >= 115) {
+      ascent = time;
+    }
+  }
+
+  let stage: LiveSquatStage;
+  let cue: string;
+  if (repsObserved > 0 && descent === null) {
+    stage = 'completed';
+    cue = repsObserved === 1
+      ? 'Full squat recorded — hold upright to finish or continue for another rep.'
+      : `${repsObserved} squats recorded — hold upright to finish.`;
+  } else if (returnToStanding !== null) {
+    stage = 'rising';
+    cue = 'Stand tall and hold steady for a moment…';
+  } else if (ascent !== null) {
+    stage = 'rising';
+    cue = 'Keep pressing up to full standing height.';
+  } else if (bottomHeld) {
+    stage = 'bottom_reached';
+    cue = 'Good depth reached — stand back up smoothly.';
+  } else if (descent !== null) {
+    stage = 'descending';
+    cue = currentAngle !== null && currentAngle <= 115
+      ? 'Almost there — pause briefly at the bottom, then stand up.'
+      : 'Squatting down — lower steadily within a comfortable range.';
+  } else if (armed) {
+    stage = 'ready_to_squat';
+    cue = 'Ready — bend your knees into a controlled squat, then stand back up.';
+  } else {
+    stage = 'stand_first';
+    cue = 'Stand tall for a moment so your starting position registers.';
+  }
+
+  return { stage, repsObserved, minAngle, currentAngle, cue };
+}
+
+export function assignSquatFramePhases(
+  frames: readonly LocalFrame[],
+  measurements: ReplayMeasureResult | SquatReplay,
+): LocalFrame[] {
+  const cycles = 'cycles' in measurements ? measurements.cycles : [];
+  return frames.map((frame, index) => {
+    const angle = measurements.samples[index]?.values.knee_angle ?? null;
+    let phase = angle === null ? 'UNTRACKED' : 'TRACKED';
+    for (const cycle of cycles) {
+      if (frame.timestamp_ms < cycle.setup_ms || frame.timestamp_ms > cycle.completion_ms) continue;
+      if (frame.timestamp_ms < cycle.descent_ms) phase = 'SETUP';
+      else if (frame.timestamp_ms < cycle.bottom_ms) phase = 'DESCENT';
+      else if (frame.timestamp_ms < cycle.ascent_ms) phase = 'BOTTOM';
+      else if (frame.timestamp_ms < cycle.completion_ms) phase = 'ASCENT';
+      else phase = 'STAND';
+      break;
+    }
+    return { ...frame, angle, phase };
+  });
 }

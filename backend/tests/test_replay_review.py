@@ -159,3 +159,43 @@ def test_squat_phase_review_returns_only_observed_phase_times():
     assert data["reason"] is None and data["side"] == "left"
     assert data["cycles"] == [dict(setup_ms=0, descent_ms=300, bottom_ms=500, ascent_ms=800, completion_ms=1000)]
     assert data["repetition_timestamps_ms"] == [1000]
+
+
+def test_squat_replay_prefers_better_tracked_near_right_leg_over_occluded_left():
+    from math import cos, radians, sin
+
+    angles = [165, 165, 165, 140, 125, 100, 95, 100, 120, 140, 165, 165, 165]
+    frames = []
+    for index, angle in enumerate(angles):
+        direction = radians(angle)
+        right_ankle = {
+            "x": 0.5 + 0.18 * sin(direction) / 1.6,
+            "y": 0.5 - 0.18 * cos(direction),
+            "visibility": 0.96,
+        }
+        # Far left leg is visible briefly at start, then occluded mid-squat
+        left_visible = index < 4
+        frames.append({
+            "timestamp_ms": index * 100,
+            "aspect": 1.6,
+            "joints": {
+                "left_hip": {"x": 0.48, "y": 0.32, "visibility": 0.7 if left_visible else 0.2},
+                "left_knee": {"x": 0.48, "y": 0.5, "visibility": 0.7 if left_visible else 0.2},
+                "left_ankle": {"x": 0.48, "y": 0.68, "visibility": 0.7 if left_visible else 0.2},
+                "right_hip": {"x": 0.5, "y": 0.32, "visibility": 0.96},
+                "right_knee": {"x": 0.5, "y": 0.5, "visibility": 0.96},
+                "right_ankle": right_ankle,
+            },
+        })
+    body = {"movement": "squat", "view": "side", "samples": frames}
+    with TestClient(app) as client:
+        squat_res = client.post("/api/replay/squat", json=body)
+        measure_res = client.post("/api/replay/measure", json=body)
+    assert squat_res.status_code == 200
+    data = squat_res.json()
+    assert data["side"] == "right"
+    assert data["reason"] is None
+    assert data["repetition_timestamps_ms"] == [1000]
+    assert all(s["values"]["knee_angle"] == s["values"]["right_knee_degrees"] for s in data["samples"])
+    assert measure_res.status_code == 200
+    assert measure_res.json()["repetition_timestamps_ms"] == [1000]
