@@ -70,7 +70,11 @@ export function EvidenceReport({
   const trustedReceipt=trustedReceiptState?.token===getToken?.()?trustedReceiptState?.receipt??null:null;
   const [trustedHold,setTrustedHold]=useState(false);
   const [holdMessage,setHoldMessage]=useState('');
-  const holdGuidance = useCallback((message?:string) => { setTrustedHold(true); if(message)setHoldMessage(message); }, []);
+  const holdGuidance = useCallback((message?:string) => {
+    setTrustedHold(true);
+    onClearBaseline();
+    if(message)setHoldMessage(message);
+  }, [onClearBaseline]);
   const approvedReference=trustedReceipt?.status==='measured'&&!trustedReceipt.hold&&!trustedHold?result.trustedReference:null;
   const [playing, setPlaying] = useState(false);
   const [replayNotice, setReplayNotice] = useState('');
@@ -435,7 +439,7 @@ export function EvidenceReport({
       <div id="session-trace"><MetricEvidenceExplorer samples={measurements.samples} activeMs={frame?.timestamp_ms} onJump={jumpToTimestamp}/></div>
       {movement === 'squat' && view === 'side' && <div className="p3-live-evidence-grid">
         <RepetitionEvidence result={result} onJump={jumpToTimestamp} />
-        {postCaptureReviewed && !trustedHold ? <LocalGhostComparison key={sessionId} result={result} baseline={baseline} onBaseline={onKeepBaseline} onClear={onClearBaseline} onJump={jumpToTimestamp} /> : <section className="p3-panel p3-paper"><h2>Ghost-Fit comparison</h2><p>Complete the post-capture symptom check before comparing or retaining a baseline.</p><button type="button" className="p3-btn" onClick={()=>document.getElementById('p3-post-capture')?.scrollIntoView({block:'start'})}>Review symptoms</button></section>}
+        {postCaptureReviewed && !trustedHold ? <LocalGhostComparison key={sessionId} result={result} baseline={baseline} onBaseline={onKeepBaseline} onClear={onClearBaseline} onJump={jumpToTimestamp} /> : <section className="p3-panel p3-paper"><h2>Ghost-Fit comparison</h2><p>{trustedHold ? 'Comparison paused by the current safety decision. The retained baseline has been cleared.' : 'Complete the post-capture symptom check before comparing or retaining a baseline.'}</p>{trustedHold ? <button type="button" className="p3-btn" onClick={onReassess}>Start fresh screening</button> : <button type="button" className="p3-btn" onClick={()=>document.getElementById('p3-post-capture')?.scrollIntoView({block:'start'})}>Review symptoms</button>}</section>}
       </div>}
       </details>
           <div id="session-download" className="p3-panel p3-paper">
@@ -452,7 +456,7 @@ export function EvidenceReport({
               <button
                 type="button"
                 className="p3-btn"
-                disabled={!postCaptureReviewed} hidden={!postCaptureReviewed}
+                disabled={!postCaptureReviewed || trustedHold} hidden={!postCaptureReviewed || trustedHold}
                 onClick={() => {
                   setHandoffNotice('Your replay is still available in this tab.');
                   document.getElementById('p4-coaching')?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' });
@@ -498,6 +502,7 @@ export function EvidenceReport({
             reps={result.reps}
             qualityPct={quality}
             getToken={getToken}
+            onSafetyHold={holdGuidance}
           />}
       </div>}
       </>}

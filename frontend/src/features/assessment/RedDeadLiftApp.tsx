@@ -80,6 +80,7 @@ export function RedDeadLiftApp({
   const entry = preferredMovement || new URLSearchParams(window.location.search).get('start') === '1' ? 1 : 0;
   const [screen, setScreen] = useState<Screen>(entry);
   const [localBaseline, setLocalBaseline] = useState<LocalBaseline | null>(null);
+  const clearLocalBaseline = useCallback(() => setLocalBaseline(null), []);
   const [unlocked, setUnlocked] = useState<Screen>(entry);
   const [onboardingStep, setOnboardingStep] = useState<1 | 2 | 3>(1);
   const [draft, setDraft] = useState<OnboardingDraft>(INITIAL_DRAFT);
@@ -632,7 +633,7 @@ export function RedDeadLiftApp({
             result={completed}
             baseline={localBaseline}
             onKeepBaseline={value => reassess(value)}
-            onClearBaseline={() => setLocalBaseline(null)}
+            onClearBaseline={clearLocalBaseline}
             safetyIntake={reviewSafetyIntake}
             getToken={effectiveGetToken}
             onChangeMovement={() => reassess(null,true)}

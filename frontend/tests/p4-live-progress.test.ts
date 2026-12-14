@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { comparisonSummary, currentAlertSnapshot, parseLiveProgress } from '../src/features/dashboard/liveProgress.ts';
+import { comparisonSummary, currentAlertSnapshot, parseLiveProgress, progressHoldMessage } from '../src/features/dashboard/liveProgress.ts';
 import { mapBodyRegion } from '../src/features/assessment/p3Api.ts';
 
 test('progress charts preserve non-comparable gaps and order sessions chronologically', () => {
@@ -63,4 +63,17 @@ test('comparison requires matching server sessions and respects missing or incom
   assert.deepEqual(read()?.metrics, []);
   comparison.status = 'unrecognized';
   assert.equal(read(), null);
+});
+
+
+test('current progress alert propagates a visual safety hold and refuses contradictory or duplicate alert identities', () => {
+  const alert={id:'urgent-current',severity:'urgent',message:'Current urgent restriction. Seek urgent medical review.'};
+  const raw={alerts:{alerts:[alert,{id:'historical',severity:'consult'}],current_alert_ids:[alert.id],highest_current_severity:'urgent'}};
+  assert.equal(progressHoldMessage(raw),alert.message);
+  assert.equal(progressHoldMessage({alerts:{...raw.alerts,current_alert_ids:[],highest_current_severity:null}}),null);
+  assert.equal(currentAlertSnapshot({alerts:{...raw.alerts,current_alert_ids:[alert.id,alert.id]}}),null);
+  assert.equal(currentAlertSnapshot({alerts:{...raw.alerts,alerts:[alert,alert]}}),null);
+  assert.equal(progressHoldMessage({alerts:{...raw.alerts,highest_current_severity:'caution'}}),null);
+  assert.match(progressHoldMessage({alerts:{alerts:[{id:'c',severity:'consult'}],current_alert_ids:['c'],highest_current_severity:'consult'}})!,/professional consultation/);
+  assert.match(progressHoldMessage({alerts:{alerts:[{id:'symptom',severity:'caution'}],current_alert_ids:['symptom'],highest_current_severity:'caution'},dual_verification:{movement_improved_with_symptom_alert:true}})!,/active symptom warning/);
 });

@@ -215,6 +215,15 @@ try {
   await wait(contains('An urgent safety cue interrupted guidance'),'urgent cue stops the whole session');
   assert.equal(await evaluate('document.querySelector(".p4-chat")===null'),true);
   console.log('P4 rendered conversation expiry, speech expiry, stale audio and urgent recovery checks passed.');
+  await call('Page.navigate',{url:url+'/p4-recovery/?progress-hold'});
+  await wait(contains('Fixture-only guidance'),'coaching beside progress');
+  await wait(contains('Account data loaded'),'current progress fixture');
+  await evaluate('window.__p4fixture.setUrgent();true');
+  await click('Refresh progress');
+  await wait(contains('Progress fixture urgent restriction'),'progress alert propagates to shared hold');
+  assert.equal(await evaluate('document.querySelector(".p4-chat")===null'),true,'Chat remains visible after verified progress hold');
+  assert.equal(await evaluate('document.querySelector(".p4-voice")===null'),true,'Voice remains visible after verified progress hold');
+  console.log('P4 cross-panel current progress safety hold passed.');
   assert.deepEqual(writes,[],'Fixture server received an unexpected write');
   assert.deepEqual(posts,[],'Navigation attempted a POST');
   assert.deepEqual(errors,[],'Unexpected browser runtime exceptions');

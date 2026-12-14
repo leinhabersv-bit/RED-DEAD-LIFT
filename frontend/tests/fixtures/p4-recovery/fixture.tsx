@@ -1,6 +1,7 @@
 import { useCallback,useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { CoachingPanel } from '../../../src/features/coaching/CoachingPanel.tsx';
+import { ProgressPanel } from '../../../src/features/dashboard/ProgressPanel.tsx';
 import '../../../src/features/assessment/frontier-assessment.css';
 
 // Test-only: the build is emitted to a temporary directory, never the application dist.
@@ -40,6 +41,15 @@ window.fetch=async(input,init)=>{
     }
     return json({detail:'Conversation unavailable.'},404);
   }
+  if(path==='/api/progress' && init?.method !== 'POST'){
+    const alert={id:'caae9726-4a37-4e4c-9a42-2ce9bfa3b22b',severity:'urgent',message:'Progress fixture urgent restriction. Seek urgent medical review.',action:'Pause assessment.'};
+    return json({assessments:[],movement_trends:[],alerts:{alerts:[alert],current_alert_ids:urgent?[alert.id]:[],highest_current_severity:urgent?'urgent':null},pain_trends:{trends:[]},dual_verification:{movement_improved_with_symptom_alert:false}});
+  }
+  if(path==='/api/alerts'){
+    const alert={id:'caae9726-4a37-4e4c-9a42-2ce9bfa3b22b',severity:'urgent',message:'Progress fixture urgent restriction. Seek urgent medical review.',action:'Pause assessment.'};
+    return json({alerts:[alert],current_alert_ids:urgent?[alert.id]:[],highest_current_severity:urgent?'urgent':null});
+  }
+  if(path==='/api/pain/trends')return json({trends:[]});
   if(path==='/api/safety/check'){
     return json(urgent?{...safety,status:'urgent',allowed_movements:[],restricted_movements:['squat'],escalation_message:'Fixture urgent visual restriction. Seek urgent medical review.'}:safety);
   }
@@ -50,6 +60,7 @@ window.addEventListener('pagehide',()=>{HTMLMediaElement.prototype.play=audioPla
 export function Fixture(){
   const [hold,setHold]=useState('');
   const onHold=useCallback((message?:string)=>setHold(message||'Safety paused'),[]);
-  return <main className="p3-root"><h1>Test-only recovery</h1>{hold?<p role="alert">{hold}</p>:<CoachingPanel assessmentId="fixture" sessionId="fixture" movement="squat" getToken={getToken} safetyIntake={safetyIntake} trustedReference={reference} onTrustedHold={onHold} localEvidence={{en:'Fixture measurement summary.',es:'Resumen de prueba.'}}/>}</main>;
+  const withProgress=new URLSearchParams(location.search).has('progress-hold');
+  return <main className="p3-root"><h1>Test-only recovery</h1>{hold?<p role="alert">{hold}</p>:<><CoachingPanel assessmentId="fixture" sessionId="fixture" movement="squat" getToken={getToken} safetyIntake={safetyIntake} trustedReference={reference} onTrustedHold={onHold} localEvidence={{en:'Fixture measurement summary.',es:'Resumen de prueba.'}}/>{withProgress&&<ProgressPanel assessmentId="fixture" sessionId="fixture" movement="squat" getToken={getToken} onSafetyHold={onHold}/>}</>}</main>;
 }
 createRoot(document.getElementById('root')!).render(<Fixture/>);

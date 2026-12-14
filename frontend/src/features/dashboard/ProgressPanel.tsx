@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Activity, Bell, Check, PlusCircle } from 'lucide-react';
 
-import { currentAlertSnapshot, parseLiveProgress, type LiveProgressTrend } from './liveProgress.ts';
+import { currentAlertSnapshot, parseLiveProgress, progressHoldMessage, type LiveProgressTrend } from './liveProgress.ts';
 import type { Movement } from '../../types/contracts.ts';
 import { downloadAssessmentPdf, toAssessmentUuid, type TokenProvider } from '../assessment/p3Api.ts';
 import {
@@ -26,6 +26,7 @@ export interface ProgressPanelProps {
   reps?: number;
   qualityPct?: number | null;
   getToken?: TokenProvider;
+  onSafetyHold?: (message: string) => void;
 }
 
 export function ProgressPanel({
@@ -35,6 +36,7 @@ export function ProgressPanel({
   reps,
   qualityPct,
   getToken,
+  onSafetyHold,
 }: ProgressPanelProps) {
   const activeIds = { assessmentId, sessionId, movement };
   const [trends, setTrends] = useState<LiveProgressTrend[]>([]);
@@ -84,6 +86,9 @@ export function ProgressPanel({
       const raw = await response.json() as Record<string, unknown>;
       if (!current()) return;
       if (!raw || !Array.isArray(raw.assessments) || !Array.isArray(raw.movement_trends)) throw new Error('Unexpected progress response');
+      // Propagate verified current restrictions immediately, even if an optional refresh subsequently fails.
+      const initialHold = progressHoldMessage(raw);
+      if (initialHold) onSafetyHold?.(initialHold);
       // Initial progress already includes both snapshots. An explicit refresh
       // asks for current alerts and individual symptom readings as well.
       if (refreshSafety) {
@@ -96,6 +101,8 @@ export function ProgressPanel({
         if (!current()) return;
         const previous = currentAlertSnapshot(raw);
         const latest = currentAlertSnapshot({ alerts: latestAlerts });
+        const latestHold = progressHoldMessage({ alerts: latestAlerts });
+        if (latestHold && latestHold !== initialHold) onSafetyHold?.(latestHold);
         if (!latest || !previous || previous.severity !== latest.severity ||
             previous.ids.length !== latest.ids.length || previous.ids.some(id => !latest.ids.includes(id))) {
           setStatusNote('Safety records changed during refresh. Refresh again before logging practice.');
@@ -125,7 +132,7 @@ export function ProgressPanel({
     } finally {
       if (current()) setLoading(false);
     }
-  }, [getToken]);
+  }, [getToken, onSafetyHold]);
 
   useEffect(() => {
     let active = true;
@@ -142,7 +149,7 @@ export function ProgressPanel({
 
   const fresh = Boolean(token && syncedToken === token);
   const visible = Boolean(token && dataToken === token);
-  const safetyHold = !fresh || !currentAlerts || currentAlerts.severity === 'urgent' || currentAlerts.severity === 'consult';
+  const safetyHold = !fresh || !currentAlerts || dualWarning || currentAlerts.severity === 'urgent' || currentAlerts.severity === 'consult';
 
   async function handleAcknowledgeAlert(alertId: string) {
     const currentToken = getToken?.();

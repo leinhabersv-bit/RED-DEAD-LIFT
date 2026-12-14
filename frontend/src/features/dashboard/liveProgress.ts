@@ -37,8 +37,10 @@ export function currentAlertSnapshot(raw: unknown): { ids: string[]; severity: '
   const severity = envelope.highest_current_severity;
   if (!ids.every(id => typeof id === 'string' && id.length > 0) ||
       !(severity === null || severity === 'urgent' || severity === 'consult' || severity === 'caution')) return null;
+  if (new Set(ids).size !== ids.length) return null;
   const alerts = envelope.alerts.map(record);
   if (alerts.some(alert => !alert || typeof alert.id !== 'string' || typeof alert.severity !== 'string' || !['urgent','consult','caution'].includes(alert.severity))) return null;
+  if (new Set(alerts.map(alert => alert?.id)).size !== alerts.length) return null;
   const current = alerts.filter(alert => alert && ids.includes(alert.id));
   if (ids.some(id => !current.some(alert => alert?.id === id))) return null;
   const expected = current.some(alert => alert?.severity === 'urgent') ? 'urgent' :
@@ -46,6 +48,27 @@ export function currentAlertSnapshot(raw: unknown): { ids: string[]; severity: '
     current.some(alert => alert?.severity === 'caution') ? 'caution' : null;
   if (expected !== severity) return null;
   return { ids, severity };
+}
+
+/** Current authenticated alerts apply across the review, not only to the history panel.
+ * Invalid snapshots do not authorize practice or turn historical alerts into current ones.
+ */
+export function progressHoldMessage(raw: unknown): string | null {
+  const snapshot = currentAlertSnapshot(raw);
+  if (!snapshot) return null;
+  if (snapshot.severity === 'urgent' || snapshot.severity === 'consult') {
+    const alerts = record(record(raw)?.alerts)?.alerts;
+    const message = Array.isArray(alerts) ? alerts.map(record).find(alert =>
+      alert && snapshot.ids.includes(String(alert.id)) && alert.severity === snapshot.severity &&
+      typeof alert.message === 'string' && alert.message.trim().length > 0 && alert.message.length <= 3000
+    )?.message : undefined;
+    return typeof message === 'string' ? message :
+      snapshot.severity === 'urgent' ? 'A current urgent safety alert requires urgent medical review. Guidance is paused.' :
+      'A current safety alert requires professional consultation. Guidance is paused.';
+  }
+  if (record(record(raw)?.dual_verification)?.movement_improved_with_symptom_alert === true)
+    return 'Movement improvement coexists with an active symptom warning. Guidance is paused until a fresh safety review.';
+  return null;
 }
 
 export function comparisonSummary(raw: unknown, movement: Movement, baseline: string, reassessment: string) {
