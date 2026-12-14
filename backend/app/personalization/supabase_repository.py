@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import TypeVar
+from typing import Literal, TypeVar
 from uuid import UUID
 
 import httpx
@@ -7,10 +7,14 @@ from fastapi.encoders import jsonable_encoder
 from pydantic import ValidationError
 
 from ..longitudinal.schemas import Alert, Assessment, MovementObservation, PracticeLog
+from .assessment_authority import AssessmentIssue, CaptureAction, CaptureAuthority, CaptureReference, IssuanceSnapshot
 from .assessment_evidence import AssessmentEvidence, AssessmentSafetyConflict
+from .consent import AssessmentConsent
 from .recommendation_schemas import AssessmentReference
 from .repository import DuplicateRecordError, RepositoryUnavailableError, ScreeningHistory
 from .schemas import InjuryRecord, InjuryUpdate, PainRecord, ProfileRecord, ProfileUpdate, Schema
+from .screening_schemas import SafetyDecision
+from .service import RecordNotFoundError
 
 
 Record = TypeVar("Record", bound=Schema)
@@ -109,6 +113,68 @@ class SupabaseUserIntelligenceRepository:
     def _require_success(response: httpx.Response) -> None:
         if not response.is_success:
             raise RepositoryUnavailableError
+
+    def record_assessment_consent(self, user_id: UUID, choice: AssessmentConsent) -> None:
+        self._scope(user_id)
+        response = self._request(
+            "POST", "rpc/safemove_assessment_consent", json=choice.model_dump(mode="json"),
+        )
+        self._require_success(response)
+
+    def _authority_rpc(self, user_id: UUID, name: str, **params):
+        self._scope(user_id)
+        response = self._request(
+            "POST", f"rpc/{name}", write_longitudinal=True, json={"owner_id": str(user_id), **params},
+        )
+        if response.status_code == 404 and error_code(response) == "PT404":
+            raise RecordNotFoundError("Assessment capture is unavailable.")
+        if response.status_code == 409 and error_code(response) == "PT409":
+            reason = response_json(response).get("message")
+            supported = ("consent_required", "session_stopped", "attempt_used")
+            raise AssessmentSafetyConflict(reason if reason in supported else "stale_safety")
+        self._require_success(response)
+        return response
+
+    def get_issuance_snapshot(self, user_id: UUID) -> IssuanceSnapshot | None:
+        data = response_json(self._authority_rpc(user_id, "safemove_assessment_issuance_snapshot"))
+        try:
+            return None if data is None else IssuanceSnapshot.model_validate(data)
+        except ValidationError:
+            raise RepositoryUnavailableError from None
+
+    def issue_assessment(
+        self, user_id: UUID, snapshot: IssuanceSnapshot | None, request: AssessmentIssue, safety: SafetyDecision,
+    ) -> CaptureAuthority | None:
+        allowed = safety.status in ("eligible", "caution") and request.movement in safety.allowed_movements
+        if snapshot is None and safety.status != "urgent":
+            if allowed:
+                raise AssessmentSafetyConflict("stale_safety")
+            return None
+        intake = request.safety_intake.model_dump(mode="json")
+        clearance = intake["professional_clearance"]
+        if clearance is not None:
+            clearance["restricted_movements"].sort()
+        data = response_json(self._authority_rpc(
+            user_id, "safemove_issue_squat_assessment",
+            safety_revision=snapshot.safety_revision if snapshot else None,
+            consent_event_id=snapshot.consent_event_id if snapshot else None,
+            intake=intake, decision=safety.model_dump(mode="json"),
+        ))
+        try:
+            if allowed:
+                return CaptureAuthority.model_validate(data)
+            if data is not None:
+                raise RepositoryUnavailableError
+            return None
+        except ValidationError:
+            raise RepositoryUnavailableError from None
+
+    def transition_capture(
+        self, user_id: UUID, reference: CaptureReference, action: CaptureAction | Literal["check"],
+    ) -> None:
+        self._authority_rpc(
+            user_id, "safemove_assessment_capture", reference=reference.model_dump(mode="json"), action=action,
+        )
 
     def _insert(self, table: str, user_id: UUID, record: Schema) -> httpx.Response:
         self._scope(user_id)

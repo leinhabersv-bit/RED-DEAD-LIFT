@@ -80,9 +80,13 @@ class UserIntelligenceRoute(APIRoute):
                     headers=private,
                 )
             except AssessmentSafetyConflict as error:
+                message = {
+                    "consent_required": "Grant current assessment consent before capturing.",
+                    "attempt_used": "This capture attempt already has recorded evidence.",
+                }.get(error.code, "Assessment completion is paused. Run a new safety check.")
                 return JSONResponse(
                     status_code=status.HTTP_409_CONFLICT,
-                    content={"code": error.code, "message": "Assessment completion is paused. Run a new safety check."},
+                    content={"code": error.code, "message": message},
                     headers=private,
                 )
 

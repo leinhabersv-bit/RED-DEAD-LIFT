@@ -26,6 +26,7 @@ class SquatAngle(JointMetric):
 
 class SquatResult(AssessmentReference):
     analysis_id: UUID
+    attempt_id: UUID | None = None
     user_id: UUID
     movement: Literal["squat"]
     view: Literal["front", "side", "oblique", "unknown"]

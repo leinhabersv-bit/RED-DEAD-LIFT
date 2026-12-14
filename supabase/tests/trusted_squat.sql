@@ -9,6 +9,9 @@ insert into public.user_profiles (
 ) select id, 'non_athlete', 28, 'moderate', 'beginner', 2 from auth.users
   where id in ('00000000-0000-4000-8000-000000004001', '00000000-0000-4000-8000-000000004002');
 
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-000000004001","is_anonymous":false}', true);
+select public.safemove_assessment_consent('granted','assessment-v1','assessment','synthetic');
 set local role service_role;
 do $$
 declare
@@ -20,21 +23,29 @@ declare
     session_id uuid;
     decision_id uuid;
     analysis_id uuid;
+    issued jsonb;
     collision_session uuid;
-    payload constant jsonb := '{"source":"synthetic_fixture","score":82.5,"confidence":0.94}';
+    payload constant jsonb := '{"source":"synthetic_fixture","protocol":"bodyweight_v1","score":82.5,"confidence":0.94}';
     alert constant jsonb := jsonb_build_object(
         'id', alert_id, 'reason_codes', array['synthetic_caution'],
         'escalation_message', 'Synthetic caution action.', 'created_at', now()
     );
 begin
     for second in 0..1 loop
-        insert into safemove_evidence.squat_authorizations (user_id, safety_revision, data_mode, created_at, expires_at, safety_intake)
-        values (owner, 1, 'synthetic', now() - interval '2 minutes', now() + interval '10 minutes', '{}')
-        returning squat_authorizations.session_id, safety_decision_id into session_id, decision_id;
+        issued := public.safemove_issue_squat_assessment(owner, 1,
+            (public.safemove_assessment_issuance_snapshot(owner)->>'consent_event_id')::bigint,
+            '{}', '{"status":"caution","allowed_movements":["squat"]}');
+        session_id := (issued->>'session_id')::uuid;
+        decision_id := (issued->>'safety_decision_id')::uuid;
 
-        insert into safemove_evidence.squat_analyses (user_id, session_id, safety_decision_id, data_mode, measured_at, payload)
-        values (owner, session_id, decision_id, 'synthetic', now() - interval '1 minute', payload)
+        -- Seed as the migration owner now that R4 removes direct service writes.
+        reset role;
+        insert into safemove_evidence.squat_analyses
+            (user_id, session_id, safety_decision_id, attempt_id, data_mode, measured_at, analyzed_at, payload)
+        values (owner, session_id, decision_id, (issued->>'attempt_id')::uuid,
+                'synthetic', clock_timestamp(), clock_timestamp(), payload)
         returning squat_analyses.analysis_id into analysis_id;
+        set local role service_role;
 
         reference := jsonb_build_object('session_id', session_id, 'analysis_id', analysis_id,
                                        'safety_decision_id', decision_id, 'data_mode', 'synthetic');
@@ -52,11 +63,24 @@ begin
                 raise exception 'Evidence scope failed';
             end if;
             begin
-                insert into safemove_evidence.squat_analyses (user_id, session_id, safety_decision_id, data_mode, measured_at, payload)
-                values (other_owner, session_id, decision_id, 'synthetic', now(), payload);
-                raise exception 'An analysis was linked to another owner';
-            exception when foreign_key_violation then null;
+                set local role safemove_squat_publisher;
+                perform safemove_evidence.publish_synthetic_squat(owner, issued ||
+                    jsonb_build_object('user_id', owner, 'analysis_id', analysis_id));
+                raise exception 'A legacy analysis was assigned a publication receipt';
+            exception when sqlstate 'PT409' then
+                if sqlerrm <> 'attempt_used' then
+                    raise;
+                end if;
             end;
+            begin
+                reset role;
+                insert into safemove_evidence.squat_analyses
+                    (user_id, session_id, safety_decision_id, attempt_id, data_mode, measured_at, payload)
+                values (other_owner, session_id, decision_id, (issued->>'attempt_id')::uuid, 'synthetic', now(), payload);
+                raise exception 'An analysis was linked to another owner';
+            exception when sqlstate 'PT404' then null;
+            end;
+            set local role service_role;
             perform public.safemove_complete_trusted_squat(owner, reference, assessment, 'synthetic', alert);
             perform public.safemove_complete_trusted_squat(owner, reference, assessment, 'synthetic', alert);
         else
@@ -97,6 +121,7 @@ set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-000000004001","is_anonymous":false}', true);
 do $$
 begin
+    perform public.safemove_assessment_consent('withdrawn','assessment-v1','assessment','synthetic');
     if has_schema_privilege(current_user, 'safemove_evidence', 'USAGE')
         or has_function_privilege(current_user, 'public.safemove_squat_evidence(uuid,jsonb)', 'EXECUTE')
         or has_function_privilege(current_user, 'public.safemove_complete_trusted_squat(uuid,jsonb,jsonb,text,jsonb)', 'EXECUTE')
