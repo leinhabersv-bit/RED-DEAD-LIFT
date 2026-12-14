@@ -1,7 +1,7 @@
 import { PhaseReplay } from './PhaseReplay.tsx';
 import { summarizeMotion } from './motionMeasurements.ts';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Download, Film, Square, Volume2 } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Download, Film, Pause, Play, Square, Video, Volume2, VolumeX } from 'lucide-react';
 import { CoachingPanel } from '../coaching/CoachingPanel.tsx';
 import { ProgressPanel } from '../dashboard/ProgressPanel.tsx';
 import { primeVoiceSynthesis, speakBrowserText, stopBrowserSpeech } from '../voice/voicePlayer.ts';
@@ -10,8 +10,15 @@ import {
   type TokenProvider,
 } from './p3Api.ts';
 import type { ReplayReview } from '../../types/contracts.ts';
-import { captureQualityPercent, MOVEMENTS_META, nearestFrameIndex } from './p3Logic.ts';
+import {
+  buildGuidedReplayMoments,
+  captureQualityPercent,
+  MOVEMENTS_META,
+  nearestFrameIndex,
+  type GuidedReplayMoment,
+} from './p3Logic.ts';
 import type { CompletedAssessment } from './p3Types.ts';
+import { ReferenceFormCoach } from './ReferenceFormCoach.tsx';
 import { RepetitionEvidence } from './RepetitionEvidence.tsx';
 import { LocalGhostComparison } from '../coaching/components/LocalGhostComparison.tsx';
 import type { LocalBaseline } from './localComparison.ts';
@@ -79,10 +86,15 @@ export function EvidenceReport({
   }, [onClearBaseline]);
   const approvedReference=trustedReceipt?.status==='measured'&&!trustedReceipt.hold&&!trustedHold?result.trustedReference:null;
   const [playing, setPlaying] = useState(false);
+  const [replaySpeed, setReplaySpeed] = useState<0.25 | 0.5 | 1>(0.5);
+  const [showVideoLayer, setShowVideoLayer] = useState(Boolean(result.localVideoUrl));
+  const [guidedVoice, setGuidedVoice] = useState(true);
   const [speakingSummary, setSpeakingSummary] = useState(false);
   const [replayNotice, setReplayNotice] = useState('');
   const [handoffNotice, setHandoffNotice] = useState('');
   const [replayReview, setReplayReview] = useState<ReplayReview | null>(null);
+  const replayVideoRef = useRef<HTMLVideoElement | null>(null);
+  const lastNarratedMomentRef = useRef<string | null>(null);
   const quality = captureQualityPercent(result.captureQuality.observed, result.captureQuality.accepted);
 
   const validAngles = useMemo(
@@ -101,12 +113,52 @@ export function EvidenceReport({
 
 
   const { frames, movement, view, measurements } = result;
+  const guidedMoments = useMemo(
+    () => buildGuidedReplayMoments(movement, view, measurements),
+    [movement, view, measurements],
+  );
   const digest = useMemo(() => captureEvidenceDigest(result), [result]);
   const { review } = digest;
   const readout = useMemo(() => ({ en: spokenCaptureEvidence(digest,'en'), es: spokenCaptureEvidence(digest,'es') }),[digest]);
   const ranges = useMemo(() => summarizeMotion(measurements.samples), [measurements]);
   const motion = movement === 'running' || movement === 'jump' || (movement === 'lunge' && view === 'front') ? ranges : null;
   const frame = frames[Math.min(index, Math.max(0, frames.length - 1))];
+
+  const activeMoment: GuidedReplayMoment | null = useMemo(() => {
+    if (!guidedMoments.length || !frame) return guidedMoments[0] ?? null;
+    let best = guidedMoments[0];
+    let bestDist = Math.abs(best.timestamp_ms - frame.timestamp_ms);
+    for (const m of guidedMoments) {
+      const dist = Math.abs(m.timestamp_ms - frame.timestamp_ms);
+      if (dist < bestDist) {
+        best = m;
+        bestDist = dist;
+      }
+    }
+    return best;
+  }, [guidedMoments, frame]);
+
+  // Sync local recorded video element position & playback speed with frame scrubber.
+  useEffect(() => {
+    const vid = replayVideoRef.current;
+    if (!vid || !result.localVideoUrl || !showVideoLayer) return;
+    vid.playbackRate = replaySpeed;
+    if (playing) {
+      if (vid.paused) void vid.play().catch(() => {});
+    } else {
+      if (!vid.paused) vid.pause();
+      if (frame) {
+        const targetSec = frame.timestamp_ms / 1000;
+        if (Math.abs(vid.currentTime - targetSec) > 0.09) {
+          try {
+            vid.currentTime = targetSec;
+          } catch {
+            // Ignore seek before metadata loaded.
+          }
+        }
+      }
+    }
+  }, [playing, replaySpeed, frame, result.localVideoUrl, showVideoLayer]);
 
   useEffect(() => {
     primeVoiceSynthesis();
@@ -129,12 +181,39 @@ export function EvidenceReport({
     const current = frames[index];
     const next = frames[index + 1];
     if (!current || !next) return;
+    const scaledDelay = Math.max(24, Math.round((next.timestamp_ms - current.timestamp_ms) / replaySpeed));
     const timer = window.setTimeout(() => {
-      setIndex(index + 1);
-      if (index + 1 === frames.length - 1) setPlaying(false);
-    }, next.timestamp_ms - current.timestamp_ms);
+      const nextIdx = index + 1;
+      setIndex(nextIdx);
+      const nextFrame = frames[nextIdx];
+      if (guidedVoice && nextFrame) {
+        const hit = guidedMoments.find(
+          (m) =>
+            m.id !== lastNarratedMomentRef.current &&
+            Math.abs(m.timestamp_ms - nextFrame.timestamp_ms) <= 130,
+        );
+        if (hit) {
+          lastNarratedMomentRef.current = hit.id;
+          speakBrowserText(hit.narration, { lang: 'en', rate: 0.96 });
+        }
+      }
+      if (nextIdx === frames.length - 1) setPlaying(false);
+    }, scaledDelay);
     return () => window.clearTimeout(timer);
-  }, [playing, frames, index]);
+  }, [playing, frames, index, replaySpeed, guidedVoice, guidedMoments]);
+
+  function inspectGuidedMoment(moment: GuidedReplayMoment) {
+    const best = nearestFrameIndex(frames, moment.timestamp_ms, 450);
+    setPlaying(false);
+    if (best !== null) setIndex(best);
+    lastNarratedMomentRef.current = moment.id;
+    const replay = document.querySelector<HTMLDetailsElement>('#review-replay');
+    if (replay) replay.open = true;
+    if (guidedVoice) {
+      primeVoiceSynthesis();
+      speakBrowserText(moment.narration, { lang: 'en', rate: 0.96 });
+    }
+  }
 
   const movementName = MOVEMENTS_META.find(m => m.id === movement)?.title;
 
@@ -312,32 +391,72 @@ export function EvidenceReport({
         </div>
       </section>
       <details className="review-section" id="review-replay" open onToggle={event => { if (!event.currentTarget.open) setPlaying(false); }}>
-        <summary>Replay &amp; frame details</summary>
+        <summary>Slow-motion replay &amp; guided form breakdown</summary>
       <div className="p3-lab-layout">
         <div className="p3-viewport p3-paper" id="p3-replay-evidence">
           <div className="p3-viewport-head">
-            <h2 className="p3-view-title"><Film size={18} aria-hidden="true" /> Movement replay</h2>
-            <span className="p3-pill">
-              CAMERA CAPTURE
-            </span>
+            <h2 className="p3-view-title"><Film size={18} aria-hidden="true" /> Slow-mo movement replay</h2>
+            <div className="p3-view-meta">
+              <button
+                type="button"
+                className={`p3-voice-toggle ${guidedVoice ? 'on' : 'off'}`}
+                aria-pressed={guidedVoice}
+                onClick={() => {
+                  const next = !guidedVoice;
+                  setGuidedVoice(next);
+                  if (next) primeVoiceSynthesis();
+                  else stopBrowserSpeech();
+                }}
+              >
+                {guidedVoice ? <Volume2 size={14} aria-hidden="true" /> : <VolumeX size={14} aria-hidden="true" />}
+                <span>{guidedVoice ? 'Coach Voice On' : 'Coach Voice Off'}</span>
+              </button>
+              {result.localVideoUrl && (
+                <button
+                  type="button"
+                  className="p3-btn"
+                  style={{ minHeight: 34, padding: '4px 10px', fontSize: 11 }}
+                  aria-pressed={showVideoLayer}
+                  onClick={() => setShowVideoLayer((v) => !v)}
+                >
+                  <Video size={14} aria-hidden="true" /> {showVideoLayer ? 'Video + Skeleton' : 'Skeleton Only'}
+                </button>
+              )}
+              <span className="p3-pill">
+                {replaySpeed === 1 ? '1× NORMAL' : `${replaySpeed}× SLOW-MO`}
+              </span>
+            </div>
           </div>
-          <div className="p3-stage">
+          <div className="p3-stage p3-replay-stage">
+            {result.localVideoUrl && showVideoLayer && (
+              <video
+                ref={replayVideoRef}
+                src={result.localVideoUrl}
+                muted
+                playsInline
+                className="p3-replay-video"
+                aria-label="On-device recorded movement video"
+              />
+            )}
             {frame && (
               <svg
+                className={result.localVideoUrl && showVideoLayer ? 'p3-replay-svg-overlay' : undefined}
                 viewBox={`0 0 400 ${Math.round(400 / frame.aspect)}`}
                 aria-label="Recorded landmark replay"
               >
-                <g stroke="#5A4535" opacity="0.22">
-                  {Array.from({ length: 9 }, (_, i) => (
-                    <line
-                      key={`v-${i}`}
-                      x1={i * 50}
-                      y1={0}
-                      x2={i * 50}
-                      y2={Math.round(400 / frame.aspect)}
-                    />
-                  ))}
-                </g>
+                {(!result.localVideoUrl || !showVideoLayer) && (
+                  <g stroke="#5A4535" opacity="0.22">
+                    {Array.from({ length: 9 }, (_, i) => (
+                      <line
+                        key={`v-${i}`}
+                        x1={i * 50}
+                        y1={0}
+                        x2={i * 50}
+                        y2={Math.round(400 / frame.aspect)}
+                      />
+                    ))}
+                  </g>
+                )}
                 {SKELETON_LINKS.map(([a, b]) => {
                   const pa = frame.landmarks[a];
                   const pb = frame.landmarks[b];
@@ -362,20 +481,50 @@ export function EvidenceReport({
                       key={i}
                       cx={pt.x * 400}
                       cy={pt.y * (400 / frame.aspect)}
-                      r={i === 0 ? 7 : 3.5}
-                      fill="#F4EDE0"
+                      r={i === 0 ? 7 : i === 25 || i === 26 ? 5.5 : 3.5}
+                      fill={i === 25 || i === 26 ? '#D40810' : '#F4EDE0'}
                       stroke="#0D0B0A"
-                      strokeWidth="1.2"
+                      strokeWidth="1.3"
                     />
                   ) : null,
                 )}
               </svg>
             )}
             <span className="p3-hud-tl">
-              {frame ? `${(frame.timestamp_ms / 1000).toFixed(2)}s · ${frame.phase}` : '0.00s'}
+              {frame ? `${(frame.timestamp_ms / 1000).toFixed(2)}s · ${frame.phase}${frame.angle !== null ? ` · KNEE ${Math.round(frame.angle)}°` : ''}` : '0.00s'}
             </span>
-            <span className="p3-hud-br">LANDMARKS ONLY · NO RAW VIDEO</span>
+            <span className="p3-hud-br">
+              {result.localVideoUrl && showVideoLayer ? 'ON-DEVICE VIDEO · NEVER UPLOADED' : 'LANDMARKS ONLY · NO RAW VIDEO'}
+            </span>
           </div>
+
+          {activeMoment && (
+            <div className="p3-coach-banner p3-replay-callout" data-severity={activeMoment.severity} role="status" aria-live="polite">
+              <div className="p3-coach-banner-head">
+                <span className="p3-cap p3-gold">Slow-mo coach breakdown · {activeMoment.label}</span>
+                {activeMoment.angle !== null && (
+                  <span className="p3-mono p3-coach-badge">Measured knee {activeMoment.angle}°</span>
+                )}
+              </div>
+              <strong>{activeMoment.headline}</strong>
+              <span>{activeMoment.narration}</span>
+              {guidedMoments.length > 0 && (
+                <div className="p3-moment-pills" role="group" aria-label="Jump to coached moments">
+                  {guidedMoments.map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      className={`p3-moment-pill ${activeMoment.id === m.id ? 'active' : ''}`}
+                      onClick={() => inspectGuidedMoment(m)}
+                    >
+                      {m.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
           <div className="p3-viewport-foot p3-replay-controls">
             <label className="p3-replay-scrubber">
               <span className="p3-scrubber-label">
@@ -402,12 +551,35 @@ export function EvidenceReport({
               className="p3-btn primary"
               disabled={frames.length < 2}
               onClick={() => {
-                if (index >= frames.length - 1) setIndex(0);
-                setPlaying((p) => !p);
+                if (playing) {
+                  setPlaying(false);
+                  stopBrowserSpeech();
+                  return;
+                }
+                if (guidedVoice) primeVoiceSynthesis();
+                if (index >= frames.length - 1) {
+                  setIndex(0);
+                  lastNarratedMomentRef.current = null;
+                }
+                setPlaying(true);
               }}
             >
-              {playing ? 'Pause Replay' : 'Play Replay'}
+              {playing ? <Pause size={15} aria-hidden="true" /> : <Play size={15} aria-hidden="true" />}
+              {playing ? 'Pause Replay' : `Play ${replaySpeed === 1 ? '1×' : `${replaySpeed}× Slow-Mo`}`}
             </button>
+            <div className="p3-speed-group" role="group" aria-label="Replay speed">
+              {([0.25, 0.5, 1] as const).map((speed) => (
+                <button
+                  key={speed}
+                  type="button"
+                  className={`p3-btn ${replaySpeed === speed ? 'primary' : ''}`}
+                  aria-pressed={replaySpeed === speed}
+                  onClick={() => setReplaySpeed(speed)}
+                >
+                  {speed}×
+                </button>
+              ))}
+            </div>
             <div className="p3-frame-controls">
               <button type="button" className="p3-btn" aria-label="Previous frame" disabled={frames.length < 2 || index === 0} onClick={() => {
                 setPlaying(false);
@@ -531,6 +703,7 @@ export function EvidenceReport({
         </aside>
       </div>
       </details>
+      <ReferenceFormCoach movement={movement} result={result} minObservedKnee={minKneeNumeric} />
       <details className="review-section">
         <summary>Angle charts &amp; measurements</summary>
       <div id="session-trace"><MetricEvidenceExplorer samples={measurements.samples} activeMs={frame?.timestamp_ms} onJump={jumpToTimestamp}/></div>

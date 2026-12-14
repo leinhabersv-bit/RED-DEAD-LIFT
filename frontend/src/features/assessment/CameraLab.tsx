@@ -11,6 +11,8 @@ import {
   captureIsReviewable,
   captureCountdown,
   captureBoundary,
+  detectApproachingCamera,
+  estimateStandingHeight,
   isActiveFrameAcceptable,
   liveSquatStage,
   returnedToStart,
@@ -23,6 +25,7 @@ import {
   MOVEMENTS_META,
   nextCalibration,
   smoothVisibleLandmarks,
+  trimTrailingApproachFrames,
   type LiveSquatProgress,
 } from './p3Logic.ts';
 import type {
@@ -99,17 +102,22 @@ function CameraCapture({
   const sideRef = useRef<'left' | 'right' | null>(null);
   const [cameraReady, setCameraReady] = useState(false);
   const [paused, setPaused] = useState(false);
+  const [autoPaused, setAutoPaused] = useState(false);
   const pausedRef = useRef(false);
   const [facing, setFacing] = useState<'user' | 'environment'>('user');
   const [voiceEnabled, setVoiceEnabled] = useState(true);
   const voiceRef = useRef(true);
-  const autoEndRef = useRef(true);
+  const autoEndRef = useRef(false);
   const lastCountdownSpokenRef = useRef<number | null>(null);
   const lastGuidanceSpokenRef = useRef<{ text: string; at: number }>({ text: '', at: 0 });
   const lastSquatStageSpokenRef = useRef<string>('');
   const lastRepCountSpokenRef = useRef(0);
   const squatCompleteAtRef = useRef<number | null>(null);
   const countdownGraceUntilRef = useRef<number | null>(null);
+  const standingHeightRef = useRef<number | null>(null);
+  const approachSinceRef = useRef<number | null>(null);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const recordedChunksRef = useRef<Blob[]>([]);
   const [squatProgress, setSquatProgress] = useState<LiveSquatProgress | null>(null);
 
   const [calibration, setCalibration] = useState<CalibrationState>({
@@ -128,7 +136,7 @@ function CameraCapture({
   const [motion, setMotion] = useState('');
   const [reviewable, setReviewable] = useState(false);
   const gapRef = useRef<{ since: number; missed: number } | null>(null);
-  const [autoEnd, setAutoEnd] = useState(true);
+  const [autoEnd, setAutoEnd] = useState(false);
   const reviewableRef = useRef(false);
   const [previewAngle, setPreviewAngle] = useState<number | null>(null);
   const [perfTelemetry, setPerfTelemetry] = useState<{ fps: number; inferMs: number } | null>(null);
@@ -146,12 +154,78 @@ function CameraCapture({
 
   const meta = MOVEMENTS_META.find((m) => m.id === movement);
 
-  const stopAll = useCallback(() => {
+  const discardLocalRecorder = useCallback(() => {
+    const rec = recorderRef.current;
+    recorderRef.current = null;
+    if (rec && rec.state !== 'inactive') {
+      try {
+        rec.ondataavailable = null;
+        rec.onstop = null;
+        rec.stop();
+      } catch {
+        // Ignore recorder shutdown errors.
+      }
+    }
+    recordedChunksRef.current = [];
+  }, []);
+
+  const startLocalRecorder = useCallback(() => {
+    discardLocalRecorder();
+    const stream = streamRef.current;
+    if (!stream || typeof MediaRecorder === 'undefined') return;
+    try {
+      const mimeTypes = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4'];
+      const mimeType = mimeTypes.find((type) => MediaRecorder.isTypeSupported?.(type));
+      const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+      recordedChunksRef.current = [];
+      recorder.ondataavailable = (event) => {
+        if (event.data && event.data.size > 0) recordedChunksRef.current.push(event.data);
+      };
+      recorder.start(250);
+      recorderRef.current = recorder;
+    } catch {
+      recorderRef.current = null;
+      recordedChunksRef.current = [];
+    }
+  }, [discardLocalRecorder]);
+
+  const finalizeLocalVideoUrl = useCallback(async (): Promise<string | null> => {
+    const rec = recorderRef.current;
+    recorderRef.current = null;
+    if (rec && rec.state !== 'inactive') {
+      await new Promise<void>((resolve) => {
+        const timer = window.setTimeout(resolve, 600);
+        rec.onstop = () => {
+          window.clearTimeout(timer);
+          resolve();
+        };
+        try {
+          if (rec.state === 'paused') rec.resume();
+          rec.stop();
+        } catch {
+          window.clearTimeout(timer);
+          resolve();
+        }
+      });
+    }
+    const chunks = recordedChunksRef.current;
+    recordedChunksRef.current = [];
+    if (!chunks.length || typeof URL.createObjectURL !== 'function') return null;
+    try {
+      const blob = new Blob(chunks, { type: chunks[0]?.type || 'video/webm' });
+      return blob.size > 0 ? URL.createObjectURL(blob) : null;
+    } catch {
+      return null;
+    }
+  }, []);
+
+  const stopAll = useCallback((preserveRecorder = false) => {
     tokenRef.current += 1;
     window.clearTimeout(startupTimer.current);
     cancelAnimationFrame(rafRef.current);
     abortRef.current?.abort();
     abortRef.current = null;
+    if (!preserveRecorder) discardLocalRecorder();
     streamRef.current?.getTracks().forEach((t) => t.stop());
     streamRef.current = null;
     if (videoRef.current) {
@@ -167,9 +241,12 @@ function CameraCapture({
     cancelStart();
     captureStartRef.current = null;
     gapRef.current = null;
+    standingHeightRef.current = null;
+    approachSinceRef.current = null;
     setCapturing(false);
     setFinishing(false);
     setPaused(false);
+    setAutoPaused(false);
     calRef.current = { since: null, last: null, ready: false, progress: 0 };
     setCalibration(calRef.current);
     setPreviewAngle(null);
@@ -190,7 +267,7 @@ function CameraCapture({
     if (canvas) canvas.getContext('2d')?.clearRect(0, 0, canvas.width, canvas.height);
     pausedRef.current = false;
     stopVoiceCues();
-  }, []);
+  }, [discardLocalRecorder]);
 
   useEffect(() => {
     const onHide = () => {
@@ -208,10 +285,72 @@ function CameraCapture({
     };
   }, [stopAll]);
 
+  function pauseActiveCapture(statusText: string, spokenText: string, byApproach: boolean) {
+    pausedRef.current = true;
+    approachSinceRef.current = null;
+    gapRef.current = null;
+    if (recorderRef.current?.state === 'recording') {
+      try {
+        recorderRef.current.pause();
+      } catch {
+        // Ignore recorder pause error.
+      }
+    }
+    if (byApproach && framesRef.current.length > 14) {
+      framesRef.current = trimTrailingApproachFrames(framesRef.current, 650);
+    }
+    const eligible = captureIsReviewable(framesRef.current, qualityRef.current);
+    reviewableRef.current = eligible;
+    setReviewable(eligible);
+    setFramesCount(framesRef.current.length);
+    setCaptureQuality(captureQualityPercent(qualityRef.current.observed, qualityRef.current.accepted));
+    setPaused(true);
+    setAutoPaused(byApproach);
+    setStatusMsg(statusText);
+    if (voiceRef.current) {
+      emitVoiceCue(byApproach ? 'assessment.approach.pause' : 'assessment.manual.pause', spokenText);
+    }
+  }
+
+  function resumeActiveCapture() {
+    approachSinceRef.current = null;
+    gapRef.current = null;
+    if (!capturing) {
+      calRef.current = { since: null, last: null, ready: false, progress: 0 };
+      setCalibration(calRef.current);
+    } else if (recorderRef.current?.state === 'paused') {
+      try {
+        recorderRef.current.resume();
+      } catch {
+        // Ignore recorder resume error.
+      }
+    }
+    pausedRef.current = false;
+    setPaused(false);
+    setAutoPaused(false);
+    setStatusMsg(
+      capturing
+        ? 'Capture resumed. Step back into view to continue your repetitions.'
+        : 'Tracking resumed. Hold steady to recalibrate.',
+    );
+    if (voiceRef.current) {
+      emitVoiceCue(
+        'assessment.resume',
+        capturing
+          ? 'Resumed. Step back into view to continue squatting.'
+          : 'Tracking resumed. Hold steady.',
+      );
+    }
+  }
+
   function resetCapture() {
+    discardLocalRecorder();
     framesRef.current = [];
     qualityRef.current = { observed: 0, accepted: 0 };
     sideRef.current = null;
+    standingHeightRef.current = null;
+    approachSinceRef.current = null;
+    setAutoPaused(false);
     setInspection(inspectCapture([], view));
     calRef.current = { since: null, last: null, ready: false, progress: 0 };
     lastSampleAtRef.current = 0;
@@ -279,19 +418,30 @@ function CameraCapture({
     if (nextCal.ready && insp.side && sideRef.current === null) sideRef.current = insp.side;
     calRef.current = nextCal;
 
-    // Timely voice coaching for pre-capture framing adjustments (throttled to 5s).
+    // Step-by-step voice coaching during pre-capture framing & calibration.
     if (!diagnostic && !activeRecording && voiceRef.current) {
-      const framingPrompt = issue
-        ? issue
-        : !insp.usable
-          ? 'Step back so your full body is inside the frame.'
-          : !nextCal.ready && !armedRef.current
-            ? null
-            : null;
+      let framingPrompt: string | null = null;
+      if (dim) {
+        framingPrompt = 'Too dark for tracking. Face toward your room light.';
+      } else if (position.guidance?.includes('head and feet')) {
+        framingPrompt = 'Step back so both your head and feet are visible in the frame.';
+      } else if (position.guidance?.includes('Move closer')) {
+        framingPrompt = 'Move a little closer until your full body fills the frame.';
+      } else if (position.guidance?.includes('side-on')) {
+        framingPrompt = 'Good, I see your head and feet. Now turn sideways to the camera.';
+      } else if (position.guidance?.includes('face the camera')) {
+        framingPrompt = 'Good, I see your head and feet. Now turn to face the camera.';
+      } else if (!insp.usable) {
+        framingPrompt = 'Step back so your full body from head to feet fits inside the frame.';
+      } else if (!prevReady && nextCal.ready && !armedRef.current) {
+        framingPrompt = 'Position locked. Tap Start Capture when ready.';
+      } else if (!prevReady && !nextCal.ready && nextCal.progress >= 25 && lastGuidanceSpokenRef.current.text !== 'Hold steady right there.') {
+        framingPrompt = 'Hold steady right there.';
+      }
       if (
         framingPrompt &&
         (framingPrompt !== lastGuidanceSpokenRef.current.text ||
-          nowWall - lastGuidanceSpokenRef.current.at >= 5500)
+          nowWall - lastGuidanceSpokenRef.current.at >= 6000)
       ) {
         lastGuidanceSpokenRef.current = { text: framingPrompt, at: nowWall };
         emitVoiceCue('assessment.framing.guide', framingPrompt);
@@ -333,17 +483,22 @@ function CameraCapture({
         lastSquatStageSpokenRef.current = '';
         lastRepCountSpokenRef.current = 0;
         squatCompleteAtRef.current = null;
+        approachSinceRef.current = null;
+        standingHeightRef.current = estimateStandingHeight(pts);
         captureStartRef.current = elapsedMs;
         setCapturing(true);
+        startLocalRecorder();
         const startText = movement === 'squat' && view === 'side'
-          ? 'Recording started. Stand tall briefly, then squat down smoothly and stand back up.'
+          ? autoEndRef.current
+            ? 'You may start now. Stand tall briefly, squat down smoothly, and stand back up.'
+            : 'You may start now. Squat at your own pace for as many reps as you like. Walk toward the camera when you want to pause and review.'
           : movement === 'deadlift'
-            ? 'Recording started. Hinge smoothly at the hips, then stand tall.'
+            ? 'You may start now. Hinge smoothly at the hips, then stand tall. Approach the camera to pause.'
             : movement === 'lunge'
-              ? 'Recording started. Step into a controlled lunge and return to standing.'
+              ? 'You may start now. Step into a controlled lunge and return to standing. Approach the camera to pause.'
               : movement === 'jump'
-                ? 'Recording started. Stand tall, jump comfortably, and land softly.'
-                : 'Recording started. Move steadily across the frame.';
+                ? 'You may start now. Stand tall, jump comfortably, and land softly.'
+                : 'You may start now. Move steadily across the frame.';
         setStatusMsg(startText);
         if (voiceRef.current) emitVoiceCue(meta?.cueId ?? 'assessment.squat.start', startText);
       }
@@ -353,19 +508,46 @@ function CameraCapture({
     let captureElapsed = 0;
     let nextSquatProgress: LiveSquatProgress | null = null;
     if (!diagnostic && captureStart !== null) {
+      captureElapsed = elapsedMs - captureStart;
+      if (standingHeightRef.current === null) {
+        standingHeightRef.current = estimateStandingHeight(pts);
+      }
+
+      // Auto-pause (never discard/abort) when user walks toward the camera after recording usable frames.
+      if (reviewableRef.current && detectApproachingCamera(pts, standingHeightRef.current)) {
+        approachSinceRef.current ??= elapsedMs;
+        if (elapsedMs - approachSinceRef.current >= 320) {
+          pauseActiveCapture(
+            'Paused automatically as you approached the camera. Tap Finish & Review for your slow-motion breakdown, or step back and Resume.',
+            'Capture paused as you approached the camera. Tap Finish and Review to watch your slow-motion breakdown, or step back and tap Resume.',
+            true,
+          );
+          return;
+        }
+      } else {
+        approachSinceRef.current = null;
+      }
+
       if (reviewableRef.current) {
         const boundary = captureBoundary(gapRef.current, elapsedMs, accepted, qualityRef.current);
         if (boundary.stop) {
-          endTake('Tracking ended. Your usable take is ready for review.');
+          if (autoEndRef.current) {
+            endTake('Tracking ended. Your usable take is ready for review.');
+          } else {
+            pauseActiveCapture(
+              'Paused automatically when you stepped out of frame. Tap Finish & Review to analyze, or step back and Resume.',
+              'Capture paused. Tap Finish and Review to inspect your squats, or step back and Resume.',
+              true,
+            );
+          }
           return;
         }
         if (accepted) qualityRef.current.observed += gapRef.current?.missed ?? 0;
         gapRef.current = boundary.gap;
       }
       if (!gapRef.current) qualityRef.current.observed += 1;
-      captureElapsed = elapsedMs - captureStart;
       if (accepted) qualityRef.current.accepted += 1;
-      if (accepted && captureElapsed - lastSampleAtRef.current >= 80) {
+      if (accepted && captureElapsed - lastSampleAtRef.current >= 110) {
         lastSampleAtRef.current = captureElapsed;
         framesRef.current = appendReplay(framesRef.current, {
           timestamp_ms: Math.round(captureElapsed),
@@ -383,7 +565,7 @@ function CameraCapture({
         if (voiceRef.current) {
           if (nextSquatProgress.stage === 'bottom_reached' && lastSquatStageSpokenRef.current !== 'bottom_reached') {
             lastSquatStageSpokenRef.current = 'bottom_reached';
-            emitVoiceCue('assessment.squat.bottom', 'Good depth. Now stand back up.');
+            emitVoiceCue('assessment.squat.bottom', 'Good depth. Drive back up.');
           } else if (nextSquatProgress.repsObserved > lastRepCountSpokenRef.current) {
             lastRepCountSpokenRef.current = nextSquatProgress.repsObserved;
             lastSquatStageSpokenRef.current = 'completed';
@@ -391,7 +573,9 @@ function CameraCapture({
               `assessment.squat.rep.${nextSquatProgress.repsObserved}`,
               autoEndRef.current
                 ? 'Full squat recorded. Hold tall to finish.'
-                : `Rep ${nextSquatProgress.repsObserved} recorded. Continue or tap Finish.`,
+                : nextSquatProgress.repsObserved === 1
+                  ? 'Rep 1 counted. Keep squatting, or walk up to the camera to pause and review.'
+                  : `Rep ${nextSquatProgress.repsObserved} counted. Keep going, or approach the camera to finish.`,
             );
           } else if (nextSquatProgress.stage === 'descending' && lastSquatStageSpokenRef.current === 'completed') {
             lastSquatStageSpokenRef.current = 'descending';
@@ -457,7 +641,15 @@ function CameraCapture({
 
   async function startLiveCamera(automatic = false) {
     if (finishing || (diagnostic ? !consent : !allowLive || (requiresSession && !getToken?.()))) return;
-    if (voiceRef.current) primeVoiceSynthesis();
+    if (voiceRef.current) {
+      primeVoiceSynthesis();
+      if (!diagnostic) {
+        emitVoiceCue(
+          'assessment.opening',
+          'Opening camera. Step back so both your head and feet are visible.',
+        );
+      }
+    }
     stopAll();
     resetCapture();
     if (!navigator.mediaDevices?.getUserMedia) {
@@ -466,6 +658,12 @@ function CameraCapture({
       return;
     }
     setRunning(true);
+    if (!diagnostic && voiceRef.current) {
+      emitVoiceCue(
+        'assessment.opening',
+        'Opening camera. Step back so both your head and feet are visible.',
+      );
+    }
 
     setStatusMsg('Waiting for camera permission…');
     const tok = tokenRef.current;
@@ -531,8 +729,8 @@ function CameraCapture({
         emitVoiceCue(
           'assessment.camera.ready',
           automatic
-            ? `Camera ready. Step back and ${view === 'side' ? 'turn sideways' : 'face the camera'} with your head and feet in view.`
-            : 'Camera ready. Tap Start Capture, then step back into view.',
+            ? `Camera ready. Show both your head and feet clearly, then ${view === 'side' ? 'turn sideways to the camera' : 'face the camera'}.`
+            : `Camera ready. Show both your head and feet, then tap Start Capture and ${view === 'side' ? 'turn sideways' : 'face the camera'}.`,
         );
       }
       const sampler = document.createElement('canvas');
@@ -683,13 +881,18 @@ function CameraCapture({
       setStatusMsg('Your authenticated session ended. Return to screening before retrying.');
       return;
     }
-    const captured = [...framesRef.current];
+    const rawCaptured = [...framesRef.current];
+    const baseTs = rawCaptured[0]?.timestamp_ms ?? 0;
+    const captured = baseTs > 0 || (rawCaptured.at(-1)?.timestamp_ms ?? 0) > 30000
+      ? rawCaptured.map((f) => ({ ...f, timestamp_ms: Math.max(0, f.timestamp_ms - baseTs) }))
+      : rawCaptured;
     const measurementToken = getToken?.() ?? null;
     const captureQuality = {...qualityRef.current};
     const shouldAnnounce = voiceRef.current;
+    const localVideoUrl = await finalizeLocalVideoUrl();
     stopAll();
     if (shouldAnnounce) {
-      emitVoiceCue('assessment.analyzing', 'Capture complete. Analyzing your movement now.');
+      emitVoiceCue('assessment.analyzing', 'Capture complete. Analyzing your repetitions and preparing slow-motion replay.');
     }
     const request = new AbortController();
     abortRef.current = request;
@@ -698,8 +901,12 @@ function CameraCapture({
     setStatusMsg('Calculating joint angles and movement phases from your captured frames…');
     try {
       const measurements = await measureCapturedBatch(movement, view, captured, request.signal);
-      if (request.signal.aborted) return;
+      if (request.signal.aborted) {
+        if (localVideoUrl) URL.revokeObjectURL(localVideoUrl);
+        return;
+      }
       if ((getToken?.() ?? null) !== measurementToken || (requiresSession && !measurementToken)) {
+        if (localVideoUrl) URL.revokeObjectURL(localVideoUrl);
         resetCapture();
         setStatusMsg('Account session changed while measuring. Return to safety screening before a new capture.');
         return;
@@ -708,6 +915,7 @@ function CameraCapture({
       onComplete({
         movement,
         view,
+        localVideoUrl,
         reps: measurements.repetition_timestamps_ms.length,
         frames: labeledFrames,
         findings: measurements.repetition_timestamps_ms.map((timestamp_ms, index) => ({
@@ -717,6 +925,7 @@ function CameraCapture({
         captureQuality,
       });
     } catch {
+      if (localVideoUrl) URL.revokeObjectURL(localVideoUrl);
       if (!request.signal.aborted) {
         setIsError(true);
         setStatusMsg('The server could not calculate measurements. Your capture is still available. Retry analysis.');
@@ -857,7 +1066,28 @@ function CameraCapture({
               <video ref={videoRef} muted playsInline />
               <canvas ref={canvasRef} aria-hidden="true" />
               {running && cameraReady && !paused && <div className="p3-framing-guide" aria-hidden="true" />}
-              {paused && <div className="p3-camera-paused"><strong>Tracking paused</strong><span>Camera remains on. Resume or stop when ready.</span></div>}
+              {paused && (
+                <div className="p3-camera-paused" role="status" aria-live="polite">
+                  <strong>{autoPaused ? 'Paused — you approached the camera' : 'Capture paused'}</strong>
+                  <span>
+                    {reviewable && !diagnostic
+                      ? 'Your repetitions are saved. Tap Finish & Review for your slow-motion coaching replay, or step back and Resume.'
+                      : 'Camera remains on. Resume or stop when ready.'}
+                  </span>
+                  {!diagnostic && (
+                    <div className="p3-paused-actions">
+                      {reviewable && allowLive && (
+                        <button type="button" className="p3-btn primary" onClick={() => void handleFinish()}>
+                          Finish &amp; Review <ArrowRight size={16} aria-hidden="true" />
+                        </button>
+                      )}
+                      <button type="button" className="p3-btn" onClick={resumeActiveCapture}>
+                        {capturing ? 'Resume capture' : 'Resume tracking'}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
               {finishing && (
                 <div className="p3-camera-analyzing" role="status" aria-live="polite">
                   <Loader2 size={32} className="p3-spin" aria-hidden="true" />
@@ -932,7 +1162,7 @@ function CameraCapture({
               <label className="p3-check p3-auto-end">
                 <input id="p3-auto-end" name="autoEndCapture" type="checkbox" checked={autoEnd} onChange={event => { autoEndRef.current = event.target.checked; setAutoEnd(event.target.checked); }} />
                 <span><strong>Auto-stop after one complete movement</strong><br />
-                  Turn off to record multiple repetitions in one take.
+                  Off by default — keeps analyzing every repetition until you walk toward the camera to pause and review.
                 </span>
               </label>
             )}
@@ -941,7 +1171,7 @@ function CameraCapture({
                 <button type="button" className="p3-btn primary" onClick={() => void startLiveCamera(true)}>
                   {isError ? 'Try hands-free again' : 'Start hands-free'} <ArrowRight size={18} aria-hidden="true" />
                 </button>
-                <p>{autoEnd && movement !== 'running' ? 'Pause at your starting height to finish.' : 'Step out of view to finish.'} Results open automatically. Video stays on your device.</p>
+                <p>{autoEnd && movement !== 'running' ? 'Voice assistant guides your setup and auto-stops after one rep.' : 'Voice assistant starts immediately, guides your framing, counts every rep, and auto-pauses when you approach the camera.'} Video stays on your device.</p>
               </div>
             )}
             <div className="p3-viewport-foot p3-camera-controls">
@@ -1009,22 +1239,26 @@ function CameraCapture({
                     {armed ? 'Cancel start' : 'Start Capture'}
                   </button>
                 )}
-                {running && cameraReady && !capturing && (
+                {running && cameraReady && (
                   <button
                     type="button"
                     className="p3-btn"
                     onClick={() => {
                       cancelStart();
-                      const next = !paused;
-                      pausedRef.current = next;
-                      calRef.current = { since: null, last: null, ready: false, progress: 0 };
-                      setCalibration(calRef.current);
-                      stopVoiceCues();
-                      setPaused(next);
-                      setStatusMsg(next ? 'Tracking paused. The camera remains on until you stop.' : 'Tracking resumed. Hold steady to recalibrate.');
+                      if (!paused) {
+                        pauseActiveCapture(
+                          capturing
+                            ? 'Capture paused. Tap Finish & Review or Resume capture.'
+                            : 'Tracking paused. The camera remains on until you stop.',
+                          capturing ? 'Capture paused.' : 'Tracking paused.',
+                          false,
+                        );
+                      } else {
+                        resumeActiveCapture();
+                      }
                     }}
                   >
-                    {paused ? 'Resume tracking' : 'Pause tracking'}
+                    {paused ? (capturing ? 'Resume capture' : 'Resume tracking') : (capturing ? 'Pause capture' : 'Pause tracking')}
                   </button>
                 )}
                 {running && !reviewable && (

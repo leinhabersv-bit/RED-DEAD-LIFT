@@ -4,10 +4,13 @@ import assert from 'node:assert/strict';
 import {
   appendReplay,
   assignSquatFramePhases,
+  buildGuidedReplayMoments,
   captureQualityPercent,
   captureIsReviewable,
   captureCountdown,
   captureBoundary,
+  detectApproachingCamera,
+  estimateStandingHeight,
   isActiveFrameAcceptable,
   liveSquatStage,
   returnedToStart,
@@ -20,6 +23,7 @@ import {
   nearestFrameIndex,
   nextCalibration,
   smoothVisibleLandmarks,
+  trimTrailingApproachFrames,
   inspectPosition,
   validateActivity,
   validateDiscomfort,
@@ -914,4 +918,56 @@ test('inspectPosition accepts natural slight side-angle stance while rejecting f
   const frontRes = inspectPosition(frontFacing, 'side', 1.6);
   assert.equal(frontRes.orientation, 'front');
   assert.match(frontRes.guidance ?? '', /side-on/i);
+});
+
+test('approach-camera detection, walk-up trimming, and guided slow-mo replay moments work end-to-end', () => {
+  const standing = sampleSquatPose(0);
+  const baselineHeight = estimateStandingHeight(standing);
+  assert.ok(baselineHeight !== null && baselineHeight > 0.4);
+  assert.equal(detectApproachingCamera(standing, baselineHeight), false);
+
+  // Walking close to laptop: ankles clip out of frame while head/shoulders fill top of view
+  const approaching = standing.map((p, idx) =>
+    idx === 27 || idx === 28
+      ? { ...p, y: 1.05, visibility: 0.1 }
+      : idx === 0
+        ? { ...p, y: 0.08, visibility: 0.96 }
+        : p,
+  );
+  assert.equal(detectApproachingCamera(approaching, baselineHeight), true);
+
+  const frames = Array.from({ length: 24 }, (_, i) => ({
+    timestamp_ms: i * 110,
+    landmarks: standing,
+    aspect: 1.6,
+    angle: null,
+    phase: 'UNKNOWN',
+  }));
+  const trimmed = trimTrailingApproachFrames(frames, 650);
+  assert.ok(trimmed.length >= 12 && trimmed.length < frames.length);
+
+  const deepReport = {
+    ...v14MeasuredFixture([170, 168, 145, 110, 64, 65, 108, 145, 169, 170, 170, 170], [1000]),
+    side: 'left' as const,
+    cycles: [{ setup_ms: 0, descent_ms: 200, bottom_ms: 400, ascent_ms: 600, completion_ms: 1000 }],
+    reason: null,
+  };
+  const moments = buildGuidedReplayMoments('squat', 'side', deepReport);
+  assert.ok(moments.length >= 3);
+  const bottom = moments.find((m) => m.phase === 'BOTTOM');
+  assert.ok(bottom);
+  assert.equal(bottom.angle, 64);
+  assert.equal(bottom.severity, 'caution');
+  assert.match(bottom.narration, /64 degrees/i);
+
+  const shallowReport = {
+    ...v14MeasuredFixture([170, 168, 150, 132, 124, 128, 148, 168, 170, 170, 170, 170], []),
+    side: 'left' as const,
+    cycles: [],
+    reason: 'no_squat_detected' as const,
+  };
+  const shallowMoments = buildGuidedReplayMoments('squat', 'side', shallowReport);
+  assert.equal(shallowMoments.length, 1);
+  assert.equal(shallowMoments[0].angle, 124);
+  assert.match(shallowMoments[0].narration, /124 degrees/i);
 });

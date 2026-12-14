@@ -207,8 +207,76 @@
   .p3-root .p3-capture-steps { padding:6px 6px; gap:2px; }
   .p3-root .p3-capture-steps li {
     flex-direction:column; gap:3px; padding:4px 1px;
-    font-size:.58rem; letter-spacing:.01em;
+    font-size:.55rem; letter-spacing:0;
   }
-  .p3-root .p3-capture-steps li b { width:18px; height:18px; font-size:.62rem; }
+  .p3-root .p3-capture-steps li b { width:18px; height:18px; font-size:.6rem; }
   .p3-root .p3-coach-banner { padding:12px 14px; }
+}
+
+/* Approach-pause overlay actions, slow-mo video+skeleton replay, & reference form character */
+.p3-root .p3-paused-actions {
+  display:flex; flex-wrap:wrap; justify-content:center; gap:10px; margin-top:8px;
+}
+.p3-root .p3-replay-stage { position:relative; }
+.p3-root .p3-replay-video {
+  width:100%; height:100%; object-fit:contain; display:block; background:#0d0b0a;
+}
+.p3-root .p3-replay-svg-overlay {
+  position:absolute; inset:0; width:100%; height:100%; pointer-events:none;
+}
+.p3-root .p3-replay-callout[data-severity='caution'] {
+  border-bottom-color:#ffb900;
+}
+.p3-root .p3-moment-pills {
+  display:flex; flex-wrap:wrap; gap:6px; margin-top:4px;
+}
+.p3-root .p3-moment-pill {
+  padding:5px 10px; border-radius:6px; border:1px solid #8a6445; background:#2b1e16;
+  color:#f5dfc2; font:700 .74rem/1.1 var(--body); cursor:pointer;
+}
+.p3-root .p3-moment-pill:hover { border-color:#ffb900; color:#fff; }
+.p3-root .p3-moment-pill.active { background:var(--frontier-red); border-color:#ff7a66; color:#fff; }
+.p3-root .p3-speed-group { display:inline-flex; gap:4px; }
+.p3-root .p3-speed-group .p3-btn { min-height:38px; padding:6px 10px; font-size:.76rem; }
+
+.p3-root .p3-ref-coach { display:grid; gap:16px; }
+.p3-root .p3-ref-head {
+  display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:12px;
+}
+.p3-root .p3-ref-head p { max-width:64ch; margin:6px 0 0; }
+.p3-root .p3-ref-grid {
+  display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,1fr); gap:16px; align-items:start;
+}
+.p3-root .p3-ref-stage {
+  position:relative; background:radial-gradient(circle at 50% 30%,#281b15,#120e0c);
+  border:1px solid #6e4e35; border-radius:10px; overflow:hidden;
+}
+.p3-root .p3-ref-stage svg { display:block; width:100%; height:auto; }
+.p3-root .p3-ref-sidebar { display:grid; gap:10px; }
+.p3-root .p3-ref-legend {
+  display:flex; flex-wrap:wrap; gap:12px; font-size:.82rem; font-weight:700; color:#4b3526;
+}
+.p3-root .p3-ref-legend span { display:inline-flex; align-items:center; gap:6px; }
+.p3-root .p3-ref-legend i { width:14px; height:4px; border-radius:2px; display:inline-block; }
+.p3-root .p3-ref-controls { display:flex; flex-wrap:wrap; gap:8px; }
+.p3-root .p3-ref-steps {
+  list-style:none; margin:0; padding:0; display:grid; gap:6px;
+}
+.p3-root .p3-ref-step-btn {
+  width:100%; text-align:left; padding:9px 12px; border-radius:8px;
+  border:1px solid #ccb698; background:#fffaf0; color:#2b1f18; cursor:pointer;
+  display:grid; gap:2px;
+}
+.p3-root .p3-ref-step-btn strong { font-size:.86rem; }
+.p3-root .p3-ref-step-btn span { font-size:.82rem; color:#5a4332; }
+.p3-root .p3-ref-step-btn.active {
+  background:#2d1812; border-color:#b53024; color:#fff2dc;
+}
+.p3-root .p3-ref-step-btn.active span { color:#e9cfa8; }
+.p3-root .p3-ref-detail {
+  margin:0; padding:10px 12px; border-radius:8px; background:#efe3ce; border-left:3px solid #a83328;
+  font-size:.88rem; line-height:1.45; color:#2a1d15;
+}
+@media (max-width:860px) {
+  .p3-root .p3-ref-grid { grid-template-columns:minmax(0,1fr); }
 }
