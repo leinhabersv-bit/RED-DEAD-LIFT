@@ -259,7 +259,7 @@ export function ReferenceFormCoach({
     setSpeaking(true);
     const started = speakBrowserText(script, {
       lang: 'en',
-      rate: 0.96,
+      rate: 0.94,
       onEnd: () => setSpeaking(false),
       onError: () => setSpeaking(false),
     });

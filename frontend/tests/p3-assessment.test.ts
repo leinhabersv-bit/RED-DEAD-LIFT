@@ -5,6 +5,7 @@ import {
   appendReplay,
   assignSquatFramePhases,
   buildGuidedReplayMoments,
+  buildRepCoachCue,
   captureQualityPercent,
   captureIsReviewable,
   captureCountdown,
@@ -30,6 +31,7 @@ import {
   validateOnboarding,
 } from '../src/features/assessment/p3Logic.ts';
 import type { OnboardingDraft } from '../src/features/assessment/p3Types.ts';
+import { rankCoachVoice, splitIntoNaturalSentences } from '../src/features/voice/voicePlayer.ts';
 
 import {
   adaptServerSafety,
@@ -973,4 +975,38 @@ test('approach-camera detection, walk-up trimming, and guided slow-mo replay mom
   assert.equal(shallowMoments.length, 1);
   assert.equal(shallowMoments[0].angle, 124);
   assert.match(shallowMoments[0].narration, /124 degrees/i);
+});
+
+test('adaptive rep coaching varies by rep count and knee depth without repeating robotically', () => {
+  const rep1Deep = buildRepCoachCue(1, 92, false);
+  const rep1Shallow = buildRepCoachCue(1, 124, false);
+  const rep2 = buildRepCoachCue(2, 98, false);
+  const rep3 = buildRepCoachCue(3, 95, false);
+  const rep4 = buildRepCoachCue(4, 96, false);
+  const rep5 = buildRepCoachCue(5, 96, false);
+  assert.match(rep1Deep, /Rep 1.*depth/i);
+  assert.match(rep1Shallow, /Rep 1.*deeper/i);
+  assert.match(rep2, /Rep 2/i);
+  assert.match(rep3, /Rep 3.*pause and review/i);
+  assert.notEqual(rep4, rep5);
+  assert.match(buildRepCoachCue(1, 95, true), /Hold tall/i);
+});
+
+test('voice ranking prefers natural/neural voices over legacy robotic voices and splits long narration cleanly', () => {
+  const ariaNatural = rankCoachVoice({ name: 'Microsoft Aria Online (Natural) - English (United States)', lang: 'en-US', localService: false }, 'en');
+  const googleUs = rankCoachVoice({ name: 'Google US English', lang: 'en-US', localService: false }, 'en');
+  const davidLegacy = rankCoachVoice({ name: 'Microsoft David - English (United States)', lang: 'en-US', localService: true }, 'en');
+  const ziraLegacy = rankCoachVoice({ name: 'Microsoft Zira - English (United States)', lang: 'en-US', localService: true }, 'en');
+  assert.ok(ariaNatural > googleUs);
+  assert.ok(googleUs > davidLegacy);
+  assert.ok(ariaNatural > ziraLegacy);
+
+  const short = splitIntoNaturalSentences('You may start now.');
+  assert.deepEqual(short, ['You may start now.']);
+
+  const longText =
+    'Welcome to Red Dead Lift. Step back so both your head and feet are visible in frame. Then turn sideways to the camera and hold steady for the three second countdown. Once recording begins, squat smoothly at your own pace and walk up to the camera whenever you are ready to pause.';
+  const chunks = splitIntoNaturalSentences(longText);
+  assert.ok(chunks.length >= 2);
+  assert.equal(chunks.join(' '), longText);
 });

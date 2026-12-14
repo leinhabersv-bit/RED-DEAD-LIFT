@@ -195,7 +195,7 @@ export function EvidenceReport({
         );
         if (hit) {
           lastNarratedMomentRef.current = hit.id;
-          speakBrowserText(hit.narration, { lang: 'en', rate: 0.96 });
+          speakBrowserText(hit.narration, { lang: 'en', rate: 0.94, interrupt: false });
         }
       }
       if (nextIdx === frames.length - 1) setPlaying(false);
@@ -212,7 +212,7 @@ export function EvidenceReport({
     if (replay) replay.open = true;
     if (guidedVoice) {
       primeVoiceSynthesis();
-      speakBrowserText(moment.narration, { lang: 'en', rate: 0.96 });
+      speakBrowserText(moment.narration, { lang: 'en', rate: 0.94, interrupt: true });
     }
   }
 
