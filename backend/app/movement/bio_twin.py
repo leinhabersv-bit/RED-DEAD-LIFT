@@ -1,6 +1,6 @@
 """Versioned synthetic reference statistics and descriptive longitudinal comparisons."""
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime
 from statistics import median, quantiles
@@ -254,3 +254,32 @@ def summarize(baseline: Baseline, history: BioMemory) -> LongitudinalSummary:
     repeated = any(a is not None and b is not None and (min(a, b) >= 3 or max(a, b) <= -3)
                    for a, b in zip(deviations, deviations[1:]))
     return LongitudinalSummary(trend, repeated, comparisons)
+
+
+@dataclass(frozen=True, slots=True)
+class ReferenceDifference:
+    baseline_id: UUID
+    revision: int
+    reason: str | None
+    reference_count: int = 0
+    reference_median: float | None = None
+    difference: float | None = None
+    reference_observation_ids: tuple[UUID, ...] = ()
+
+
+def reference_difference(baseline: Baseline, target: HistoryObservation,
+                         measure: Callable[[HistoryObservation], float | None]) -> ReferenceDifference:
+    """Recompute a derived metric over compatible, prior BIO-TWIN reference observations."""
+    eligibility = compare(baseline, target)
+    if not eligibility.eligible:
+        return ReferenceDifference(baseline.baseline_id, baseline.revision, eligibility.reason)
+    value = measure(target)
+    if value is None:
+        return ReferenceDifference(baseline.baseline_id, baseline.revision, "metric_unavailable")
+    reference = [(row.observation_id, measured) for row in baseline.reference if (measured := measure(row)) is not None]
+    ids = tuple(id for id, _ in reference)
+    if len(reference) < MIN_SESSIONS:
+        return ReferenceDifference(baseline.baseline_id, baseline.revision, "insufficient_comparable_reference", len(reference),
+                                   reference_observation_ids=ids)
+    center = median(measured for _, measured in reference)
+    return ReferenceDifference(baseline.baseline_id, baseline.revision, None, len(reference), center, value-center, ids)

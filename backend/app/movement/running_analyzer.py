@@ -98,6 +98,8 @@ class GaitComparison:
     left_mean: float
     right_mean: float
     signed_difference_percent: float | None
+    left_cycle_numbers: tuple[int, ...] = ()
+    right_cycle_numbers: tuple[int, ...] = ()
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -335,7 +337,11 @@ def _comparisons(left: tuple[GaitCycle, ...], right: tuple[GaitCycle, ...]) -> t
         lmean, rmean = fmean(left_values), fmean(right_values)
         denominator = abs(lmean) + abs(rmean)
         percent = 200 * (lmean - rmean) / denominator if denominator else None
-        result.append(GaitComparison(metric, unit, lmean, rmean, percent))
+        result.append(GaitComparison(
+            metric, unit, lmean, rmean, percent,
+            tuple(cycle.number for cycle, row in zip(left, left_metrics, strict=True) if metric in row),
+            tuple(cycle.number for cycle, row in zip(right, right_metrics, strict=True) if metric in row),
+        ))
     return tuple(result)
 
 
