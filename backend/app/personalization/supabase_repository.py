@@ -403,6 +403,51 @@ class SupabaseUserIntelligenceRepository:
     def list_practice(self, user_id: UUID) -> tuple[PracticeLog, ...]:
         return self._list(PracticeLog, "progress_records", user_id, "recorded_at.asc,id.asc")
 
+    def list_plan_practice(self, user_id: UUID) -> tuple[PracticeLog, ...]:
+        owner = str(user_id)
+        fields = ",".join(PracticeLog.model_fields)
+        params = {
+            **self._scope(user_id), "plan_id": "not.is.null", "order": "recorded_at.asc,id.asc",
+            "select": (
+                f"{fields},user_id,practice_plans!inner(id,user_id,created_at,"
+                "recommendations!inner(user_id,movement,safety_status,created_at,"
+                "assessment_sessions!inner(user_id,analysis_id,observation_status,safety_status,"
+                "allowed_movements,completed_at)))"
+            ),
+        }
+        records = []
+        for row in self._rows("progress_records", params):
+            # Embedded relationships follow the composite owner-scoped FKs.
+            # Independently validate every level before counting historical adherence.
+            if row.get("user_id") != owner:
+                continue
+            plan = row.get("practice_plans")
+            recommendation = plan.get("recommendations") if isinstance(plan, dict) else None
+            assessment = recommendation.get("assessment_sessions") if isinstance(recommendation, dict) else None
+            if not all(isinstance(item, dict) and item.get("user_id") == owner
+                       for item in (plan, recommendation, assessment)):
+                continue
+            record = read_record(PracticeLog, row)
+            allowed = assessment.get("allowed_movements")
+            if (record.plan_id is None or str(record.plan_id) != plan.get("id") or record.movement is None
+                    or record.movement != recommendation.get("movement") or not isinstance(allowed, list)
+                    or record.movement not in allowed or assessment.get("observation_status") != "measured"
+                    or recommendation.get("safety_status") not in ("eligible", "caution")
+                    or recommendation["safety_status"] != assessment.get("safety_status")):
+                continue
+            try:
+                analysis_id = UUID(assessment["analysis_id"])
+                chain_times = tuple(datetime.fromisoformat(value) for value in (
+                    assessment["completed_at"], recommendation["created_at"], plan["created_at"],
+                ))
+            except (KeyError, TypeError, ValueError, AttributeError):
+                continue
+            if analysis_id.int and all(value.utcoffset() is not None for value in chain_times) and (
+                chain_times[0] <= chain_times[1] <= chain_times[2] <= record.recorded_at
+            ):
+                records.append(record)
+        return tuple(records)
+
     def add_alerts(self, user_id: UUID, records: tuple[Alert, ...]) -> None:
         self._scope(user_id)
         if records:

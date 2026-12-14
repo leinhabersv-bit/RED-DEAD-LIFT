@@ -206,6 +206,13 @@ def pain_trends(records: tuple[PainRecord, ...], now: datetime, rules: Longitudi
 
 
 def summarize_practice(records: tuple[PracticeLog, ...]) -> PracticeSummary:
+    by_id: dict[UUID, PracticeLog] = {}
+    contradictory: set[UUID] = set()
+    for row in records:
+        original = by_id.setdefault(row.id, row)
+        if original != row:
+            contradictory.add(row.id)
+    records = tuple(row for row in by_id.values() if row.id not in contradictory)
     count = len(records)
     completed = sum(row.completion_percent == 100 for row in records)
     return PracticeSummary(

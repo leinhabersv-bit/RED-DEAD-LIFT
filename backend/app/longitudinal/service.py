@@ -95,7 +95,9 @@ class LongitudinalProgress:
             latest_assessment_at=entries[-1].assessment.completed_at if entries else None,
             assessments=entries, movement_trends=movement_trends, requested_comparison=requested,
             practice_activity=summarize_practice(tuple(row for row in practice if row.plan_id is None)),
-            practice_adherence=summarize_practice(()),
+            practice_adherence=summarize_practice(
+                self.repository.list_plan_practice(self.user_id) if any(row.plan_id is not None for row in practice) else (),
+            ),
             pain_trends=trends, alerts=alerts, dual_verification=dual_verification(comparisons, current),
         )
 
