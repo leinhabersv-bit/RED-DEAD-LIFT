@@ -74,6 +74,7 @@ def create_app(
     sport_dna: SportDNA | None = None,
     *,
     enable_personalization: bool = True,
+    enable_assessment_authority: bool = False,
     safety_rules: SafetyRules | None = None,
     supabase: SupabaseAccess | None = None,
     practice_library: PracticeLibrary | None = None,
@@ -83,6 +84,9 @@ def create_app(
 ) -> FastAPI:
     if repository is not None and supabase is not None:
         raise ValueError("Choose one data adapter.")
+    # Review-only opt-in: explicit isolated Supabase adapter, never a production env flag.
+    if enable_assessment_authority and (not enable_personalization or supabase is None):
+        raise ValueError("Assessment authority review requires an explicit Supabase adapter and personalization.")
     app = FastAPI(
         title="SafeMove API",
         description="Personalized movement intelligence platform",
@@ -137,6 +141,10 @@ def create_app(
     app.include_router(create_user_intelligence_router(sport_dna, safe_gate))
     longitudinal_rules = longitudinal_rules or LongitudinalRules()
     app.include_router(create_screening_router(safe_gate, sport_dna, longitudinal_rules))
+    if enable_assessment_authority:
+        from .personalization.assessment_authority_router import create_assessment_authority_router
+
+        app.include_router(create_assessment_authority_router(safe_gate, sport_dna, longitudinal_rules))
     app.include_router(create_recommendation_router(safe_gate, sport_dna, practice_library, longitudinal_rules))
     app.include_router(create_longitudinal_router(safe_gate, sport_dna, longitudinal_rules))
     app.include_router(create_report_router(safe_gate, longitudinal_rules))

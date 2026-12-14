@@ -6,19 +6,16 @@ from uuid import UUID, uuid4
 
 import httpx
 import pytest
-from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from app.main import create_app
 from app.personalization.assessment_authority import AssessmentIssue, AssessmentIssuance, CaptureReference
-from app.personalization.assessment_authority_router import create_assessment_authority_router
 from app.personalization.assessment_evidence import AssessmentSafetyConflict
 from app.personalization.consent import AssessmentConsent
 from app.personalization.data_access import SupabaseAccess
 from app.personalization.recommendation_schemas import AssessmentReference
 from app.personalization.repository import RepositoryUnavailableError
-from app.personalization.safe_gate import SafeGate, SafetyRules
 from app.personalization.screening_schemas import SafetyDecision
-from app.personalization.sport_dna import SportDNA
 from app.personalization.squat_publication import publish_squat
 from app.personalization.supabase_repository import SupabaseUserIntelligenceRepository
 
@@ -32,10 +29,7 @@ def example():
 
 
 def authority_app(supabase):
-    app = FastAPI()
-    app.state.supabase = supabase
-    app.include_router(create_assessment_authority_router(SafeGate(SafetyRules()), SportDNA()))
-    return app
+    return create_app(supabase=supabase, enable_assessment_authority=True)
 
 
 def test_synthetic_fixture_and_auth_boundary(example):
@@ -54,7 +48,9 @@ def test_synthetic_fixture_and_auth_boundary(example):
 
     supabase = SupabaseAccess("https://example.invalid", "sb_publishable_synthetic", httpx.MockTransport(anonymous))
     with TestClient(authority_app(supabase)) as client:
-        assert client.post("/api/assessment/issue", json=example["issue_request"]).status_code == 401
+        denied = client.post("/api/assessment/issue", json=example["issue_request"])
+        assert denied.status_code == 401
+        assert denied.headers["Cache-Control"] == "private, no-store"
         assert client.post("/api/assessment/issue", json=example["issue_request"],
                            headers={"Authorization": "Bearer anonymous"}).status_code == 403
 
@@ -391,3 +387,18 @@ def test_urgent_response_survives_issuance_failures(local_db, local_api, example
     if failure != "write":
         with pytest.raises(AssessmentSafetyConflict, match="^stale_safety$"):
             repo.transition_capture(owner, CaptureReference.model_validate(capture_reference(current)), "check")
+
+
+def test_authority_router_is_opt_in_and_never_available_on_public_app():
+    def unexpected_network(request):
+        pytest.fail("Disabled authority routes must not contact Supabase")
+
+    supabase = SupabaseAccess("https://example.invalid", "sb_publishable_synthetic", httpx.MockTransport(unexpected_network))
+    for app in (create_app(enable_personalization=False), create_app(supabase=supabase)):
+        with TestClient(app) as client:
+            assert client.get("/api/assessment/consent", params={"data_mode": "synthetic"}).status_code == 404
+            assert client.post("/api/assessment/issue", json={}).status_code == 404
+    with pytest.raises(ValueError, match="explicit Supabase"):
+        create_app(enable_assessment_authority=True)
+    with pytest.raises(ValueError, match="explicit Supabase"):
+        create_app(supabase=supabase, enable_personalization=False, enable_assessment_authority=True)

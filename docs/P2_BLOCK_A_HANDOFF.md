@@ -32,7 +32,7 @@ P5 should review the private no-store response, empty 204 handling, and typed
 409 codes `stale_consent`, `consent_request_conflict`, `consent_policy_changed`,
 and `consent_profile_required` before generating shared bindings. Consent
 reads and writes use the caller JWT. Issuance and transition calls use the
-authorized server writer. Registration and shared contract edits are pending.
+authorized server writer. The review factory can mount the router with an explicit isolated Supabase adapter and `enable_assessment_authority=True`. Existing authority tests use this factory. Production registration, deployment rewrites and shared contract edits remain pending.
 
 A retry must reuse the identical request ID and payload. A 204 for an old
 request acknowledges its original choice and says nothing about current
