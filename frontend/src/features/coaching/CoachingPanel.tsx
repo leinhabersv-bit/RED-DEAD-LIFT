@@ -104,8 +104,8 @@ export function CoachingPanel({
     voiceRequest.current = null;
     audioRef.current?.pause();
     audioRef.current = null;
+    if (speechRef.current) window.speechSynthesis.cancel();
     speechRef.current = null;
-    stopBrowserSpeech();
     setVoiceBusy(false); setPlayback('idle');
   }, []);
   async function togglePlayback() {
@@ -144,8 +144,8 @@ export function CoachingPanel({
       recoveryRef.current = 'idle';
       audioRef.current?.pause();
       audioRef.current = null;
+      if (speechRef.current) window.speechSynthesis.cancel();
       speechRef.current = null;
-      stopBrowserSpeech();
     };
   }, [token, language, sessionId, referenceKey]);
 
@@ -304,6 +304,8 @@ export function CoachingPanel({
     }
     try {
       const voice = selectCoachVoice(language, true);
+      if (!voice) { setVoiceSource('Captured evidence · text only'); return; }
+      stopBrowserSpeech();
       const utterance = new SpeechSynthesisUtterance(text);
       if (voice) utterance.voice = voice;
       utterance.lang = voice?.lang || (language === 'es' ? 'es-ES' : 'en-US');
@@ -385,8 +387,10 @@ export function CoachingPanel({
           return;
         }
         if ('speechSynthesis' in window && 'SpeechSynthesisUtterance' in window) {
-          setVoiceSource('Account guidance · device speech');
           const localVoice = selectCoachVoice(language, true);
+          if (!localVoice) { setVoiceSource('Account guidance · text only'); return; }
+          stopBrowserSpeech();
+          setVoiceSource('Account guidance · device speech');
           const utterance = new SpeechSynthesisUtterance(spoken);
           if (localVoice) utterance.voice = localVoice;
           utterance.lang = localVoice?.lang || (language === 'es' ? 'es-ES' : 'en-US');

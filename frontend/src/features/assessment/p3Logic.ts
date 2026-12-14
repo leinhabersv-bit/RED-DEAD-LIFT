@@ -1,3 +1,4 @@
+import { formReview } from './formReview.ts';
 import type {
   Movement,
   ReplayMeasureResult,
@@ -814,6 +815,20 @@ export function buildGuidedReplayMoments(
     .map((s) => ({ ts: s.timestamp_ms, angle: s.values.knee_angle }))
     .filter((s): s is { ts: number; angle: number } => typeof s.angle === 'number' && Number.isFinite(s.angle));
 
+  if (movement === 'jump') {
+    const review = formReview({ movement, view, measurements }, null);
+    return review.time === undefined ? [] : [{
+      id: 'jump-peak',
+      timestamp_ms: review.time,
+      label: 'Highest hip position',
+      phase: 'NOTE',
+      angle: null,
+      severity: 'info',
+      headline: 'Watch the landing from here',
+      narration: 'Your hips were highest in this frame. Watch the next few frames to see how you land and settle.',
+    }];
+  }
+
   if (!kneeSamples.length) return [];
 
   const angleAt = (targetMs: number): number | null => {
@@ -835,51 +850,44 @@ export function buildGuidedReplayMoments(
         const repSamples = kneeSamples.filter(
           (s) => s.ts >= cycle.setup_ms && s.ts <= cycle.completion_ms,
         );
-        const minPoint = repSamples.reduce(
-          (best, s) => (s.angle < best.angle ? s : best),
-          repSamples[0] ?? { ts: cycle.bottom_ms, angle: angleAt(cycle.bottom_ms) ?? 95 },
+        const minPoint = repSamples.reduce<(typeof kneeSamples)[number] | undefined>(
+          (best, sample) => !best || sample.angle < best.angle ? sample : best,
+          undefined,
         );
-        const bottomAngle = Math.round(minPoint.angle);
-        const bottomSec = (minPoint.ts / 1000).toFixed(1);
-        const descentSec = Math.max(0.1, (cycle.bottom_ms - cycle.descent_ms) / 1000);
-        const totalSec = Math.max(0.2, (cycle.completion_ms - cycle.setup_ms) / 1000);
+        const bottomAngle = minPoint ? Math.round(minPoint.angle) : null;
+        const descentSec = (cycle.bottom_ms - cycle.descent_ms) / 1000;
+        const totalSec = (cycle.completion_ms - cycle.setup_ms) / 1000;
 
         if (idx === 0) {
           moments.push({
             id: `rep-${repNum}-setup`,
             timestamp_ms: cycle.setup_ms,
-            label: `Rep ${repNum} · Start`,
+            label: 'Standing start',
             phase: 'SETUP',
             angle: setupAngle,
             severity: 'info',
-            headline: `Standing start (${setupAngle ?? '—'}°)`,
-            narration: `Here at ${(cycle.setup_ms / 1000).toFixed(1)} seconds, you begin Rep ${repNum} standing tall${setupAngle !== null ? ` with your knee near ${setupAngle} degrees` : ''}.`,
+            headline: 'The camera caught your standing start',
+            narration: 'This still frame gives the counter a clear starting position before you bend.',
           });
         }
 
-        const veryDeep = bottomAngle < 70;
-        const controlledDepth = bottomAngle >= 70 && bottomAngle <= 105;
-        const fastDrop = descentSec < 0.65;
-        const depthHeadline = veryDeep
-          ? `Very deep bend (${bottomAngle}°)`
-          : controlledDepth
-            ? `Great squat depth (${bottomAngle}°)`
-            : `Slightly shallow (${bottomAngle}°)`;
-        const depthNarration = veryDeep
-          ? `See right here at ${bottomSec} seconds — your knees bent down to ${bottomAngle} degrees. That is super deep! If your knees feel tight or your heels lift, slow down a bit and stop closer to 90 degrees.`
-          : controlledDepth
-            ? `See right here at ${bottomSec} seconds — your knees bent to ${bottomAngle} degrees!${fastDrop ? ' You dropped down pretty quick, so try slowing the way down for even better control.' : ' Awesome depth and really smooth control!'}`
-            : `See right here at ${bottomSec} seconds — your knees bent to ${bottomAngle} degrees. Try sitting your hips back just a little lower if it feels comfortable!`;
+        const fastDrop = descentSec > 0 && descentSec < 0.65;
+        const observation = bottomAngle === null
+          ? 'The counter found a bottom phase, but the knee angle is missing at this point.'
+          : `In squat ${repNum}, the visible knee reached ${bottomAngle} degrees at the lowest recorded bend.`;
+        const nextStep = fastDrop
+          ? 'The lowering phase was brief. If you want to check your pace, try a slower, comfortable descent next time.'
+          : 'Watch how you lower and return in the replay.';
 
         moments.push({
           id: `rep-${repNum}-bottom`,
-          timestamp_ms: minPoint.ts,
-          label: `Rep ${repNum} · Bottom (${bottomAngle}°)`,
+          timestamp_ms: minPoint?.ts ?? cycle.bottom_ms,
+          label: `Squat ${repNum} · Bottom`,
           phase: 'BOTTOM',
           angle: bottomAngle,
-          severity: veryDeep || fastDrop ? 'caution' : 'good',
-          headline: depthHeadline,
-          narration: depthNarration,
+          severity: fastDrop ? 'caution' : 'info',
+          headline: fastDrop ? 'Check your lowering pace' : 'Deepest bend in this squat',
+          narration: `${observation} ${nextStep}`,
         });
 
         const endAngle = angleAt(cycle.completion_ms);
@@ -891,7 +899,7 @@ export function buildGuidedReplayMoments(
           angle: endAngle,
           severity: 'good',
           headline: `Rep ${repNum} complete (${totalSec.toFixed(1)}s cycle)`,
-          narration: `By ${(cycle.completion_ms / 1000).toFixed(1)} seconds you returned smoothly to standing${endAngle !== null ? ` at ${endAngle} degrees` : ''}, finishing Rep ${repNum} in ${totalSec.toFixed(1)} seconds.`,
+          narration: `You returned to standing and the camera counted squat ${repNum}.`,
         });
       });
       return moments;
@@ -899,20 +907,9 @@ export function buildGuidedReplayMoments(
 
     // No complete cycle counted — pinpoint the deepest recorded bend and explain why clearly.
     const lowest = kneeSamples.reduce((best, s) => (s.angle < best.angle ? s : best), kneeSamples[0]);
-    const highest = kneeSamples.reduce((best, s) => (s.angle > best.angle ? s : best), kneeSamples[0]);
     const lowAngle = Math.round(lowest.angle);
     const lowSec = (lowest.ts / 1000).toFixed(1);
-    const hasStandingStart = kneeSamples.some((s) => s.ts < lowest.ts && s.angle >= 155);
-    const hasStandingReturn = kneeSamples.some((s) => s.ts > lowest.ts && s.angle >= 155);
-
-    const reasonText =
-      lowAngle > 105
-        ? `See here at ${lowSec} seconds — your knee only bent to ${lowAngle} degrees. To register a full squat, sit your hips back and bend toward 90 to 105 degrees within a comfortable range.`
-        : !hasStandingStart
-          ? `See here at ${lowSec} seconds — your knee reached ${lowAngle} degrees, but the recording did not catch a brief tall standing pause before you started descending.`
-          : !hasStandingReturn
-            ? `See here at ${lowSec} seconds — your knee reached ${lowAngle} degrees, but the recording paused before you stood all the way back up to 155 degrees.`
-            : `See here at ${lowSec} seconds — your knee bent to ${lowAngle} degrees (from ${Math.round(highest.angle)}° standing). Try pausing briefly upright, at the bottom, and at the top.`;
+    const reasonText = formReview({ movement, view, measurements }, 0).detail;
 
     return [
       {
@@ -950,33 +947,8 @@ export function buildRepCoachCue(
   minKneeAngle: number | null,
   autoEnd: boolean,
 ): string {
-  if (autoEnd) {
-    return 'Awesome job! Hold tall for just a second to wrap up.';
-  }
-  const deep = minKneeAngle !== null && minKneeAngle <= 100;
-  const shallow = minKneeAngle !== null && minKneeAngle > 118;
-
-  if (shallow) {
-    const gentleCues = [
-      'Nice and smooth! Try sitting just a bit lower on the next one if it feels good.',
-      'Great control! See if you can bend a touch deeper if that feels comfortable.',
-    ];
-    return gentleCues[(Math.max(1, repCount) - 1) % gentleCues.length];
-  }
-  if (deep) {
-    const deepCues = [
-      'Yes! Awesome depth — keep that energy going!',
-      'Love that depth! Looking super strong!',
-      'So smooth! Keep flowing at your own pace!',
-      'Crushing it! Nice and steady!',
-    ];
-    return deepCues[(Math.max(1, repCount) - 1) % deepCues.length];
-  }
-  const warmCues = [
-    'Nice one! Keep that smooth rhythm going!',
-    'Looking strong — love that control!',
-    'Awesome form! Keep going whenever you are ready!',
-    'You have got this — nice and steady!',
-  ];
-  return warmCues[(Math.max(1, repCount) - 1) % warmCues.length];
+  if (autoEnd) return 'Nice work. Hold tall for a moment.';
+  if (minKneeAngle === null) return 'Keep your hip, knee and ankle in view.';
+  const cues = ['Nice. Reset at the top.', 'Good. Take your time between reps.'];
+  return cues[(Math.max(1, repCount) - 1) % cues.length];
 }

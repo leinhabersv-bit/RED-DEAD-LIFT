@@ -151,3 +151,64 @@ test("network timeout preserves safe text fallback message", () => {
     assert.equal(timeoutState.playbackMode, "text_only");
     assert.match(timeoutState.text, /timed out/i);
 });
+
+test('Mandy completes each sentence, skips stale cues and lets urgent safety interrupt', async () => {
+    const { registerVoiceListener, speakBrowserText, stopBrowserSpeech } = await import('../src/features/voice/voicePlayer.ts');
+    type Utterance = { text: string; onend?: () => void };
+    const utterances: Utterance[] = [];
+    let cancellations = 0;
+    const speechSynthesis = {
+        getVoices: () => [],
+        speak: (utterance: Utterance) => { utterances.push(utterance); },
+        cancel: () => { cancellations += 1; },
+    };
+    const target = Object.assign(new EventTarget(), {
+        speechSynthesis, setTimeout, clearTimeout,
+        SpeechSynthesisUtterance: class { text: string; constructor(text: string) { this.text = text; } },
+    });
+    const globals = globalThis as unknown as Record<string, unknown>;
+    globals.window = target;
+    globals.SpeechSynthesisUtterance = target.SpeechSynthesisUtterance;
+    const unregister = registerVoiceListener();
+    function cue(cueId: string, text: string, priority = 'routine') {
+        target.dispatchEvent(new CustomEvent('safemove:voice-cue', { detail: { cueId, text, priority } }));
+    }
+    const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+    try {
+        let ended = false;
+        speakBrowserText('Your knee bend peaked at 1.25 seconds. Watch your return to standing.', { onEnd: () => { ended = true; } });
+        cue('assessment.countdown.2', 'Two.');
+        cue('assessment.squat.start', 'Start when ready.');
+        assert.equal(utterances.length, 1);
+        assert.equal(cancellations, 0);
+        assert.equal(utterances[0].text, 'Your knee bend peaked at 1.25 seconds.');
+        utterances[0].onend?.();
+        await wait(150);
+        assert.equal(utterances[1].text, 'Watch your return to standing.');
+        assert.equal(ended, false);
+        utterances[1].onend?.();
+        assert.equal(ended, true);
+        await wait(210);
+        assert.equal(utterances[2].text, 'Start when ready.');
+        assert.equal(cancellations, 0);
+
+        let discarded = false;
+        speakBrowserText('Old note.', { maxWaitMs: 0, onCancel: () => { discarded = true; } });
+        utterances[2].onend?.();
+        await wait(210);
+        assert.equal(discarded, true);
+
+        speakBrowserText('Another explanation.');
+        const stale = utterances.at(-1);
+        cue('assessment.discomfort.stop', 'Stop exercising.', 'urgent');
+        stale?.onend?.();
+        await wait(90);
+        assert.equal(cancellations, 1);
+        assert.equal(utterances.at(-1)?.text, 'Stop exercising.');
+    } finally {
+        unregister();
+        stopBrowserSpeech();
+        delete globals.window;
+        delete globals.SpeechSynthesisUtterance;
+    }
+});

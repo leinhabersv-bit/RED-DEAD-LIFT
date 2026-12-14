@@ -106,6 +106,7 @@ export interface CompletedAssessment {
   trustedReference?: import('./trustedAssessment.ts').TrustedGuidanceReference;
   /** Strictly in-memory on-device Blob URL for local slow-motion replay. Never uploaded or stored. */
   localVideoUrl?: string | null;
+  coachVoiceEnabled?: boolean;
   movement: Movement;
   view: LocalView;
   reps: number;

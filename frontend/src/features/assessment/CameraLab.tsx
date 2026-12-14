@@ -4,7 +4,7 @@ import type { PoseLandmarker } from '@mediapipe/tasks-vision';
 import type { Movement } from '../../types/contracts.ts';
 import {
   getPreferredVoiceName,
-  isVoiceSpeaking,
+  clearQueuedSpeech,
   listCoachVoices,
   primeVoiceSynthesis,
   setPreferredVoiceName,
@@ -88,6 +88,7 @@ function CameraCapture({
   const videoFrameRef = useRef<number | null>(null);
   const tokenRef = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
+  const preserveSpeechOnExit = useRef(false);
 
   const [consent, setConsent] = useState(false);
   const [guidance, setGuidance] = useState('');
@@ -116,8 +117,8 @@ function CameraCapture({
   const voiceRef = useRef(true);
   const autoEndRef = useRef(false);
   const lastCountdownSpokenRef = useRef<number | null>(null);
+  const framingCue = useRef<{ text: string | null; since: number }>({ text: null, since: 0 });
   const lastGuidanceSpokenRef = useRef<{ text: string; at: number }>({ text: '', at: 0 });
-  const lastSquatStageSpokenRef = useRef<string>('');
   const lastRepCountSpokenRef = useRef(0);
   const squatCompleteAtRef = useRef<number | null>(null);
   const [availableVoices, setAvailableVoices] = useState<string[]>([]);
@@ -242,7 +243,7 @@ function CameraCapture({
     }
   }, []);
 
-  const stopAll = useCallback((preserveRecorder = false) => {
+  const stopAll = useCallback((preserveRecorder = false, finishCurrentCue = false) => {
     tokenRef.current += 1;
     window.clearTimeout(startupTimer.current);
     cancelAnimationFrame(rafRef.current);
@@ -277,7 +278,7 @@ function CameraCapture({
     setSquatProgress(null);
     lastCountdownSpokenRef.current = null;
     lastGuidanceSpokenRef.current = { text: '', at: 0 };
-    lastSquatStageSpokenRef.current = '';
+    framingCue.current = { text: null, since: 0 };
     lastRepCountSpokenRef.current = 0;
     squatCompleteAtRef.current = null;
     countdownGraceUntilRef.current = null;
@@ -289,7 +290,8 @@ function CameraCapture({
     const canvas = canvasRef.current;
     if (canvas) canvas.getContext('2d')?.clearRect(0, 0, canvas.width, canvas.height);
     pausedRef.current = false;
-    stopVoiceCues();
+    if (finishCurrentCue) clearQueuedSpeech();
+    else stopVoiceCues();
   }, [discardLocalRecorder]);
 
   useEffect(() => {
@@ -304,7 +306,7 @@ function CameraCapture({
       document.removeEventListener('visibilitychange', onHide);
       framesRef.current = [];
       qualityRef.current = { observed: 0, accepted: 0 };
-      stopAll();
+      stopAll(false, preserveSpeechOnExit.current);
     };
   }, [stopAll]);
 
@@ -360,7 +362,7 @@ function CameraCapture({
       emitVoiceCue(
         'assessment.resume',
         capturing
-          ? 'Resumed. Step back into view to continue squatting.'
+          ? 'Recording again. Step back into view.'
           : 'Tracking resumed. Hold steady.',
       );
     }
@@ -392,7 +394,7 @@ function CameraCapture({
     setSquatProgress(null);
     lastCountdownSpokenRef.current = null;
     lastGuidanceSpokenRef.current = { text: '', at: 0 };
-    lastSquatStageSpokenRef.current = '';
+    framingCue.current = { text: null, since: 0 };
     lastRepCountSpokenRef.current = 0;
     squatCompleteAtRef.current = null;
     countdownGraceUntilRef.current = null;
@@ -429,9 +431,9 @@ function CameraCapture({
       : activeRecording
         ? null
         : position.guidance;
-    const prevReady = calRef.current.ready;
     // Once recording, validate each frame without charging a second
     // calibration period for a brief occlusion or natural squat lean/height change.
+    const prevReady = calRef.current.ready;
     const nextCal = captureStart !== null && calRef.current.ready
       ? calRef.current
       : nextCalibration(calRef.current, elapsedMs, issue ? 0 : insp.quality);
@@ -446,24 +448,26 @@ function CameraCapture({
     if (!diagnostic && !activeRecording && !countdownActive && voiceRef.current) {
       let framingPrompt: string | null = null;
       if (dim) {
-        framingPrompt = 'It looks a little dim in here! Face toward your room light so I can see you clearly.';
+        framingPrompt = 'Try facing a light so I can see you more clearly.';
       } else if (position.guidance?.includes('head and feet')) {
-        framingPrompt = 'Take a small step back so I can see both your head and your feet!';
+        framingPrompt = 'Keep your head and feet in the frame.';
       } else if (position.guidance?.includes('Move closer')) {
-        framingPrompt = 'Come a little closer so your full body fills the frame!';
+        framingPrompt = 'Come a little closer. Keep your head and feet in view.';
       } else if (position.guidance?.includes('side-on')) {
-        framingPrompt = 'Awesome, I can see your head and feet! Now turn sideways to the camera.';
+        framingPrompt = 'Turn sideways to the camera.';
       } else if (position.guidance?.includes('face the camera')) {
-        framingPrompt = 'Awesome, I can see your head and feet! Now turn to face the camera.';
+        framingPrompt = 'Turn to face the camera.';
       } else if (!insp.usable) {
         framingPrompt = 'Step back just a little so your whole body from head to feet fits in view.';
-      } else if (!prevReady && nextCal.ready && !armedRef.current) {
-        framingPrompt = 'Looking great — you are locked in! Tap Start Capture whenever you are ready.';
-      } else if (!prevReady && !nextCal.ready && nextCal.progress >= 25 && lastGuidanceSpokenRef.current.text !== 'Perfect! Hold right there for the countdown.') {
-        framingPrompt = 'Perfect! Hold right there for the countdown.';
+      } else if (nextCal.ready && !armedRef.current) {
+        framingPrompt = 'You’re in view. Tap Start Capture when you’re ready.';
+      }
+      if (framingCue.current.text !== framingPrompt) {
+        framingCue.current = { text: framingPrompt, since: nowWall };
+        clearQueuedSpeech();
       }
       if (
-        framingPrompt &&
+        framingPrompt && nowWall - framingCue.current.since >= 650 &&
         (framingPrompt !== lastGuidanceSpokenRef.current.text ||
           nowWall - lastGuidanceSpokenRef.current.at >= 7000)
       ) {
@@ -489,6 +493,7 @@ function CameraCapture({
         countdownGraceUntilRef.current = null;
       }
       const timer = captureCountdown(pending.since, elapsedMs, countdownAccepted);
+      if (pending.since === null && timer.since !== null) clearQueuedSpeech();
       pending.since = timer.since;
       setCountdown(timer.seconds);
       if (!countdownAccepted) {
@@ -504,7 +509,6 @@ function CameraCapture({
         cancelStart();
         countdownGraceUntilRef.current = null;
         lastCountdownSpokenRef.current = null;
-        lastSquatStageSpokenRef.current = '';
         lastRepCountSpokenRef.current = 0;
         squatCompleteAtRef.current = null;
         approachSinceRef.current = null;
@@ -512,17 +516,9 @@ function CameraCapture({
         captureStartRef.current = elapsedMs;
         setCapturing(true);
         startLocalRecorder();
-        const startText = movement === 'squat' && view === 'side'
-          ? autoEndRef.current
-            ? 'You may start now! Stand tall for a moment, lower into a smooth squat, and stand right back up.'
-            : 'You may start now! Squat smoothly at your own pace — and whenever you want to finish, just walk up to the camera!'
-          : movement === 'deadlift'
-            ? 'You may start now! Hinge smoothly at the hips, then stand tall. Whenever you want to finish, just walk up to the camera!'
-            : movement === 'lunge'
-              ? 'You may start now! Step into a smooth lunge and stand back up. Whenever you want to finish, just walk up to the camera!'
-              : movement === 'jump'
-                ? 'You may start now! Stand tall, jump comfortably, and land softly.'
-                : 'You may start now! Move steadily across the frame — walk up to the camera whenever you want to finish.';
+        const startText = movement === 'running'
+          ? 'You can start. Keep your whole body in view.'
+          : 'Recording. Start when you’re ready.';
         setStatusMsg(startText);
         if (voiceRef.current) emitVoiceCue(meta?.cueId ?? 'assessment.squat.start', startText);
       }
@@ -543,7 +539,7 @@ function CameraCapture({
         if (elapsedMs - approachSinceRef.current >= 320) {
           pauseActiveCapture(
             'Paused — take a break if you want! Tap Finish & Review to watch your slow-motion replay, or step back and Resume.',
-            'Hey, take a break if you want — I have it paused for you! Tap Finish and Review whenever you are ready to watch your replay, or step back to keep going.',
+            'You’re paused. Tap Finish and Review when you’re ready.',
             true,
           );
           return;
@@ -589,7 +585,6 @@ function CameraCapture({
         if (voiceRef.current) {
           if (nextSquatProgress.repsObserved > lastRepCountSpokenRef.current) {
             lastRepCountSpokenRef.current = nextSquatProgress.repsObserved;
-            lastSquatStageSpokenRef.current = 'completed';
             emitVoiceCue(
               `assessment.squat.rep.${nextSquatProgress.repsObserved}`,
               buildRepCoachCue(
@@ -598,21 +593,6 @@ function CameraCapture({
                 autoEndRef.current,
               ),
             );
-          } else if (
-            nextSquatProgress.stage === 'bottom_reached' &&
-            lastSquatStageSpokenRef.current !== 'bottom_reached'
-          ) {
-            lastSquatStageSpokenRef.current = 'bottom_reached';
-            // Only speak bottom cue if Mandy isn't mid-sentence so encouragement never gets cut off.
-            if (!isVoiceSpeaking()) {
-              const depthCue =
-                nextSquatProgress.minAngle !== null && nextSquatProgress.minAngle <= 102
-                  ? 'Awesome depth — drive right back up!'
-                  : 'Nice control — push up and stand tall!';
-              emitVoiceCue('assessment.squat.bottom', depthCue);
-            }
-          } else if (nextSquatProgress.stage === 'descending' && lastSquatStageSpokenRef.current === 'completed') {
-            lastSquatStageSpokenRef.current = 'descending';
           }
         }
         if (nextSquatProgress.repsObserved >= 1 && nextSquatProgress.stage === 'completed') {
@@ -687,7 +667,7 @@ function CameraCapture({
       primeVoiceSynthesis();
       emitVoiceCue(
         'assessment.opening',
-        'Hey there! I am Mandy, your coach. Opening your camera now — step back so I can see both your head and feet!',
+        'I’m Mandy. Once the camera opens, step back so I can see your head and feet.',
       );
     }
 
@@ -914,17 +894,18 @@ function CameraCapture({
       : rawCaptured;
     const measurementToken = getToken?.() ?? null;
     const captureQuality = {...qualityRef.current};
-    const shouldAnnounce = voiceRef.current;
-    const localVideoUrl = await finalizeLocalVideoUrl();
-    stopAll();
-    if (shouldAnnounce) {
-      emitVoiceCue('assessment.analyzing', 'Capture complete. Analyzing your repetitions and preparing slow-motion replay.');
-    }
+    const video = finalizeLocalVideoUrl();
+    stopAll(true, true);
     const request = new AbortController();
     abortRef.current = request;
     setFinishing(true);
     setIsError(false);
-    setStatusMsg('Calculating joint angles and movement phases from your captured frames…');
+    setStatusMsg('Preparing your replay and report…');
+    const localVideoUrl = await video;
+    if (request.signal.aborted) {
+      if (localVideoUrl) URL.revokeObjectURL(localVideoUrl);
+      return;
+    }
     try {
       const measurements = await measureCapturedBatch(movement, view, captured, request.signal);
       if (request.signal.aborted) {
@@ -938,10 +919,12 @@ function CameraCapture({
         return;
       }
       const labeledFrames = assignSquatFramePhases(captured, measurements);
+      preserveSpeechOnExit.current = true;
       onComplete({
         movement,
         view,
         localVideoUrl,
+        coachVoiceEnabled: voiceRef.current,
         reps: measurements.repetition_timestamps_ms.length,
         frames: labeledFrames,
         findings: measurements.repetition_timestamps_ms.map((timestamp_ms, index) => ({
@@ -1312,6 +1295,7 @@ function CameraCapture({
                   stopAll();
                   resetCapture();
                   if (shouldSpeak) {
+                    preserveSpeechOnExit.current = true;
                     emitVoiceCue('assessment.discomfort.stop', 'Assessment stopped. Rest and check how you feel.', 'urgent');
                   }
                   onPainStop();

@@ -690,6 +690,9 @@ test('V14 readable evidence contains measured values but no landmarks, medical h
   const html=printableCaptureEvidence(d);
   assert.match(html,/90–170 °/);
   assert.match(html,/Temporary local replay/);
+  assert.match(html,/Movement assessment report/);
+  assert.match(html,/What to review/);
+  assert.match(html,/Key replay frame at 0.40 s/);
   assert.doesNotMatch(html,/Do not export this free text|<script|<iframe|<img|assessment_id|session_id/);
   assert.match(spokenCaptureEvidence(d,'en'),/90 to 170 degrees/);
   assert.match(spokenCaptureEvidence(d,'es'),/90 a 170 grados/);
@@ -830,9 +833,9 @@ test('Form review distinguishes missing phases, tracking gaps and recognized squ
   assert.match(review([170,160,140,115,90,100,120,145,160],[800,800]).review.title,/unavailable/);
   assert.match(review([169,170,169]).review.detail,/No clear bending/);
   assert.match(review([120,95,160]).review.detail,/standing start/);
-  assert.match(review([170,140,115,160]).review.detail,/115°/);
-  assert.match(review([170,140,95,110]).review.detail,/return to standing/);
-  assert.match(review([170,null,95,160]).review.detail,/gaps/);
+  assert.match(review([170,140,115,160]).review.detail,/115 degrees/);
+  assert.match(review([170,140,95,110]).review.detail,/did not see you stand up again/);
+  assert.match(review([170,null,95,160]).review.detail,/lost sight of your knee/);
   assert.match(review([null,null]).review.title,/unavailable/);
 });
 
@@ -977,19 +980,11 @@ test('approach-camera detection, walk-up trimming, and guided slow-mo replay mom
   assert.match(shallowMoments[0].narration, /124 degrees/i);
 });
 
-test('adaptive rep coaching varies naturally by depth and enthusiasm without robotic numbered spam', () => {
-  const deep1 = buildRepCoachCue(1, 92, false);
-  const deep2 = buildRepCoachCue(2, 95, false);
-  const shallow1 = buildRepCoachCue(1, 124, false);
-  const mod1 = buildRepCoachCue(1, 108, false);
-  const mod2 = buildRepCoachCue(2, 108, false);
-  assert.match(deep1, /depth/i);
-  assert.notEqual(deep1, deep2);
-  assert.match(shallow1, /lower|deeper/i);
-  assert.notEqual(mod1, mod2);
-  assert.doesNotMatch(deep2, /\bRep\s+\d/i);
-  assert.doesNotMatch(mod2, /\bRep\s+\d/i);
+test('rep cues give short setup-dependent prompts without treating depth as a form grade', () => {
+  assert.match(buildRepCoachCue(1, null, false), /hip, knee and ankle/);
   assert.match(buildRepCoachCue(1, 95, true), /Hold tall/i);
+  assert.notEqual(buildRepCoachCue(1, 92, false), buildRepCoachCue(2, 95, false));
+  assert.doesNotMatch(buildRepCoachCue(1, 124, false), /lower|deeper|degrees/i);
 });
 
 test('voice ranking prefers natural/neural voices over legacy robotic voices and splits long narration cleanly', () => {

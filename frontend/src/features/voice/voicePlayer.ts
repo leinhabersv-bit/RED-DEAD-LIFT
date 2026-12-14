@@ -10,6 +10,8 @@ export interface BrowserSpeechOptions {
   pitch?: number;
   preferLocalOnly?: boolean;
   interrupt?: boolean;
+  maxWaitMs?: number;
+  onCancel?: () => void;
   onStart?: () => void;
   onEnd?: () => void;
   onError?: () => void;
@@ -30,7 +32,7 @@ let activeSpeaking = false;
 let activeSessionId = 0;
 let pendingChunks: string[] = [];
 let activeOptions: BrowserSpeechOptions = {};
-let queuedRoutineCue: { text: string; options: BrowserSpeechOptions } | null = null;
+let queuedRoutineCue: { text: string; options: BrowserSpeechOptions; queuedAt: number } | null = null;
 let pendingSpeakTimer: number | null = null;
 let watchdogTimer: number | null = null;
 let cachedVoices: SpeechSynthesisVoice[] = [];
@@ -108,14 +110,12 @@ export function selectCoachVoice(
 
   if (preferredVoiceName) {
     const exact = voices.find((voice) => voice.name === preferredVoiceName);
-    if (exact && (!preferLocalOnly || exact.localService)) return exact;
+    if (exact && exact.lang.toLowerCase().startsWith(lang) && (!preferLocalOnly || exact.localService)) return exact;
   }
 
   const matchingLang = voices.filter((voice) => voice.lang.toLowerCase().startsWith(lang));
   const localLang = matchingLang.filter((voice) => voice.localService);
-  const pool = preferLocalOnly
-    ? (localLang.length ? localLang : matchingLang)
-    : (matchingLang.length ? matchingLang : voices);
+  const pool = preferLocalOnly ? localLang : matchingLang;
 
   if (!pool.length) return null;
   const sorted = [...pool].sort((a, b) => rankCoachVoice(b, lang) - rankCoachVoice(a, lang));
@@ -125,89 +125,78 @@ export function selectCoachVoice(
 export function splitIntoNaturalSentences(text: string): string[] {
   const cleaned = text.replace(/\s+/g, ' ').trim();
   if (!cleaned) return [];
-  if (cleaned.length <= 150) return [cleaned];
-
-  const rawSentences = cleaned.match(/[^.!?]+[.!?]*/g) ?? [cleaned];
+  const sentences = new Intl.Segmenter(undefined, { granularity: 'sentence' }).segment(cleaned);
   const chunks: string[] = [];
-  let buffer = '';
-
-  for (const part of rawSentences) {
-    const trimmed = part.trim();
-    if (!trimmed) continue;
-    if (!buffer) {
-      buffer = trimmed;
-    } else if (buffer.length + 1 + trimmed.length <= 165) {
-      buffer = `${buffer} ${trimmed}`;
-    } else {
-      chunks.push(buffer);
-      buffer = trimmed;
+  for (const { segment } of sentences) {
+    let remaining = segment.trim();
+    // Keep speech engine requests short. Split at a word boundary when a sentence is long.
+    while (remaining.length > 155) {
+      const boundary = remaining.lastIndexOf(' ', 155);
+      if (boundary < 0) break;
+      chunks.push(remaining.slice(0, boundary));
+      remaining = remaining.slice(boundary + 1);
     }
+    if (remaining) chunks.push(remaining);
   }
-  if (buffer) chunks.push(buffer);
-  return chunks.length ? chunks : [cleaned];
+  return chunks;
 }
 
 export function isVoiceSpeaking(): boolean {
-  if (activeSpeaking || pendingSpeakTimer !== null) return true;
-  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-    try {
-      return window.speechSynthesis.speaking || window.speechSynthesis.pending;
-    } catch {
-      return false;
-    }
-  }
-  return false;
+  return activeSpeaking || pendingSpeakTimer !== null;
+}
+
+export function clearQueuedSpeech(): void {
+  const queued = queuedRoutineCue;
+  queuedRoutineCue = null;
+  queued?.options.onCancel?.();
 }
 
 export function stopBrowserSpeech(): void {
+  const wasSpeaking = isVoiceSpeaking();
+  const cancel = activeOptions.onCancel;
   activeSessionId += 1;
   clearTimers();
   activeUtterance = null;
   activeSpeaking = false;
+  activeOptions = {};
   pendingChunks = [];
-  queuedRoutineCue = null;
-  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-    try {
-      window.speechSynthesis.cancel();
-    } catch {
-      // Ignore speech synthesis cancel errors on unsupported browsers.
-    }
-  }
+  clearQueuedSpeech();
+  if (wasSpeaking && typeof window !== 'undefined') window.speechSynthesis.cancel();
+  cancel?.();
 }
 
-function finishSessionAndDrain(sessionId: number, notifyEnd: boolean): void {
+function finishSession(sessionId: number, failed: boolean): void {
   if (sessionId !== activeSessionId) return;
   clearTimers();
   activeUtterance = null;
   activeSpeaking = false;
   pendingChunks = [];
-  const doneCb = activeOptions.onEnd;
+  const completed = failed ? activeOptions.onError : activeOptions.onEnd;
   activeOptions = {};
-  if (notifyEnd) doneCb?.();
+  completed?.();
 
   if (queuedRoutineCue) {
-    const next = queuedRoutineCue;
-    queuedRoutineCue = null;
     pendingSpeakTimer = window.setTimeout(() => {
       pendingSpeakTimer = null;
-      speakBrowserText(next.text, { ...next.options, interrupt: true });
-    }, 120);
+      const next = queuedRoutineCue;
+      queuedRoutineCue = null;
+      if (!next) return;
+      if (Date.now() - next.queuedAt <= (next.options.maxWaitMs ?? Infinity)) {
+        speakBrowserText(next.text, next.options);
+      } else {
+        next.options.onCancel?.();
+      }
+    }, 180);
   }
 }
 
-function speakNextChunk(sessionId: number, isFirstChunk: boolean): void {
+function speakNextChunk(sessionId: number, first: boolean): void {
   if (sessionId !== activeSessionId) return;
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
-    finishSessionAndDrain(sessionId, false);
-    return;
-  }
-
   const chunk = pendingChunks.shift();
   if (!chunk) {
-    finishSessionAndDrain(sessionId, true);
+    finishSession(sessionId, false);
     return;
   }
-
   const synth = window.speechSynthesis;
   const lang = activeOptions.lang ?? 'en';
 
@@ -215,120 +204,86 @@ function speakNextChunk(sessionId: number, isFirstChunk: boolean): void {
     if (synth.paused) synth.resume();
     const utterance = new SpeechSynthesisUtterance(chunk);
     const voice = selectCoachVoice(lang, activeOptions.preferLocalOnly ?? false);
+    if (!voice && activeOptions.preferLocalOnly) {
+      finishSession(sessionId, true);
+      return;
+    }
     if (voice) utterance.voice = voice;
     utterance.lang = voice?.lang || (lang === 'es' ? 'es-ES' : 'en-US');
-    utterance.rate = activeOptions.rate ?? 0.96;
-    utterance.pitch = activeOptions.pitch ?? 1.06;
-    utterance.volume = 1.0;
-
+    utterance.rate = activeOptions.rate ?? 0.94;
+    utterance.pitch = activeOptions.pitch ?? 1.02;
     activeUtterance = utterance;
-    activeSpeaking = true;
 
+    const current = () => sessionId === activeSessionId && activeUtterance === utterance;
     const advance = () => {
-      if (sessionId !== activeSessionId || activeUtterance !== utterance) return;
+      if (!current()) return;
       clearTimers();
       activeUtterance = null;
-      if (pendingChunks.length > 0) {
+      if (!pendingChunks.length) finishSession(sessionId, false);
+      else {
         pendingSpeakTimer = window.setTimeout(() => {
           pendingSpeakTimer = null;
           speakNextChunk(sessionId, false);
-        }, 70);
-      } else {
-        finishSessionAndDrain(sessionId, true);
+        }, /[.!?]$/.test(chunk) ? 120 : 0);
       }
     };
 
+    const checkPlayback = (started: boolean) => {
+      if (!current()) return;
+      clearTimers();
+      // Recover if the browser loses an event, while giving slow voices time to finish.
+      watchdogTimer = window.setTimeout(() => {
+        if (!current()) return;
+        if (started && !synth.speaking && !synth.pending) {
+          advance();
+        } else {
+          activeUtterance = null;
+          synth.cancel();
+          finishSession(sessionId, true);
+        }
+      }, started ? Math.max(8000, chunk.length * 180 / utterance.rate) : 8000);
+    };
     utterance.onstart = () => {
-      if (sessionId !== activeSessionId) return;
-      if (isFirstChunk) activeOptions.onStart?.();
+      if (!current()) return;
+      checkPlayback(true);
+      if (first) activeOptions.onStart?.();
     };
     utterance.onend = advance;
-    utterance.onerror = (event: SpeechSynthesisErrorEvent) => {
-      if (sessionId !== activeSessionId) return;
-      // Interrupted/canceled errors happen on intentional preemption — do not treat as fatal.
-      if (event.error === 'interrupted' || event.error === 'canceled') return;
-      clearTimers();
-      activeUtterance = null;
-      activeSpeaking = false;
-      pendingChunks = [];
-      const errCb = activeOptions.onError;
-      activeOptions = {};
-      errCb?.();
-      if (queuedRoutineCue) {
-        const next = queuedRoutineCue;
-        queuedRoutineCue = null;
-        pendingSpeakTimer = window.setTimeout(() => {
-          pendingSpeakTimer = null;
-          speakBrowserText(next.text, { ...next.options, interrupt: true });
-        }, 120);
-      }
+    utterance.onerror = () => {
+      if (current()) finishSession(sessionId, true);
     };
 
-    // Watchdog guards against Chromium silently dropping onend on longer utterances.
-    const estimatedMs = Math.max(4500, Math.round((chunk.length * 105) / Math.max(0.75, utterance.rate)));
-    watchdogTimer = window.setTimeout(() => {
-      if (sessionId !== activeSessionId || activeUtterance !== utterance) return;
-      try {
-        if (!synth.speaking && !synth.pending) {
-          advance();
-        } else if (synth.paused) {
-          synth.resume();
-        }
-      } catch {
-        advance();
-      }
-    }, estimatedMs);
-
+    checkPlayback(false);
     synth.speak(utterance);
   } catch {
-    activeUtterance = null;
-    activeSpeaking = false;
-    pendingChunks = [];
-    activeOptions.onError?.();
+    finishSession(sessionId, true);
   }
 }
 
 export function speakBrowserText(text: string, options: BrowserSpeechOptions = {}): boolean {
   const cleaned = text.trim();
-  if (
-    !cleaned ||
-    typeof window === 'undefined' ||
-    !('speechSynthesis' in window) ||
-    !('SpeechSynthesisUtterance' in window)
-  ) {
+  if (!cleaned || typeof window === 'undefined' ||
+      !('speechSynthesis' in window) || !('SpeechSynthesisUtterance' in window)) {
     return false;
   }
-
-  const interrupt = options.interrupt ?? true;
-  if (!interrupt && isVoiceSpeaking()) {
-    // Queue as the single latest next cue so the current sentence finishes cleanly without breaking off.
-    queuedRoutineCue = { text: cleaned, options };
+  const busy = isVoiceSpeaking();
+  if (busy && !options.interrupt) {
+    clearQueuedSpeech();
+    queuedRoutineCue = { text: cleaned, options, queuedAt: Date.now() };
     return true;
   }
 
-  const synth = window.speechSynthesis;
-  const wasBusy = activeSpeaking || synth.speaking || synth.pending;
-
-  activeSessionId += 1;
-  const sessionId = activeSessionId;
-  clearTimers();
-  activeUtterance = null;
-  queuedRoutineCue = null;
+  if (busy) stopBrowserSpeech();
+  const sessionId = ++activeSessionId;
   pendingChunks = splitIntoNaturalSentences(cleaned);
   activeOptions = options;
   activeSpeaking = true;
-
-  if (wasBusy) {
-    try {
-      synth.cancel();
-    } catch {
-      // Continue attempting speech playback.
-    }
-    // Chromium on Windows can drop utterances spoken synchronously right after cancel().
+  if (busy) {
+    // Chromium may drop a new utterance sent in the same tick as cancel().
     pendingSpeakTimer = window.setTimeout(() => {
       pendingSpeakTimer = null;
       speakNextChunk(sessionId, true);
-    }, 55);
+    }, 60);
   } else {
     speakNextChunk(sessionId, true);
   }
@@ -378,15 +333,14 @@ export function registerVoiceListener(): () => void {
     lastCueText = detail.text;
     lastCueAt = now;
 
-    // Only urgent cues, countdown numbers, and the "You may start now" start cue interrupt mid-sentence.
-    // All other routine coaching cues wait cleanly for the current sentence to finish.
-    const shouldInterrupt = isUrgent || isCountdown || isStart;
-
+    // Countdown numbers expire immediately. Keep the visual countdown when Mandy is speaking.
+    if (isCountdown && isVoiceSpeaking()) return;
+    if (isStart) clearQueuedSpeech();
     speakBrowserText(detail.text, {
       lang: 'en',
-      rate: isCountdown ? 1.0 : 0.96,
-      pitch: isCountdown ? 1.02 : 1.06,
-      interrupt: shouldInterrupt,
+      rate: isCountdown ? 1.0 : 0.94,
+      interrupt: isUrgent,
+      maxWaitMs: isStart ? 4000 : 2200,
     });
   };
 

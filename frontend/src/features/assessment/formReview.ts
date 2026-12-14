@@ -33,16 +33,27 @@ export function formReview({ movement, view, measurements }: Pick<CompletedAsses
   }
   if (count === null) return { title:'Rep count unavailable', detail:'The recording lacks consistent repetition data.', time };
   if (count) return { title:count === 1 ? '1 full squat detected' : count+' full squats detected',
-    detail:'The camera saw a standing start, knee bend and return. This checks the movement sequence only.', time };
+    detail:'The camera saw you start upright, bend, and stand up again. Review the replay to see your pace and position.', time };
   const title = 'No complete squat detected';
   const start = knees.find(k => k.angle >= 155 && k.time < time);
   if (knees.length !== samples.length || knees.some((k,i) => i > 0 && k.time - knees[i-1].time > 400))
-    return {title,detail:'The knee track has gaps. Keep your near hip, knee and ankle visible throughout.',time};
+    return {title,detail:'The camera lost sight of your knee during the recording. Try a side view with your near hip, knee and ankle visible the whole time.',time};
   if (knees.every(k => k.angle >= 145))
     return {title, detail:'The tracked knee stayed between '+lowest.angle+'° and '+Math.max(...knees.map(k => k.angle))+'°. No clear bending phase was recorded. Check that the camera is side-on.',time};
-  if (!start) return {title,detail:'No clear standing start before the deepest bend. The detector looks for at least 155° at the start.',time};
-  if (lowest.angle > 105) return {title,detail:'Lowest knee angle was '+lowest.angle+'°. The counter needs 105° or less. This is a counting rule, not a depth goal. Never force a deeper bend.',time};
+  if (!start) return {title,detail:'The camera missed your standing start. Next time, wait for recording to begin and stand still briefly before bending.',time};
+  if (lowest.angle > 105) return {title,detail:'Your knee bent to '+lowest.angle+' degrees. That bend did not meet the app’s counting rule. Keep your normal comfortable range. You can still review the recorded movement.',time};
   if (!knees.some(k => k.time > time && k.angle >= 155))
-    return {title, detail:'The recording ends without a clear return to standing (155° or more).',time};
+    return {title, detail:'The camera did not see you stand up again. Stay in the frame for a moment after standing before walking back to the camera.',time};
   return {title,detail:'The range was visible, but the camera missed a steady phase. Check the pauses at the start, bottom and finish.',time};
+}
+
+
+export function reviewNextStep(movement: CompletedAssessment['movement']): string {
+  switch (movement) {
+    case 'squat': return 'In slow motion, check the standing start, the bottom of the bend and the return to standing.';
+    case 'lunge': return 'In the front replay, watch the step, the lowering phase and the return. Keep the full stride in frame.';
+    case 'running': return 'Review successive strides from a fixed side view. Keep your whole body in frame.';
+    case 'jump': return 'Watch from takeoff through landing and the first moment you are steady again.';
+    case 'deadlift': return 'Use the side replay to watch your hips move back and return to standing. Keep your shoulders and feet in view.';
+  }
 }
