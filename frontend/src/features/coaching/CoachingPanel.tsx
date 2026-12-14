@@ -4,6 +4,7 @@ import type { Movement } from '../../types/contracts.ts';
 import type { TokenProvider } from '../assessment/p3Api.ts';
 import type { LocalFinding } from '../assessment/p3Types.ts';
 import { AssistantChatPanel } from '../voice/components/AssistantChatPanel.tsx';
+import { primeVoiceSynthesis, speakBrowserText, stopBrowserSpeech } from '../voice/voicePlayer.ts';
 import { AdaptivePracticePanel } from './components/AdaptivePracticePanel.tsx';
 import { parseTrustedGuidanceReference,type TrustedGuidanceReference } from './practicePlan.ts';
 import type { VoiceTranscriptEntry } from '../voice/types.ts';
@@ -69,7 +70,7 @@ export function CoachingPanel({
   const [voiceText, setVoiceText] = useState('');
   const [voiceSource,setVoiceSource] = useState('');
   const [transcript, setTranscript] = useState<VoiceTranscriptEntry[]>([]);
-  const [voiceOptIn, setVoiceOptIn] = useState(false);
+  const [voiceOptIn, setVoiceOptIn] = useState(true);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const speechRef = useRef<SpeechSynthesisUtterance | null>(null);
   const voiceRequest = useRef<AbortController | null>(null);
@@ -103,26 +104,29 @@ export function CoachingPanel({
     audioRef.current?.pause();
     audioRef.current = null;
     speechRef.current = null;
-    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    stopBrowserSpeech();
     setVoiceBusy(false);
   }, []);
   const [context, setContext] = useState({ token, language, sessionId, referenceKey });
   if (context.token !== token || context.language !== language || context.sessionId !== sessionId || context.referenceKey !== referenceKey) {
     setContext({ token, language, sessionId, referenceKey });
     setCoaching(null); setLoading(false); setStatusNote(''); setVoiceBusy(false);
-    setTranscript([]); setChatSessionId(null); setChatBusy(false); setVoiceOptIn(false);
+    setTranscript([]); setChatSessionId(null); setChatBusy(false); setVoiceOptIn(true);
     setVoiceText(''); setVoiceSource(''); setServerSafety('unknown'); setResponseToken(null); setGuidanceStatus('');
     setRecoveryState('idle'); setSafetyNotice('');
   }
-  useEffect(() => () => {
-    chatRequest.current?.abort();
-    voiceRequest.current?.abort();
-    recoveryRequest.current?.abort(); recoveryRequest.current = null;
-    recoveryRef.current = 'idle';
-    audioRef.current?.pause();
-    audioRef.current = null;
-    speechRef.current = null;
-    window.speechSynthesis?.cancel();
+  useEffect(() => {
+    primeVoiceSynthesis();
+    return () => {
+      chatRequest.current?.abort();
+      voiceRequest.current?.abort();
+      recoveryRequest.current?.abort(); recoveryRequest.current = null;
+      recoveryRef.current = 'idle';
+      audioRef.current?.pause();
+      audioRef.current = null;
+      speechRef.current = null;
+      stopBrowserSpeech();
+    };
   }, [token, language, sessionId, referenceKey]);
 
   useEffect(() => {
@@ -268,25 +272,31 @@ export function CoachingPanel({
 
   function readLocalEvidence() {
     if (!voiceOptIn || voiceBusy || loading || chatBusy || recoveryRef.current !== 'idle') return;
+    primeVoiceSynthesis();
     stopVoice();
     const text = localEvidence?.[language] ?? (language === 'es' ? 'Registro temporal. Consulte las mediciones y las indicaciones de seguridad.' : 'Temporary capture. Review your measurements and safety guidance.');
     setVoiceText(text);
     setVoiceSource('Captured evidence · text');
-    // Use an on-device browser voice only. Do not send measured values to an external speech service.
-    const voice = window.speechSynthesis?.getVoices().find(v => v.localService && v.lang.toLowerCase().startsWith(language));
-    if (!voice || !('SpeechSynthesisUtterance' in window)) {
-      setVoiceSource('Captured evidence · local voice unavailable, text shown');
+    // Prefer an on-device browser voice so measured values stay local.
+    if (!('speechSynthesis' in window) || !('SpeechSynthesisUtterance' in window)) {
+      setVoiceSource('Captured evidence · device speech unavailable, text shown');
       return;
     }
-    try {
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.voice = voice; utterance.lang = voice.lang;
-      speechRef.current = utterance; setVoiceBusy(true);
-      setVoiceSource('Captured evidence · device voice');
-      const finish = () => { if (speechRef.current === utterance) { speechRef.current = null; setVoiceBusy(false); } };
-      utterance.onend = finish; utterance.onerror = finish;
-      window.speechSynthesis.speak(utterance);
-    } catch { speechRef.current = null; setVoiceBusy(false); setVoiceSource('Captured evidence · text only'); }
+    setVoiceBusy(true);
+    setVoiceSource('Captured evidence · device voice');
+    const started = speakBrowserText(text, {
+      lang: language,
+      preferLocalOnly: true,
+      onEnd: () => setVoiceBusy(false),
+      onError: () => {
+        setVoiceBusy(false);
+        setVoiceSource('Captured evidence · text only');
+      },
+    });
+    if (!started) {
+      setVoiceBusy(false);
+      setVoiceSource('Captured evidence · text only');
+    }
   }
 
   async function handleSpeak() {
@@ -358,18 +368,20 @@ export function CoachingPanel({
           await audio.play();
           return;
         }
-        const localVoice=window.speechSynthesis?.getVoices().find(v=>v.localService&&v.lang.toLowerCase().startsWith(language));
-        if (localVoice && 'SpeechSynthesisUtterance' in window) {
-          window.speechSynthesis.cancel();
+        if ('speechSynthesis' in window && 'SpeechSynthesisUtterance' in window) {
           setVoiceSource('Account guidance · device speech');
-          const utterance = new SpeechSynthesisUtterance(spoken);
-          utterance.voice=localVoice;
-          utterance.lang=localVoice.lang;
-          speechRef.current = utterance;
-          const finish = () => { if (speechRef.current === utterance) { speechRef.current = null; setVoiceBusy(false); } };
-          utterance.onend = finish; utterance.onerror = finish;
-          window.speechSynthesis.speak(utterance);
-        } else { setStatusNote('Audio playback is unavailable on this device. The summary is shown as text.'); }
+          const started = speakBrowserText(spoken, {
+            lang: language,
+            preferLocalOnly: true,
+            onEnd: () => setVoiceBusy(false),
+            onError: () => {
+              setVoiceBusy(false);
+              setStatusNote('Audio playback is unavailable on this device. The summary is shown as text.');
+            },
+          });
+          if (started) return;
+        }
+        setStatusNote('Audio playback is unavailable on this device. The summary is shown as text.');
       } else { setVoiceSource('Account voice unavailable'); setVoiceText('The account voice service could not respond. You can read the captured evidence separately.'); setStatusNote('Voice service is unavailable. You can still read the summary.'); }
     } catch {
       if (!controller.signal.aborted && voiceRequest.current === controller && getToken?.() === currentToken) { audioRef.current?.pause(); audioRef.current = null; setVoiceSource('Audio unavailable · text shown'); setStatusNote('Voice playback could not start. You can still read the summary.'); }
@@ -504,7 +516,7 @@ export function CoachingPanel({
           <div className="p4-section-head"><h3><Volume2 size={18} aria-hidden="true" /> Spoken guidance</h3>
             <button type="button" className="p3-btn" aria-label="Toggle coaching language" disabled={recovery !== 'idle'} onClick={() => { setChatSessionId(null); setLanguage(prev => prev === 'en' ? 'es' : 'en'); }}>{language === 'en' ? 'English' : 'Español'}</button>
           </div>
-          <label className="p3-check"><input type="checkbox" checked={voiceOptIn} disabled={recovery !== 'idle'} onChange={event => { setVoiceOptIn(event.target.checked); if (!event.target.checked) stopVoice(); }} /> Enable spoken guidance</label>
+          <label className="p3-check"><input id="p4-voice-opt-in" name="voiceGuidanceEnabled" type="checkbox" checked={voiceOptIn} disabled={recovery !== 'idle'} onChange={event => { setVoiceOptIn(event.target.checked); if (!event.target.checked) stopVoice(); else primeVoiceSynthesis(); }} /> Enable spoken guidance</label>
           <div className="p4-actions">
             <button type="button" className="p3-btn primary" disabled={!voiceOptIn || voiceBusy || loading || chatBusy || recovery !== 'idle'} onClick={() => { void handleSpeak(); }}><Volume2 size={16} aria-hidden="true" /> {voiceBusy ? 'Audio in progress…' : token ? 'Listen to account guidance' : 'Read captured evidence'}</button>
             {token && localEvidence && <button type="button" className="p3-btn" disabled={!voiceOptIn || voiceBusy || loading || chatBusy || recovery !== 'idle'} onClick={readLocalEvidence}>Read captured evidence</button>}

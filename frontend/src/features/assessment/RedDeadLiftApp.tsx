@@ -544,9 +544,9 @@ export function RedDeadLiftApp({
         {screen === 1 && localBaseline && !accountOpen && !cameraCheck && <div className="p3-baseline-notice" role="status"><span>Baseline retained in this tab only. Complete a fresh safety check for the follow-up.</span><button type="button" className="p3-btn" onClick={() => setLocalBaseline(null)}>Delete baseline</button></div>}
         {screen === 1 && onboardingStep === 1 && !accountOpen && !cameraCheck && (
           <label className="p3-pick-first">
-            {preferredMovement ? <img src={exerciseArt[preferredMovement.id]} alt="" /> : <Dumbbell size={24} aria-hidden="true" />}
+            {preferredMovement ? <img src={exerciseArt[preferredMovement.id]} alt="" width={720} height={1168} /> : <Dumbbell size={24} aria-hidden="true" />}
             <strong>Choose your exercise</strong>
-            <select value={preferredMovement?.id ?? ''} disabled={busy} onChange={event => {
+            <select id="p3-pick-movement" name="preferredMovement" value={preferredMovement?.id ?? ''} disabled={busy} onChange={event => {
               const next = MOVEMENTS_META.find(item => item.id === event.target.value);
               if (next?.id !== 'squat') setLocalBaseline(null);
               setPreferredMovement(next);

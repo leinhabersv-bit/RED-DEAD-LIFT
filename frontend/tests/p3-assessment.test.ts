@@ -893,3 +893,25 @@ test('active side-squat frame check accepts deep squat lean and tracks live squa
     ['SETUP', 'DESCENT', 'BOTTOM', 'ASCENT', 'STAND'],
   );
 });
+
+test('inspectPosition accepts natural slight side-angle stance while rejecting front-facing stance in side view', () => {
+  const slightSide = sampleSquatPose(0).map((p, idx) =>
+    idx === 11 ? { ...p, x: 0.46, y: 0.28 } :
+    idx === 12 ? { ...p, x: 0.52, y: 0.28 } :
+    idx === 23 ? { ...p, x: 0.48, y: 0.50 } :
+    idx === 24 ? { ...p, x: 0.50, y: 0.50 } : p,
+  );
+  const sideRes = inspectPosition(slightSide, 'side', 1.6);
+  assert.equal(sideRes.orientation, 'side');
+  assert.equal(sideRes.guidance, null);
+
+  const frontFacing = sampleSquatPose(0).map((p, idx) =>
+    idx === 11 ? { ...p, x: 0.40, y: 0.28 } :
+    idx === 12 ? { ...p, x: 0.56, y: 0.28 } :
+    idx === 23 ? { ...p, x: 0.44, y: 0.50 } :
+    idx === 24 ? { ...p, x: 0.52, y: 0.50 } : p,
+  );
+  const frontRes = inspectPosition(frontFacing, 'side', 1.6);
+  assert.equal(frontRes.orientation, 'front');
+  assert.match(frontRes.guidance ?? '', /side-on/i);
+});

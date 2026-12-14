@@ -180,7 +180,7 @@ export function OnboardingFlow({
               </div>
               <div className="p3-field">
                 <label htmlFor="p3-exp">{draft.trainingExperience !== undefined ? 'Saved training experience' : 'Months trained'}</label>
-                {draft.trainingExperience !== undefined ? <select id="p3-exp" value={draft.trainingExperience} onChange={e => patch('trainingExperience', e.target.value as OnboardingDraft['trainingExperience'])}>{['none','beginner','intermediate','advanced'].map(value => <option key={value} value={value}>{value}</option>)}</select> : <input
+                {draft.trainingExperience !== undefined ? <select id="p3-exp" name="trainingExperience" value={draft.trainingExperience} onChange={e => patch('trainingExperience', e.target.value as OnboardingDraft['trainingExperience'])}>{['none','beginner','intermediate','advanced'].map(value => <option key={value} value={value}>{value}</option>)}</select> : <input
                   id="p3-exp"
                   name="experienceMonths"
                   type="number"
@@ -212,6 +212,7 @@ export function OnboardingFlow({
                 <label htmlFor="p3-freq">Days per week</label>
                 <select
                   id="p3-freq"
+                  name="sessionsPerWeek"
                   value={draft.sessionsPerWeek}
                   onChange={(e) => patch('sessionsPerWeek', Number(e.target.value))}
                 >
@@ -225,6 +226,7 @@ export function OnboardingFlow({
               <label htmlFor="p3-goals">Separate goals with commas</label>
               <input
                 id="p3-goals"
+                name="fitnessGoals"
                 value={goalsText}
                 onFocus={() => { goalsEditing.current = true; }}
                 onBlur={() => { goalsEditing.current = false; }}
@@ -256,6 +258,7 @@ export function OnboardingFlow({
                 </label>
                 <input
                   id="p3-injury"
+                  name="injuryHistory"
                   value={draft.injuryHistory}
                   maxLength={240}
                   placeholder="e.g. Mild left ankle sprain (resolved)"
@@ -265,18 +268,19 @@ export function OnboardingFlow({
                 <p id="p3-injury-note" className="p3-field-note">Optional. Leave out names and identifying details.</p>
               </div>
               {draft.injuryHistory.trim() && <><div className="p3-field">
-                <label>Injury location<select value={draft.injuryRegion ?? 'other'} onChange={e => patch('injuryRegion', e.target.value)}>{['other','neck','shoulder','arms','lower back','hip','thighs','knee','ankle'].map(region => <option key={region} value={region}>{region === 'other' ? 'Other / unspecified' : region}</option>)}</select></label>
-                <label>Side<select value={draft.injurySide ?? 'unknown'} onChange={e => patch('injurySide', e.target.value as OnboardingDraft['injurySide'])}>{['unknown','left','right','bilateral'].map(side => <option key={side} value={side}>{side}</option>)}</select></label>
-                <label>Recovery status<select value={draft.injuryRecovery ?? 'unknown'} onChange={e => patch('injuryRecovery', e.target.value as OnboardingDraft['injuryRecovery'])}>{['unknown','recovering','recovered','ongoing'].map(status => <option key={status} value={status}>{status}</option>)}</select></label>
+                <label>Injury location<select id="p3-injury-region" name="injuryRegion" value={draft.injuryRegion ?? 'other'} onChange={e => patch('injuryRegion', e.target.value)}>{['other','neck','shoulder','arms','lower back','hip','thighs','knee','ankle'].map(region => <option key={region} value={region}>{region === 'other' ? 'Other / unspecified' : region}</option>)}</select></label>
+                <label>Side<select id="p3-injury-side" name="injurySide" value={draft.injurySide ?? 'unknown'} onChange={e => patch('injurySide', e.target.value as OnboardingDraft['injurySide'])}>{['unknown','left','right','bilateral'].map(side => <option key={side} value={side}>{side}</option>)}</select></label>
+                <label>Recovery status<select id="p3-injury-recovery" name="injuryRecovery" value={draft.injuryRecovery ?? 'unknown'} onChange={e => patch('injuryRecovery', e.target.value as OnboardingDraft['injuryRecovery'])}>{['unknown','recovering','recovered','ongoing'].map(status => <option key={status} value={status}>{status}</option>)}</select></label>
               </div><div className="p3-field">
                 <label htmlFor="p3-injury-date">Injury date (required to save to your account)</label>
-                <input id="p3-injury-date" type="date" max={today}
+                <input id="p3-injury-date" name="injuryDate" type="date" max={today}
                   value={draft.injuryDate ?? ''} onChange={(e) => patch('injuryDate', e.target.value || undefined)} />
               </div></>}
               <div className="p3-field">
                 <label htmlFor="p3-restrict">Current Medical / Activity Restrictions</label>
                 <input
                   id="p3-restrict"
+                  name="restrictions"
                   value={draft.restrictions}
                   maxLength={240}
                   placeholder="Leave blank if none"
@@ -287,6 +291,7 @@ export function OnboardingFlow({
                 <label htmlFor="p3-clearance">Professional Clearance</label>
                 <select
                   id="p3-clearance"
+                  name="clearanceStatus"
                   value={draft.clearanceStatus ?? 'not_required'}
                   onChange={(e) =>
                     patch(
@@ -304,6 +309,8 @@ export function OnboardingFlow({
               </div>
               <label className="p3-check">
                 <input
+                  id="p3-worsening"
+                  name="worsening"
                   type="checkbox"
                   checked={draft.worsening}
                   onChange={(e) => patch('worsening', e.target.checked)}
@@ -317,6 +324,8 @@ export function OnboardingFlow({
                 {RED_FLAG_LABELS.map(([flagKey, label]) => (
                   <label className="p3-check" key={flagKey}>
                     <input
+                      id={`p3-redflag-${flagKey}`}
+                      name={`redFlag_${flagKey}`}
                       type="checkbox"
                       checked={Boolean(draft.redFlags?.[flagKey] || (flagKey === 'unable_to_bear_weight' && draft.urgentSymptoms && !draft.redFlags))}
                       onChange={(e) => toggleRedFlag(flagKey, e.target.checked)}
@@ -324,7 +333,7 @@ export function OnboardingFlow({
                     <span>{label}</span>
                   </label>
                 ))}
-                <label className="p3-check"><input type="checkbox" checked={Boolean(draft.redFlagsReviewed)} onChange={e => patch('redFlagsReviewed', e.target.checked)} /> I reviewed every urgent symptom question above.</label>
+                <label className="p3-check"><input id="p3-redflags-reviewed" name="redFlagsReviewed" type="checkbox" checked={Boolean(draft.redFlagsReviewed)} onChange={e => patch('redFlagsReviewed', e.target.checked)} /> I reviewed every urgent symptom question above.</label>
               </fieldset>
               {hasAnyRedFlag(draft) && (
                 <div className="p3-urgent-notice">
@@ -355,6 +364,7 @@ export function OnboardingFlow({
               <div className="p3-pain-row">
                 <input
                   id="p3-pain-slider"
+                  name="painLevel"
                   type="range"
                   min={0}
                   max={10}
@@ -365,7 +375,7 @@ export function OnboardingFlow({
               </div>
               {(draft.painLevel > 0 || draft.painRegions.length > 0) && <div className="p3-field">
                 <label htmlFor="p3-pain-duration">Discomfort duration (minutes)</label>
-                <input id="p3-pain-duration" type="number" min={0} step={1} inputMode="numeric" value={draft.painDurationMinutes ?? ''} onChange={e => patch('painDurationMinutes', e.target.value === '' ? undefined : Number(e.target.value))} />
+                <input id="p3-pain-duration" name="painDurationMinutes" type="number" min={0} step={1} inputMode="numeric" value={draft.painDurationMinutes ?? ''} onChange={e => patch('painDurationMinutes', e.target.value === '' ? undefined : Number(e.target.value))} />
                 <p className="p3-field-note">Leave blank if unknown. A detailed account pain record requires a duration; the safety check can still run without it.</p>
               </div>}
             </div>
@@ -403,6 +413,8 @@ export function OnboardingFlow({
             </div>
             <label className="p3-check">
               <input
+                id="p3-consent"
+                name="consent"
                 type="checkbox"
                 checked={draft.consent}
                 onChange={(e) => patch('consent', e.target.checked)}
@@ -411,7 +423,7 @@ export function OnboardingFlow({
                 I confirm I have reviewed my injuries and symptoms. I agree to camera screening and server analysis of the joint data above. This check cannot diagnose injuries or provide medical clearance.
               </span>
             </label>
-            {signedIn && (draft.injuryHistory.trim() || draft.painRegions.length > 0) && <label className="p3-check"><input type="checkbox" checked={Boolean(draft.saveDetailedHistory)} onChange={e => patch('saveDetailedHistory', e.target.checked)} /> Save new detailed symptom or injury records to my signed-in account. Only select for information not already recorded.</label>}
+            {signedIn && (draft.injuryHistory.trim() || draft.painRegions.length > 0) && <label className="p3-check"><input id="p3-save-history" name="saveDetailedHistory" type="checkbox" checked={Boolean(draft.saveDetailedHistory)} onChange={e => patch('saveDetailedHistory', e.target.checked)} /> Save new detailed symptom or injury records to my signed-in account. Only select for information not already recorded.</label>}
             {(localError || error) && (
               <div className="p3-callout danger" role="alert">
                 {localError || error}
