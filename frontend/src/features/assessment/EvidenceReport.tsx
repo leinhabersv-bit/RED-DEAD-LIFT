@@ -6,6 +6,7 @@ import { clearQueuedSpeech, primeVoiceSynthesis, speakBrowserText, stopBrowserSp
 import type { TokenProvider } from './p3Api.ts';
 import {
   buildGuidedReplayMoments,
+  canOfferReviewGuidance,
   captureQualityPercent,
   MOVEMENTS_META,
   nearestFrameIndex,
@@ -17,7 +18,6 @@ import type { LocalBaseline } from './localComparison.ts';
 import { TrustedAssessmentPanel } from './TrustedAssessmentPanel.tsx';
 import type { TrustedReceipt } from './trustedAssessment.ts';
 import { reviewNextStep } from './formReview.ts';
-import { canOfferReviewGuidance } from './p3Logic.ts';
 import { captureEvidenceDigest, printableCaptureEvidence, spokenCaptureEvidence } from './captureEvidenceDigest.ts';
 
 const SKELETON_LINKS: Array<[number, number]> = [
@@ -315,6 +315,31 @@ export function EvidenceReport({
         )}
       </section>
 
+      <section className="p3-panel p3-paper p3-post-capture" id="p3-post-capture" aria-label="Post-capture check-in">
+        <div>
+          <span className="p4-chat-kicker">Quick check-in</span>
+          <h2>How do you feel after that set?</h2>
+          <p className="p4-note">
+            Let us know you feel good before trying another set. <strong>Stop and seek urgent medical care</strong> for chest pain, fainting, severe trouble breathing, numbness, or inability to bear weight.
+          </p>
+        </div>
+        <div className="review-choices">
+          {postCaptureReviewed ? (
+            <p role="status">Great — no new discomfort reported. Not a medical diagnosis.</p>
+          ) : (
+            <button type="button" className="p3-btn primary" onClick={() => setPostCaptureReviewed(true)}>
+              I feel good — no new discomfort
+            </button>
+          )}
+          <button type="button" className="p3-btn stop" onClick={() => onReviewStop('reported')}>
+            Stop — I feel discomfort
+          </button>
+          <button type="button" className="p3-btn" onClick={() => onReviewStop('uncertain')}>
+            Not sure, pause for now
+          </button>
+        </div>
+      </section>
+
       <div className="p3-viewport p3-paper" id="p3-replay-evidence">
         <div className="p3-viewport-head">
           <h2 className="p3-view-title">
@@ -323,7 +348,7 @@ export function EvidenceReport({
           <div className="p3-view-meta">
             <button
               type="button"
-              className={`p3-voice-toggle ${guidedVoice ? 'on' : 'off'}`}
+              className={`p3-voice-toggle ${guidedVoice && guidanceAllowed ? 'on' : 'off'}`}
               aria-pressed={guidedVoice && guidanceAllowed}
               disabled={!guidanceAllowed}
               onClick={() => {
@@ -333,8 +358,8 @@ export function EvidenceReport({
                 else stopBrowserSpeech();
               }}
             >
-              {guidedVoice ? <Volume2 size={14} aria-hidden="true" /> : <VolumeX size={14} aria-hidden="true" />}
-              <span>{guidedVoice ? 'Mandy Voice On' : 'Mandy Voice Off'}</span>
+              {guidedVoice && guidanceAllowed ? <Volume2 size={14} aria-hidden="true" /> : <VolumeX size={14} aria-hidden="true" />}
+              <span>{!guidanceAllowed ? 'Mandy Voice Paused' : guidedVoice ? 'Mandy Voice On' : 'Mandy Voice Off'}</span>
             </button>
             {result.localVideoUrl && (
               <button
@@ -512,31 +537,6 @@ export function EvidenceReport({
       </div>
 
       {guidanceAllowed && movement === 'squat' && view === 'side' && <ReferenceFormCoach result={result} minObservedKnee={minKneeNumeric} />}
-
-      <section className="p3-panel p3-paper p3-post-capture" id="p3-post-capture" aria-label="Post-capture check-in">
-        <div>
-          <span className="p4-chat-kicker">Quick check-in</span>
-          <h2>How do you feel after that set?</h2>
-          <p className="p4-note">
-            Let us know you feel good before trying another set. <strong>Stop and seek urgent medical care</strong> for chest pain, fainting, severe trouble breathing, numbness, or inability to bear weight.
-          </p>
-        </div>
-        <div className="review-choices">
-          {postCaptureReviewed ? (
-            <p role="status">Great — no new discomfort reported. Not a medical diagnosis.</p>
-          ) : (
-            <button type="button" className="p3-btn primary" onClick={() => setPostCaptureReviewed(true)}>
-              I feel good — no new discomfort
-            </button>
-          )}
-          <button type="button" className="p3-btn stop" onClick={() => onReviewStop('reported')}>
-            Stop — I feel discomfort
-          </button>
-          <button type="button" className="p3-btn" onClick={() => onReviewStop('uncertain')}>
-            Not sure, pause for now
-          </button>
-        </div>
-      </section>
 
       {result.trustedReference && (
         <TrustedAssessmentPanel

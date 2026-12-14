@@ -706,6 +706,7 @@ test('V14 readable evidence never invents a score, repetition count or absent me
   assert.equal(d.acceptedPct,null);
   assert.deepEqual(d.metrics,[]);
   assert.match(printableCaptureEvidence(d),/No sufficient measured range available/);
+  assert.doesNotMatch(printableCaptureEvidence(d),/Server-detected squat repetitions/);
   assert.match(spokenCaptureEvidence(d,'en'),/not enough measurements/);
 });
 
@@ -1037,4 +1038,22 @@ test('Mandy splits speech on older browsers without Intl.Segmenter', () => {
     if (descriptor) Object.defineProperty(Intl, 'Segmenter', descriptor);
     else Reflect.deleteProperty(Intl, 'Segmenter');
   }
+});
+
+test('measurement preserves nonzero capture timestamps for video synchronization', async () => {
+  const frames = Array.from({ length: 12 }, (_, i) => ({
+    timestamp_ms: 125 + i * 110, aspect: 1.6, landmarks: sampleSquatPose(i / 10), angle: null, phase: 'UNKNOWN' as const,
+  }));
+  const original = globalThis.fetch;
+  try {
+    globalThis.fetch = async (_input, init) => {
+      const body = JSON.parse(String(init?.body));
+      assert.equal(body.samples[0].timestamp_ms, 125);
+      assert.equal(body.samples.at(-1).timestamp_ms, 1335);
+      return Response.json({ samples: body.samples.map((sample: {timestamp_ms: number}) => ({ timestamp_ms: sample.timestamp_ms, values: { knee_angle: 120, left_knee_degrees: 120, right_knee_degrees: null, hip_height_pct: null, knee_spacing_pct: null } })), repetition_timestamps_ms: [] });
+    };
+    const result = await measureCapturedBatch('running', 'side', frames, new AbortController().signal);
+    assert.equal(result.samples[0].timestamp_ms, 125);
+    assert.equal(result.samples.at(-1)?.timestamp_ms, 1335);
+  } finally { globalThis.fetch = original; }
 });

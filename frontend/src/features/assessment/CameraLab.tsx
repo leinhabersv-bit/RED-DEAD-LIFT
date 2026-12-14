@@ -205,9 +205,10 @@ function CameraCapture({
       const mimeTypes = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4'];
       const mimeType = mimeTypes.find((type) => MediaRecorder.isTypeSupported?.(type));
       const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
-      recordedChunksRef.current = [];
+      const chunks: Blob[] = [];
+      recordedChunksRef.current = chunks;
       recorder.ondataavailable = (event) => {
-        if (event.data && event.data.size > 0) recordedChunksRef.current.push(event.data);
+        if (event.data && event.data.size > 0) chunks.push(event.data);
       };
       recorder.start(250);
       recorderRef.current = recorder;
@@ -220,7 +221,9 @@ function CameraCapture({
   const finalizeLocalVideo = useCallback(async (): Promise<Blob | null> => {
     if (finalizedVideoRef.current) return finalizedVideoRef.current;
     const rec = recorderRef.current;
+    const chunks = recordedChunksRef.current;
     recorderRef.current = null;
+    recordedChunksRef.current = [];
     if (rec && rec.state !== 'inactive') {
       await new Promise<void>((resolve) => {
         const timer = window.setTimeout(resolve, 600);
@@ -237,8 +240,8 @@ function CameraCapture({
         }
       });
     }
-    const chunks = recordedChunksRef.current;
-    recordedChunksRef.current = [];
+    // Late events from a stopped recorder must never append to a new take.
+    if (rec) { rec.ondataavailable = null; rec.onstop = null; }
     if (!chunks.length) return null;
     try {
       const blob = new Blob(chunks, { type: chunks[0]?.type || 'video/webm' });
@@ -949,6 +952,11 @@ function CameraCapture({
     } catch {
       if (localVideoUrl) URL.revokeObjectURL(localVideoUrl);
       if (!request.signal.aborted) {
+        if ((getToken?.() ?? null) !== measurementToken) {
+          resetCapture();
+          setStatusMsg('Account session changed while measuring. Return to safety screening before a new capture.');
+          return;
+        }
         setIsError(true);
         setStatusMsg('The server could not calculate measurements. Your capture is still available. Retry analysis.');
       }
