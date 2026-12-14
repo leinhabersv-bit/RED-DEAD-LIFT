@@ -1,9 +1,10 @@
 import { PhaseReplay } from './PhaseReplay.tsx';
 import { summarizeMotion } from './motionMeasurements.ts';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Download, Film } from 'lucide-react';
+import { Download, Film, Square, Volume2 } from 'lucide-react';
 import { CoachingPanel } from '../coaching/CoachingPanel.tsx';
 import { ProgressPanel } from '../dashboard/ProgressPanel.tsx';
+import { primeVoiceSynthesis, speakBrowserText, stopBrowserSpeech } from '../voice/voicePlayer.ts';
 import {
   reviewCapturedReplay,
   type TokenProvider,
@@ -78,6 +79,7 @@ export function EvidenceReport({
   }, [onClearBaseline]);
   const approvedReference=trustedReceipt?.status==='measured'&&!trustedReceipt.hold&&!trustedHold?result.trustedReference:null;
   const [playing, setPlaying] = useState(false);
+  const [speakingSummary, setSpeakingSummary] = useState(false);
   const [replayNotice, setReplayNotice] = useState('');
   const [handoffNotice, setHandoffNotice] = useState('');
   const [replayReview, setReplayReview] = useState<ReplayReview | null>(null);
@@ -107,9 +109,19 @@ export function EvidenceReport({
   const frame = frames[Math.min(index, Math.max(0, frames.length - 1))];
 
   useEffect(() => {
-    const onHide = () => { if (document.hidden) setPlaying(false); };
+    primeVoiceSynthesis();
+    const onHide = () => {
+      if (document.hidden) {
+        setPlaying(false);
+        stopBrowserSpeech();
+        setSpeakingSummary(false);
+      }
+    };
     document.addEventListener('visibilitychange', onHide);
-    return () => document.removeEventListener('visibilitychange', onHide);
+    return () => {
+      document.removeEventListener('visibilitychange', onHide);
+      stopBrowserSpeech();
+    };
   }, []);
 
   useEffect(() => {
@@ -180,6 +192,50 @@ export function EvidenceReport({
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
+  const adviceNotes = useMemo(() => {
+    const notes: string[] = [];
+    if (movement === 'squat' && view === 'side') {
+      if ((digest.reps ?? 0) > 0) {
+        notes.push(
+          `Observed ${digest.reps} full standing-descent-return cycle${digest.reps === 1 ? '' : 's'}${minKneeNumeric !== null ? ` with minimum projected knee angle ${minKneeNumeric}°` : ''}.`,
+        );
+        notes.push('Inspect the Setup, Bottom, and Stand markers below to compare posture and pacing across the repetition.');
+      } else {
+        notes.push('Pause upright for half a second before squatting, lower within a comfortable range, pause briefly at the bottom, and stand all the way back up.');
+        if (minKneeNumeric !== null && minKneeNumeric > 105) {
+          notes.push(`Deepest recorded knee angle was ${minKneeNumeric}° (side counter looks for 105° or less — never force depth if uncomfortable).`);
+        }
+      }
+    } else if (movement === 'jump') {
+      notes.push('Scrub from highest hip height through landing to inspect knee alignment and balance.');
+    } else if (movement === 'running') {
+      notes.push('Jump to the most bent stride frame to inspect knee tracking from the side.');
+    } else {
+      notes.push('Use the frame scrubber below to inspect stance alignment and movement control.');
+    }
+    if (quality !== null && quality < 80) {
+      notes.push(`Tracking accepted ${quality}% of frames. Brighter front lighting and keeping head-to-feet inside the frame improves tracking.`);
+    }
+    return notes;
+  }, [digest.reps, minKneeNumeric, movement, quality, view]);
+
+  function toggleSummaryAudio() {
+    if (speakingSummary) {
+      stopBrowserSpeech();
+      setSpeakingSummary(false);
+      return;
+    }
+    primeVoiceSynthesis();
+    const spoken = `${review.title}. ${review.detail} ${readout.en}`;
+    setSpeakingSummary(true);
+    const started = speakBrowserText(spoken, {
+      lang: 'en',
+      onEnd: () => setSpeakingSummary(false),
+      onError: () => setSpeakingSummary(false),
+    });
+    if (!started) setSpeakingSummary(false);
+  }
+
   return (
     <section className="p3-screen p3-evidence p3-workbench" aria-label="Assessment report and landmark replay">
       <section className="result-first" aria-label="Form review">
@@ -195,6 +251,26 @@ export function EvidenceReport({
           ))}
         </div>
         <p>{review.detail}</p>
+        {adviceNotes.length > 0 && (
+          <ul className="result-advice-list" aria-label="Movement notes and next steps">
+            {adviceNotes.map((note, idx) => (
+              <li key={idx}>{note}</li>
+            ))}
+          </ul>
+        )}
+        <div className="result-first-actions">
+          <button
+            type="button"
+            className="p3-btn primary"
+            onClick={toggleSummaryAudio}
+          >
+            {speakingSummary ? <Square size={15} aria-hidden="true" /> : <Volume2 size={15} aria-hidden="true" />}
+            {speakingSummary ? 'Stop audio' : 'Read results & advice aloud'}
+          </button>
+          {review.time !== undefined && <button type="button" className="p3-btn" onClick={() => jumpToTimestamp(review.time!)}>
+            <Film size={16} aria-hidden="true"/> {movement === 'jump' ? 'See highest hips' : 'See deepest bend'} · {(review.time/1000).toFixed(1)}s
+          </button>}
+        </div>
         {movement !== 'squat' && digest.metrics.length > 0 && (
           <details className="frame-links">
             <summary>Replay each measurement</summary>
@@ -217,9 +293,6 @@ export function EvidenceReport({
           </details>
         )}
         {'cycles' in measurements && <PhaseReplay report={measurements} jump={jumpToTimestamp} />}
-        {review.time !== undefined && <button type="button" className="p3-btn" onClick={() => jumpToTimestamp(review.time!)}>
-          <Film size={16} aria-hidden="true"/> {movement === 'jump' ? 'See highest hips' : 'See deepest bend'} · {(review.time/1000).toFixed(1)}s
-        </button>}
       </section>
 
       <section className="p3-panel p3-paper p3-post-capture" id="p3-post-capture" aria-label="Post-capture symptom check">
@@ -227,7 +300,7 @@ export function EvidenceReport({
           <span className="p4-chat-kicker">Safety check</span>
           <h2>Any new or worse symptoms?</h2>
 
-          <p className="p4-note"><strong>Stop and seek urgent medical care</strong> for chest pain, fainting, severe trouble breathing, new numbness or weakness, or inability to bear weight.</p>
+          <p className="p4-note">Confirm how you feel to unlock Coaching, Spoken Guidance, and Repeat Assessment. <strong>Stop and seek urgent medical care</strong> for chest pain, fainting, severe trouble breathing, new numbness or weakness, or inability to bear weight.</p>
         </div>
         <div className="review-choices">
           {postCaptureReviewed
@@ -310,6 +383,8 @@ export function EvidenceReport({
                 <span>{frames.length ? `${index + 1} / ${frames.length}` : '0 / 0'}</span>
               </span>
               <input
+                id="p3-replay-scrubber"
+                name="replayFrame"
                 type="range"
                 min={0}
                 max={Math.max(0, frames.length - 1)}

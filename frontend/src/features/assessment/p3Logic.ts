@@ -485,7 +485,7 @@ export function inspectPosition(points: NormalizedPoint[], view: LocalView, aspe
   }
   const torso = Math.abs((hipLeft.y + hipRight.y - left.y - right.y) / 2);
   const shoulderRatio = torso > 0.06 ? (Math.abs(left.x - right.x) * aspect) / torso : null;
-  const orientation = shoulderRatio === null ? 'unknown' : shoulderRatio < 0.4 ? 'side' : shoulderRatio > 0.67 ? 'front' : 'oblique';
+  const orientation = shoulderRatio === null ? 'unknown' : shoulderRatio < 0.52 ? 'side' : shoulderRatio > 0.67 ? 'front' : 'oblique';
   return {
     orientation,
     guidance: orientation !== 'unknown' && orientation !== view

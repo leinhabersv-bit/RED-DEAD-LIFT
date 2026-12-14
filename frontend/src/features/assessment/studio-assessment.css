@@ -140,24 +140,38 @@
 .p3-root .p3-voice-toggle.off { background:#efe2cc; color:#5a4332; border-color:#bfa689; }
 .p3-root .p3-voice-toggle.off:hover { background:#e6d4b7; color:#2b1e16; }
 
+.p3-root .p3-paper .p3-choice-btn { text-align:center; }
+
 .p3-root .p3-capture-steps {
   display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:4px;
   margin:0; padding:8px 12px; list-style:none;
   background:#17120f; border-top:1px solid #493426; border-bottom:1px solid #593e2c;
 }
 .p3-root .p3-capture-steps li {
-  display:flex; align-items:center; justify-content:center; gap:6px;
-  padding:5px 4px; border-radius:6px; color:#9d8b7b;
+  display:flex; align-items:center; justify-content:center; gap:6px; min-width:0; overflow:hidden;
+  padding:5px 4px; border-radius:6px; color:#9d8b7b; text-align:center;
   font:700 clamp(.68rem,1.4vw,.78rem)/1.1 var(--body); letter-spacing:.04em; text-transform:uppercase;
 }
 .p3-root .p3-capture-steps li b {
   display:grid; place-items:center; width:20px; height:20px; flex:none; border-radius:50%;
   border:1px solid #5d4736; font-size:.68rem; color:inherit;
 }
+.p3-root .p3-capture-steps li span {
+  min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
 .p3-root .p3-capture-steps li[data-state='done'] { color:#efba84; }
 .p3-root .p3-capture-steps li[data-state='done'] b { background:#593b25; border-color:#c99156; color:#ffdfba; }
 .p3-root .p3-capture-steps li[data-state='active'] { background:#3a1914; color:#fff2dc; border:1px solid #a83328; }
 .p3-root .p3-capture-steps li[data-state='active'] b { background:var(--frontier-red); border-color:#f05944; color:#fff; }
+
+.p3-root .result-advice-list {
+  margin:10px 0 14px; padding:12px 14px 12px 28px;
+  background:#231610; border:1px solid #754e34; border-left:3px solid #ffb900; border-radius:8px;
+  color:#f7e2c7; display:grid; gap:6px; font-size:.93rem; line-height:1.45;
+}
+.p3-root .result-first-actions {
+  display:flex; flex-wrap:wrap; gap:10px; margin:12px 0;
+}
 
 .p3-root .p3-camera-analyzing {
   position:absolute; inset:0; display:grid; place-content:center; justify-items:center; gap:10px;
@@ -190,7 +204,11 @@
 .p3-root .p3-coach-banner small { color:#b9a087; font-size:.78rem; }
 
 @media (max-width:600px) {
-  .p3-root .p3-capture-steps { padding:6px 8px; gap:2px; }
-  .p3-root .p3-capture-steps li { flex-direction:column; gap:3px; font-size:.64rem; }
+  .p3-root .p3-capture-steps { padding:6px 6px; gap:2px; }
+  .p3-root .p3-capture-steps li {
+    flex-direction:column; gap:3px; padding:4px 1px;
+    font-size:.58rem; letter-spacing:.01em;
+  }
+  .p3-root .p3-capture-steps li b { width:18px; height:18px; font-size:.62rem; }
   .p3-root .p3-coach-banner { padding:12px 14px; }
 }

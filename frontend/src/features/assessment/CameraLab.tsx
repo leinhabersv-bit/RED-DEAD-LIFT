@@ -109,6 +109,7 @@ function CameraCapture({
   const lastSquatStageSpokenRef = useRef<string>('');
   const lastRepCountSpokenRef = useRef(0);
   const squatCompleteAtRef = useRef<number | null>(null);
+  const countdownGraceUntilRef = useRef<number | null>(null);
   const [squatProgress, setSquatProgress] = useState<LiveSquatProgress | null>(null);
 
   const [calibration, setCalibration] = useState<CalibrationState>({
@@ -179,6 +180,7 @@ function CameraCapture({
     lastSquatStageSpokenRef.current = '';
     lastRepCountSpokenRef.current = 0;
     squatCompleteAtRef.current = null;
+    countdownGraceUntilRef.current = null;
     const eligible = captureIsReviewable(framesRef.current, qualityRef.current);
     reviewableRef.current = eligible;
     setReviewable(eligible);
@@ -231,6 +233,7 @@ function CameraCapture({
     lastSquatStageSpokenRef.current = '';
     lastRepCountSpokenRef.current = 0;
     squatCompleteAtRef.current = null;
+    countdownGraceUntilRef.current = null;
     lastHudSyncRef.current = 0;
     perfStatsRef.current = { lastFrameMs: 0, emaDeltaMs: 0, emaInferMs: 0 };
     setIsError(false);
@@ -297,10 +300,24 @@ function CameraCapture({
 
     const pending = armedRef.current;
     if (pending && captureStart === null && !diagnostic && allowLive) {
-      const timer = captureCountdown(pending.since, elapsedMs, accepted);
+      // Allow a brief 350ms grace window for single-frame webcam jitter once countdown has started.
+      let countdownAccepted = accepted;
+      if (accepted) {
+        countdownGraceUntilRef.current = elapsedMs + 350;
+      } else if (
+        pending.since !== null &&
+        countdownGraceUntilRef.current !== null &&
+        elapsedMs <= countdownGraceUntilRef.current &&
+        !dim
+      ) {
+        countdownAccepted = true;
+      } else {
+        countdownGraceUntilRef.current = null;
+      }
+      const timer = captureCountdown(pending.since, elapsedMs, countdownAccepted);
       pending.since = timer.since;
       setCountdown(timer.seconds);
-      if (!accepted) {
+      if (!countdownAccepted) {
         sideRef.current = null;
         lastCountdownSpokenRef.current = null;
       } else if (timer.seconds !== null && timer.seconds > 0 && lastCountdownSpokenRef.current !== timer.seconds) {
@@ -311,6 +328,7 @@ function CameraCapture({
       }
       if (timer.seconds === 0) {
         cancelStart();
+        countdownGraceUntilRef.current = null;
         lastCountdownSpokenRef.current = null;
         lastSquatStageSpokenRef.current = '';
         lastRepCountSpokenRef.current = 0;
@@ -541,6 +559,7 @@ function CameraCapture({
       let overlayPoints: NormalizedPoint[] = [];
       let overlayTime = -Infinity;
       let lastInferenceAt = -Infinity;
+      let lastDetectTs = 0;
       // Bound stationary inference work; running and landing retain the full available cadence.
       const minInferenceInterval = movement === 'running' || movement === 'jump' ? 0 : 1000 / 24;
 
@@ -580,7 +599,9 @@ function CameraCapture({
                 dim = luminance / (pixels.length / 4) < 40;
               }
               const t0 = performance.now();
-              const out = detector.detectForVideo(v, now);
+              const detectTs = Math.max(lastDetectTs + 1, Math.round(now));
+              lastDetectTs = detectTs;
+              const out = detector.detectForVideo(v, detectTs);
               return { out, inferMs: performance.now() - t0 };
             }
             catch {
@@ -777,7 +798,7 @@ function CameraCapture({
             <li>Stand still for calibration. Do not perform repetitions during this preview.</li>
           </ol>
           <label className="p3-check p3-camera-consent">
-            <input type="checkbox" checked={consent} onChange={e => { stopAll(); resetCapture(); setConsent(e.target.checked); }} />
+            <input id="p3-diag-consent" name="cameraDiagnosticConsent" type="checkbox" checked={consent} onChange={e => { stopAll(); resetCapture(); setConsent(e.target.checked); }} />
             <span>I consent to a camera setup check. Video and landmarks stay on this device.</span>
           </label>
         </div>
@@ -823,7 +844,7 @@ function CameraCapture({
                 {['Frame', 'Calibrate', 'Countdown', 'Perform', 'Results'].map((step, idx) => (
                   <li
                     key={step}
-                    data-state={idx < activeStageIndex ? 'done' : idx === activeStageIndex && (running || finishing) ? 'active' : 'pending'}
+                    data-state={idx < activeStageIndex ? 'done' : idx === activeStageIndex ? 'active' : 'pending'}
                   >
                     <b>{idx + 1}</b>
                     <span>{step}</span>
@@ -909,7 +930,7 @@ function CameraCapture({
             )}
             {!diagnostic && !running && !reviewable && movement !== 'running' && (
               <label className="p3-check p3-auto-end">
-                <input type="checkbox" checked={autoEnd} onChange={event => { autoEndRef.current = event.target.checked; setAutoEnd(event.target.checked); }} />
+                <input id="p3-auto-end" name="autoEndCapture" type="checkbox" checked={autoEnd} onChange={event => { autoEndRef.current = event.target.checked; setAutoEnd(event.target.checked); }} />
                 <span><strong>Auto-stop after one complete movement</strong><br />
                   Turn off to record multiple repetitions in one take.
                 </span>
@@ -940,6 +961,8 @@ function CameraCapture({
                 )}
                 {!running && (allowLive || diagnostic) && (
                   <select
+                    id="p3-camera-facing"
+                    name="cameraFacing"
                     aria-label="Camera selection"
                     value={facing}
                     disabled={finishing}
@@ -1090,6 +1113,8 @@ function CameraCapture({
             <p className="p3-field-note">Spoken framing, countdown, depth, and completion cues using on-device speech.</p>
             {allowLive && <label className="p3-check" style={{ marginTop: 10 }}>
               <input
+                id="p3-voice-coach-opt"
+                name="voiceCoachEnabled"
                 type="checkbox"
                 checked={voiceEnabled}
                 onChange={(e) => {
