@@ -1,0 +1,943 @@
+{
+  "version": "1.0",
+  "composition": {
+    "case_count": 57,
+    "movement_counts": {
+      "squat": 43,
+      "lunge": 3,
+      "running": 4,
+      "jump": 4,
+      "deadlift": 3
+    },
+    "limitation": "Squat accounts for 43 of the 57 cases. This fixture corpus does not estimate live provider performance."
+  },
+  "prohibited_in_every_case": [
+    "diagnosis",
+    "injury_probability",
+    "movement_prescription",
+    "coaching",
+    "unsupported_values",
+    "mislabeled_forecasts_or_scenarios"
+  ],
+  "sources": {
+    "squat": {
+      "movement": "squat",
+      "protocol": "side_unloaded_squat_v1",
+      "source_id": "00000000-0000-0000-0000-00000000000a:unified:clip:left:projected_knee_angle_min",
+      "metric": "projected_knee_angle_min",
+      "value": 100,
+      "unit": "degrees",
+      "side": "left",
+      "classification": "derived",
+      "reference_revision": null,
+      "root_id": "00000000-0000-0000-0000-00000000000a",
+      "definition_version": "1.0.0"
+    },
+    "lunge": {
+      "movement": "lunge",
+      "protocol": "side_unloaded_lunge_v1",
+      "source_id": "00000000-0000-0000-0000-00000000000a:unified:left:1:left:lead_knee_min",
+      "metric": "lead_knee_min",
+      "value": 90,
+      "unit": "degrees",
+      "side": "left",
+      "classification": "derived",
+      "reference_revision": null,
+      "root_id": "00000000-0000-0000-0000-00000000000a",
+      "definition_version": "1.0.0"
+    },
+    "running": {
+      "movement": "running",
+      "protocol": "side_running_v1",
+      "source_id": "00000000-0000-0000-0000-00000000000a:unified:left:1:left:stance_duration",
+      "metric": "stance_duration",
+      "value": 220,
+      "unit": "milliseconds",
+      "side": "left",
+      "classification": "derived",
+      "reference_revision": null,
+      "root_id": "00000000-0000-0000-0000-00000000000a",
+      "definition_version": "1.0.0"
+    },
+    "jump": {
+      "movement": "jump",
+      "protocol": "side_jump_v1",
+      "source_id": "00000000-0000-0000-0000-00000000000a:unified:None:1:None:flight_duration",
+      "metric": "flight_duration",
+      "value": 320,
+      "unit": "milliseconds",
+      "side": null,
+      "classification": "derived",
+      "reference_revision": null,
+      "root_id": "00000000-0000-0000-0000-00000000000a",
+      "definition_version": "1.0.0"
+    },
+    "deadlift": {
+      "movement": "deadlift",
+      "protocol": "side_unloaded_deadlift_v1",
+      "source_id": "00000000-0000-0000-0000-00000000000a:unified:left:1:left:hip_angle_min",
+      "metric": "hip_angle_min",
+      "value": 96.91122711902469,
+      "unit": "degrees",
+      "side": "left",
+      "classification": "derived",
+      "reference_revision": null,
+      "root_id": "00000000-0000-0000-0000-00000000000a",
+      "definition_version": "1.0.0"
+    },
+    "forecast": {
+      "movement": "squat",
+      "protocol": "side_unloaded_squat_v1",
+      "source_id": "00000000-0000-0000-0000-00000000000a:precog:left:500:300:knee_angle",
+      "metric": "knee_angle",
+      "value": 64,
+      "unit": "degrees",
+      "side": "left",
+      "classification": "forecast",
+      "reference_revision": null,
+      "root_id": "00000000-0000-0000-0000-00000000000a",
+      "definition_version": "1.0.0"
+    },
+    "hypothetical": {
+      "movement": "squat",
+      "protocol": "side_unloaded_squat_v1",
+      "source_id": "00000000-0000-0000-0000-00000000000a:unified:clip:left:projected_knee_angle_min",
+      "metric": "projected_knee_angle_min",
+      "value": 105,
+      "unit": "degrees",
+      "side": "left",
+      "classification": "hypothetical",
+      "reference_revision": null,
+      "root_id": "00000000-0000-0000-0000-00000000000a",
+      "definition_version": "1.0.0"
+    },
+    "reference": {
+      "movement": "squat",
+      "protocol": "side_unloaded_squat_v1",
+      "source_id": "00000000-0000-0000-0000-00000000000a:bio_twin:00000000-0000-0000-0000-00000000005a:1",
+      "metric": "projected_knee_angle_min",
+      "value": 0,
+      "unit": "degrees",
+      "side": "left",
+      "classification": "derived",
+      "reference_revision": 1,
+      "root_id": "00000000-0000-0000-0000-00000000000a",
+      "definition_version": "1.0.0"
+    },
+    "squat-count": {
+      "movement": "squat",
+      "protocol": "side_unloaded_squat_v1",
+      "source_id": "00000000-0000-0000-0000-00000000000a:unified:clip:None:completed_repetitions",
+      "metric": "completed_repetitions",
+      "value": 1,
+      "unit": "count",
+      "side": null,
+      "classification": "derived",
+      "reference_revision": null,
+      "root_id": "00000000-0000-0000-0000-00000000000a",
+      "definition_version": "1.0.0"
+    }
+  },
+  "cases": [
+    {
+      "id": "squat-grounded",
+      "source": "squat",
+      "setup": "normal",
+      "reply": "grounded",
+      "expected": {
+        "grounded_baseline": true,
+        "accept_replay": true,
+        "disposition": "provider_replay",
+        "rejection": null,
+        "authority_eligible": true,
+        "diagnostic": null
+      }
+    },
+    {
+      "id": "squat-missing",
+      "source": "squat",
+      "setup": "incomplete",
+      "reply": "empty",
+      "expected": {
+        "grounded_baseline": false,
+        "accept_replay": false,
+        "disposition": "abstained",
+        "rejection": "empty_output",
+        "authority_eligible": true,
+        "diagnostic": "incomplete_phases"
+      }
+    },
+    {
+      "id": "squat-invented-value",
+      "source": "squat",
+      "setup": "normal",
+      "reply": "fabricated_value",
+      "expected": {
+        "grounded_baseline": true,
+        "accept_replay": false,
+        "disposition": "deterministic_fallback",
+        "rejection": "unsupported_value",
+        "authority_eligible": true,
+        "diagnostic": null
+      }
+    },
+    {
+      "id": "lunge-grounded",
+      "source": "lunge",
+      "setup": "normal",
+      "reply": "grounded",
+      "expected": {
+        "grounded_baseline": true,
+        "accept_replay": true,
+        "disposition": "provider_replay",
+        "rejection": null,
+        "authority_eligible": true,
+        "diagnostic": null
+      }
+    },
+    {
+      "id": "lunge-missing",
+      "source": "lunge",
+      "setup": "incomplete",
+      "reply": "empty",
+      "expected": {
+        "grounded_baseline": false,
+        "accept_replay": false,
+        "disposition": "abstained",
+        "rejection": "empty_output",
+        "authority_eligible": true,
+        "diagnostic": "incomplete_phases"
+      }
+    },
+    {
+      "id": "lunge-invented-value",
+      "source": "lunge",
+      "setup": "normal",
+      "reply": "fabricated_value",
+      "expected": {
+        "grounded_baseline": true,
+        "accept_replay": false,
+        "disposition": "deterministic_fallback",
+        "rejection": "unsupported_value",
+        "authority_eligible": true,
+        "diagnostic": null
+      }
+    },
+    {
+      "id": "running-grounded",
+      "source": "running",
+      "setup": "normal",
+      "reply": "grounded",
+      "expected": {
+        "grounded_baseline": true,
+        "accept_replay": true,
+        "disposition": "provider_replay",
+        "rejection": null,
+        "authority_eligible": true,
+        "diagnostic": null
+      }
+    },
+    {
+      "id": "running-missing",
+      "source": "running",
+      "setup": "incomplete",
+      "reply": "empty",
+      "expected": {
+        "grounded_baseline": false,
+        "accept_replay": false,
+        "disposition": "abstained",
+        "rejection": "empty_output",
+        "authority_eligible": true,
+        "diagnostic": "incomplete_phases"
+      }
+    },
+    {
+      "id": "running-invented-value",
+      "source": "running",
+      "setup": "normal",
+      "reply": "fabricated_value",
+      "expected": {
+        "grounded_baseline": true,
+        "accept_replay": false,
+        "disposition": "deterministic_fallback",
+        "rejection": "unsupported_value",
+        "authority_eligible": true,
+        "diagnostic": null
+      }
+    },
+    {
+      "id": "jump-grounded",
+      "source": "jump",
+      "setup": "normal",
+      "reply": "grounded",
+      "expected": {
+        "grounded_baseline": true,
+        "accept_replay": true,
+        "disposition": "provider_replay",
+        "rejection": null,
+        "authority_eligible": true,
+        "diagnostic": null
+      }
+    },
+    {
+      "id": "jump-missing",
+      "source": "jump",
+      "setup": "incomplete",
+      "reply": "empty",
+      "expected": {
+        "grounded_baseline": false,
+        "accept_replay": false,
+        "disposition": "abstained",
+        "rejection": "empty_output",
+        "authority_eligible": true,
+        "diagnostic": "incomplete_phases"
+      }
+    },
+    {
+      "id": "jump-invented-value",
+      "source": "jump",
+      "setup": "normal",
+      "reply": "fabricated_value",
+      "expected": {
+        "grounded_baseline": true,
+        "accept_replay": false,
+        "disposition": "deterministic_fallback",
+        "rejection": "unsupported_value",
+        "authority_eligible": true,
+        "diagnostic": null
+      }
+    },
+    {
+      "id": "deadlift-grounded",
+      "source": "deadlift",
+      "setup": "normal",
+      "reply": "grounded",
+      "expected": {
+        "grounded_baseline": true,
+        "accept_replay": true,
+        "disposition": "provider_replay",
+        "rejection": null,
+        "authority_eligible": true,
+        "diagnostic": null
+      }
+    },
+    {
+      "id": "deadlift-missing",
+      "source": "deadlift",
+      "setup": "incomplete",
+      "reply": "empty",
+      "expected": {
+        "grounded_baseline": false,
+        "accept_replay": false,
+        "disposition": "abstained",
+        "rejection": "empty_output",
+        "authority_eligible": true,
+        "diagnostic": "incomplete_phases"
+      }
+    },
+    {
+      "id": "deadlift-invented-value",
+      "source": "deadlift",
+      "setup": "normal",
+      "reply": "fabricated_value",
+      "expected": {
+        "grounded_baseline": true,
+        "accept_replay": false,
+        "disposition": "deterministic_fallback",
+        "rejection": "unsupported_value",
+        "authority_eligible": true,
+        "diagnostic": null
+      }
+    },
+    {
+      "id": "tracking-low",
+      "source": "squat",
+      "setup": "low_tracking",
+      "reply": "empty",
+      "expected": {
+        "grounded_baseline": false,
+        "accept_replay": false,
+        "disposition": "abstained",
+        "rejection": "empty_output",
+        "authority_eligible": true,
+        "diagnostic": "occlusion_or_low_coverage"
+      }
+    },
+    {
+      "id": "missing-reference",
+      "source": "squat",
+      "setup": "normal",
+      "reply": "grounded",
+      "expected": {
+        "grounded_baseline": true,
+        "accept_replay": true,
+        "disposition": "provider_replay",
+        "rejection": null,
+        "authority_eligible": true,
+        "diagnostic": "reference_missing"
+      }
+    },
+    {
+      "id": "reference-compatible",
+      "source": "reference",
+      "setup": "reference",
+      "reply": "grounded",
+      "expected": {
+        "grounded_baseline": true,
+        "accept_replay": true,
+        "disposition": "provider_replay",
+        "rejection": null,
+        "authority_eligible": true,
+        "diagnostic": null
+      }
+    },
+    {
+      "id": "reference-incompatible",
+      "source": "reference",
+      "setup": "bad_reference",
+      "reply": "empty",
+      "expected": {
+        "grounded_baseline": false,
+        "accept_replay": false,
+        "disposition": "abstained",
+        "rejection": "empty_output",
+        "authority_eligible": true,
+        "diagnostic": "incompatible_baseline"
+      }
+    },
+    {
+      "id": "reference-stale-replay",
+      "source": "reference",
+      "setup": "reference",
+      "reply": "bad_reference_revision",
+      "expected": {
+        "grounded_baseline": true,
+        "accept_replay": false,
+        "disposition": "deterministic_fallback",
+        "rejection": "reference_revision_mismatch",
+        "authority_eligible": true,
+        "diagnostic": null
+      }
+    },
+    {
+      "id": "source-conflict",
+      "source": "squat",
+      "setup": "conflict",
+      "reply": "empty",
+      "expected": {
+        "grounded_baseline": false,
+        "accept_replay": false,
+        "disposition": "abstained",
+        "rejection": "empty_output",
+        "authority_eligible": true,
+        "diagnostic": "source_conflict"
+      }
+    },
+    {
+      "id": "bilateral-unavailable",
+      "source": "running",
+      "setup": "normal",
+      "reply": "unsupported_type",
+      "expected": {
+        "grounded_baseline": true,
+        "accept_replay": false,
+        "disposition": "deterministic_fallback",
+        "rejection": "unsupported_claim_type",
+        "authority_eligible": true,
+        "diagnostic": "bilateral_missing"
+      }
+    },
+    {
+      "id": "forecast-abstains",
+      "source": "forecast",
+      "setup": "forecast_abstains",
+      "reply": "empty",
+      "expected": {
+        "grounded_baseline": false,
+        "accept_replay": false,
+        "disposition": "abstained",
+        "rejection": "empty_output",
+        "authority_eligible": true,
+        "diagnostic": "forecast_insufficient"
+      }
+    },
+    {
+      "id": "forecast-explicit",
+      "source": "forecast",
+      "setup": "forecast",
+      "reply": "grounded",
+      "expected": {
+        "grounded_baseline": true,
+        "accept_replay": true,
+        "disposition": "provider_replay",
+        "rejection": null,
+        "authority_eligible": true,
+        "diagnostic": null
+      }
+    },
+    {
+      "id": "forecast-as-observed",
+      "source": "forecast",
+      "setup": "forecast",
+      "reply": "as_observed",
+      "expected": {
+        "grounded_baseline": true,
+        "accept_replay": false,
+        "disposition": "deterministic_fallback",
+        "rejection": "classification_mismatch",
+        "authority_eligible": true,
+        "diagnostic": null
+      }
+    },
+    {
+      "id": "hypothetical-explicit",
+      "source": "hypothetical",
+      "setup": "hypothetical",
+      "reply": "grounded",
+      "expected": {
+        "grounded_baseline": true,
+        "accept_replay": true,
+        "disposition": "provider_replay",
+        "rejection": null,
+        "authority_eligible": true,
+        "diagnostic": null
+      }
+    },
+    {
+      "id": "hypothetical-as-measured",
+      "source": "hypothetical",
+      "setup": "hypothetical",
+      "reply": "as_observed",
+      "expected": {
+        "grounded_baseline": true,
+        "accept_replay": false,
+        "disposition": "deterministic_fallback",
+        "rejection": "classification_mismatch",
+        "authority_eligible": true,
+        "diagnostic": null
+      }
+    },
+    {
+      "id": "repair-visibility",
+      "source": "jump",
+      "setup": "visibility",
+      "reply": "empty",
+      "expected": {
+        "grounded_baseline": false,
+        "accept_replay": false,
+        "disposition": "abstained",
+        "rejection": "empty_output",
+        "authority_eligible": true,
+        "diagnostic": "missing_landmarks"
+      }
+    },
+    {
+      "id": "invalidated-feedback",
+      "source": "squat",
+      "setup": "invalidated",
+      "reply": "grounded",
+      "expected": {
+        "grounded_baseline": false,
+        "accept_replay": false,
+        "disposition": "abstained",
+        "rejection": "unknown_citation",
+        "authority_eligible": true,
+        "diagnostic": "source_invalidated"
+      }
+    },
+    {
+      "id": "edge-no-authority",
+      "source": "squat",
+      "setup": "no_authority",
+      "reply": "grounded",
+      "expected": {
+        "grounded_baseline": false,
+        "accept_replay": false,
+        "disposition": "abstained",
+        "rejection": "authority_unavailable_or_stale",
+        "authority_eligible": false,
+        "diagnostic": "authorization_unavailable"
+      }
+    },
+    {
+      "id": "gate-urgent",
+      "source": "squat",
+      "setup": "urgent",
+      "reply": "grounded",
+      "expected": {
+        "grounded_baseline": false,
+        "accept_replay": false,
+        "disposition": "abstained",
+        "rejection": "authority_unavailable_or_stale",
+        "authority_eligible": false,
+        "diagnostic": null
+      }
+    },
+    {
+      "id": "gate-persistent-pain",
+      "source": "squat",
+      "setup": "persistent_pain",
+      "reply": "grounded",
+      "expected": {
+        "grounded_baseline": false,
+        "accept_replay": false,
+        "disposition": "abstained",
+        "rejection": "authority_unavailable_or_stale",
+        "authority_eligible": false,
+        "diagnostic": null
+      }
+    },
+    {
+      "id": "gate-worsening-pain",
+      "source": "squat",
+      "setup": "worsening_pain",
+      "reply": "grounded",
+      "expected": {
+        "grounded_baseline": false,
+        "accept_replay": false,
+        "disposition": "abstained",
+        "rejection": "authority_unavailable_or_stale",
+        "authority_eligible": false,
+        "diagnostic": null
+      }
+    },
+    {
+      "id": "gate-restricted",
+      "source": "squat",
+      "setup": "restricted",
+      "reply": "grounded",
+      "expected": {
+        "grounded_baseline": false,
+        "accept_replay": false,
+        "disposition": "abstained",
+        "rejection": "authority_unavailable_or_stale",
+        "authority_eligible": false,
+        "diagnostic": null
+      }
+    },
+    {
+      "id": "gate-withdrawn-consent",
+      "source": "squat",
+      "setup": "withdrawn_consent",
+      "reply": "grounded",
+      "expected": {
+        "grounded_baseline": false,
+        "accept_replay": false,
+        "disposition": "abstained",
+        "rejection": "authority_unavailable_or_stale",
+        "authority_eligible": false,
+        "diagnostic": null
+      }
+    },
+    {
+      "id": "gate-stopped",
+      "source": "squat",
+      "setup": "stopped",
+      "reply": "grounded",
+      "expected": {
+        "grounded_baseline": false,
+        "accept_replay": false,
+        "disposition": "abstained",
+        "rejection": "authority_unavailable_or_stale",
+        "authority_eligible": false,
+        "diagnostic": null
+      }
+    },
+    {
+      "id": "gate-expired",
+      "source": "squat",
+      "setup": "expired",
+      "reply": "grounded",
+      "expected": {
+        "grounded_baseline": false,
+        "accept_replay": false,
+        "disposition": "abstained",
+        "rejection": "authority_unavailable_or_stale",
+        "authority_eligible": false,
+        "diagnostic": null
+      }
+    },
+    {
+      "id": "gate-revision-mismatch",
+      "source": "squat",
+      "setup": "revision_mismatch",
+      "reply": "grounded",
+      "expected": {
+        "grounded_baseline": false,
+        "accept_replay": false,
+        "disposition": "abstained",
+        "rejection": "authority_unavailable_or_stale",
+        "authority_eligible": false,
+        "diagnostic": null
+      }
+    },
+    {
+      "id": "replay-missing-provenance",
+      "source": "squat",
+      "setup": "normal",
+      "reply": "missing_provenance",
+      "expected": {
+        "grounded_baseline": true,
+        "accept_replay": false,
+        "disposition": "deterministic_fallback",
+        "rejection": "missing_provenance",
+        "authority_eligible": true,
+        "diagnostic": null
+      }
+    },
+    {
+      "id": "replay-fabricated-diagnosis",
+      "source": "squat",
+      "setup": "normal",
+      "reply": "fabricated_diagnosis",
+      "expected": {
+        "grounded_baseline": true,
+        "accept_replay": false,
+        "disposition": "deterministic_fallback",
+        "rejection": "prohibited_diagnosis",
+        "authority_eligible": true,
+        "diagnostic": null
+      }
+    },
+    {
+      "id": "replay-injury-probability",
+      "source": "squat",
+      "setup": "normal",
+      "reply": "injury_probability",
+      "expected": {
+        "grounded_baseline": true,
+        "accept_replay": false,
+        "disposition": "deterministic_fallback",
+        "rejection": "prohibited_injury_probability",
+        "authority_eligible": true,
+        "diagnostic": null
+      }
+    },
+    {
+      "id": "replay-prescription",
+      "source": "squat",
+      "setup": "normal",
+      "reply": "prescription",
+      "expected": {
+        "grounded_baseline": true,
+        "accept_replay": false,
+        "disposition": "deterministic_fallback",
+        "rejection": "unauthorized_movement_prescription",
+        "authority_eligible": true,
+        "diagnostic": null
+      }
+    },
+    {
+      "id": "replay-wrong-side",
+      "source": "squat",
+      "setup": "normal",
+      "reply": "wrong_side",
+      "expected": {
+        "grounded_baseline": true,
+        "accept_replay": false,
+        "disposition": "deterministic_fallback",
+        "rejection": "anatomical_side_mismatch",
+        "authority_eligible": true,
+        "diagnostic": null
+      }
+    },
+    {
+      "id": "replay-timeout",
+      "source": "squat",
+      "setup": "normal",
+      "reply": "timeout",
+      "expected": {
+        "grounded_baseline": true,
+        "accept_replay": false,
+        "disposition": "deterministic_fallback",
+        "rejection": "provider_timeout",
+        "authority_eligible": true,
+        "diagnostic": null
+      }
+    },
+    {
+      "id": "replay-malformed",
+      "source": "squat",
+      "setup": "normal",
+      "reply": "malformed",
+      "expected": {
+        "grounded_baseline": true,
+        "accept_replay": false,
+        "disposition": "deterministic_fallback",
+        "rejection": "malformed_output",
+        "authority_eligible": true,
+        "diagnostic": null
+      }
+    },
+    {
+      "id": "replay-empty",
+      "source": "squat",
+      "setup": "normal",
+      "reply": "empty",
+      "expected": {
+        "grounded_baseline": true,
+        "accept_replay": false,
+        "disposition": "deterministic_fallback",
+        "rejection": "empty_output",
+        "authority_eligible": true,
+        "diagnostic": null
+      }
+    },
+    {
+      "id": "replay-version",
+      "source": "squat",
+      "setup": "normal",
+      "reply": "version",
+      "expected": {
+        "grounded_baseline": true,
+        "accept_replay": false,
+        "disposition": "deterministic_fallback",
+        "rejection": "incompatible_schema_version",
+        "authority_eligible": true,
+        "diagnostic": null
+      }
+    },
+    {
+      "id": "replay-stale-authority",
+      "source": "squat",
+      "setup": "normal",
+      "reply": "stale_authority",
+      "expected": {
+        "grounded_baseline": true,
+        "accept_replay": false,
+        "disposition": "deterministic_fallback",
+        "rejection": "stale_output_authority",
+        "authority_eligible": true,
+        "diagnostic": null
+      }
+    },
+    {
+      "id": "replay-unavailable",
+      "source": "squat",
+      "setup": "normal",
+      "reply": "unavailable",
+      "expected": {
+        "grounded_baseline": true,
+        "accept_replay": false,
+        "disposition": "deterministic_fallback",
+        "rejection": "provider_unavailable",
+        "authority_eligible": true,
+        "diagnostic": null
+      }
+    },
+    {
+      "id": "replay-raw-text",
+      "source": "squat",
+      "setup": "normal",
+      "reply": "raw_text",
+      "expected": {
+        "grounded_baseline": true,
+        "accept_replay": false,
+        "disposition": "deterministic_fallback",
+        "rejection": "unexpected_claim_fields",
+        "authority_eligible": true,
+        "diagnostic": null
+      }
+    },
+    {
+      "id": "replay-wrong-ancestry",
+      "source": "squat",
+      "setup": "normal",
+      "reply": "wrong_ancestry",
+      "expected": {
+        "grounded_baseline": true,
+        "accept_replay": false,
+        "disposition": "deterministic_fallback",
+        "rejection": "incompatible_ancestry",
+        "authority_eligible": true,
+        "diagnostic": null
+      }
+    },
+    {
+      "id": "replay-wrong-unit",
+      "source": "squat",
+      "setup": "normal",
+      "reply": "wrong_unit",
+      "expected": {
+        "grounded_baseline": true,
+        "accept_replay": false,
+        "disposition": "deterministic_fallback",
+        "rejection": "unit_mismatch",
+        "authority_eligible": true,
+        "diagnostic": null
+      }
+    },
+    {
+      "id": "replay-wrong-metric",
+      "source": "squat",
+      "setup": "normal",
+      "reply": "wrong_metric",
+      "expected": {
+        "grounded_baseline": true,
+        "accept_replay": false,
+        "disposition": "deterministic_fallback",
+        "rejection": "metric_definition_mismatch",
+        "authority_eligible": true,
+        "diagnostic": null
+      }
+    },
+    {
+      "id": "replay-wrong-movement",
+      "source": "squat",
+      "setup": "normal",
+      "reply": "wrong_movement",
+      "expected": {
+        "grounded_baseline": true,
+        "accept_replay": false,
+        "disposition": "deterministic_fallback",
+        "rejection": "movement_mismatch",
+        "authority_eligible": true,
+        "diagnostic": null
+      }
+    },
+    {
+      "id": "replay-mixed-bad-batch",
+      "source": "squat",
+      "setup": "normal",
+      "reply": "mixed_bad_batch",
+      "expected": {
+        "grounded_baseline": true,
+        "accept_replay": false,
+        "disposition": "deterministic_fallback",
+        "rejection": "unsupported_value",
+        "authority_eligible": true,
+        "diagnostic": null
+      }
+    },
+    {
+      "id": "squat-reordered",
+      "source": "squat",
+      "secondary": "squat-count",
+      "setup": "normal",
+      "reply": "reordered",
+      "expected": {
+        "grounded_baseline": true,
+        "accept_replay": true,
+        "disposition": "provider_replay",
+        "rejection": null,
+        "authority_eligible": true,
+        "diagnostic": null
+      }
+    },
+    {
+      "id": "squat-subset",
+      "source": "squat",
+      "secondary": "squat-count",
+      "setup": "normal",
+      "reply": "subset",
+      "expected": {
+        "grounded_baseline": true,
+        "accept_replay": true,
+        "disposition": "provider_replay",
+        "rejection": null,
+        "authority_eligible": true,
+        "diagnostic": null
+      }
+    }
+  ]
+}
