@@ -1,0 +1,315 @@
+{
+  "schema_version": 1,
+  "data": "synthetic_only",
+  "python": "3.13.15",
+  "platform": "Darwin arm64",
+  "iterations_per_size": 30,
+  "movements": [
+    {
+      "movement": "squat",
+      "protocol": "side_unloaded_squat_v1",
+      "angular_metric": "projected_knee_angle_min",
+      "expected_angle_degrees": 100,
+      "absolute_angle_error_degrees": 0,
+      "event": "bottom",
+      "expected_event_ms": 600,
+      "observed_event_ms": 600,
+      "absolute_event_error_ms": 0,
+      "expected_count": 1,
+      "observed_count": 1,
+      "outcome": "measured",
+      "available_metrics": [
+        "completed_repetitions",
+        "projected_knee_angle_max",
+        "projected_knee_angle_min"
+      ],
+      "unavailable_metrics": [],
+      "missing_landmarks": {
+        "outcome": "abstained",
+        "reason": "insufficient_observable_joints"
+      },
+      "rejection_reasons": [
+        "incompatible_view",
+        "unsupported_protocol"
+      ],
+      "deterministic": true,
+      "scaling": [
+        {
+          "frames": 15,
+          "cycles": 1,
+          "median_ms_per_clip": 0.110396,
+          "median_us_per_input_frame": 7.359733333333334
+        },
+        {
+          "frames": 30,
+          "cycles": 2,
+          "median_ms_per_clip": 0.2028545,
+          "median_us_per_input_frame": 6.761816666666666
+        },
+        {
+          "frames": 60,
+          "cycles": 4,
+          "median_ms_per_clip": 0.3977295,
+          "median_us_per_input_frame": 6.628825000000001
+        }
+      ]
+    },
+    {
+      "movement": "lunge",
+      "protocol": "side_unloaded_lunge_v1",
+      "angular_metric": "lead_knee_min",
+      "expected_angle_degrees": 90,
+      "absolute_angle_error_degrees": 0.0,
+      "event": "bottom",
+      "expected_event_ms": 820,
+      "observed_event_ms": 820,
+      "absolute_event_error_ms": 0,
+      "expected_count": 1,
+      "observed_count": 1,
+      "outcome": "measured",
+      "available_metrics": [
+        "ascent_duration",
+        "bottom_duration",
+        "completed_repetitions",
+        "descent_duration",
+        "forward_step_duration",
+        "lead_hip_max",
+        "lead_hip_min",
+        "lead_knee_max",
+        "lead_knee_min",
+        "rear_knee_max",
+        "rear_knee_min",
+        "recovery_duration",
+        "repetition_duration",
+        "step_displacement",
+        "trunk_inclination_max",
+        "trunk_inclination_min"
+      ],
+      "unavailable_metrics": [
+        "repeated_duration_change",
+        "repeated_lead_knee_min_change"
+      ],
+      "missing_landmarks": {
+        "outcome": "abstained",
+        "reason": "insufficient_observable_joints"
+      },
+      "rejection_reasons": [
+        "incompatible_view",
+        "unsupported_protocol"
+      ],
+      "deterministic": true,
+      "scaling": [
+        {
+          "frames": 87,
+          "cycles": 1,
+          "median_ms_per_clip": 1.148917,
+          "median_us_per_input_frame": 13.205942528735632
+        },
+        {
+          "frames": 174,
+          "cycles": 2,
+          "median_ms_per_clip": 2.431729,
+          "median_us_per_input_frame": 13.975454022988504
+        },
+        {
+          "frames": 348,
+          "cycles": 4,
+          "median_ms_per_clip": 4.8753125,
+          "median_us_per_input_frame": 14.00951867816092
+        }
+      ]
+    },
+    {
+      "movement": "running",
+      "protocol": "side_running_v1",
+      "angular_metric": "trunk_inclination_max",
+      "expected_angle_degrees": 8.325650330426836,
+      "absolute_angle_error_degrees": 0.0,
+      "event": "toe_off",
+      "expected_event_ms": 420,
+      "observed_event_ms": 420,
+      "absolute_event_error_ms": 0,
+      "expected_count": 9,
+      "observed_count": 9,
+      "outcome": "measured",
+      "available_metrics": [
+        "cadence",
+        "completed_gait_cycles",
+        "cycle_duration",
+        "hip_included_angle_max",
+        "hip_included_angle_min",
+        "hip_vertical_excursion",
+        "knee_flexion_max",
+        "knee_flexion_min",
+        "max_within_run_cycle_duration_range",
+        "max_within_run_knee_flexion_max_range",
+        "max_within_run_stance_duration_range",
+        "stance_duration",
+        "stance_proportion",
+        "swing_duration",
+        "swing_proportion",
+        "trunk_inclination_max",
+        "trunk_inclination_min"
+      ],
+      "unavailable_metrics": [],
+      "missing_landmarks": {
+        "outcome": "abstained",
+        "reason": "insufficient_observable_joints"
+      },
+      "rejection_reasons": [
+        "incompatible_view",
+        "unsupported_protocol"
+      ],
+      "deterministic": true,
+      "scaling": [
+        {
+          "frames": 168,
+          "cycles": 9,
+          "median_ms_per_clip": 2.593312,
+          "median_us_per_input_frame": 15.436380952380953
+        },
+        {
+          "frames": 336,
+          "cycles": 18,
+          "median_ms_per_clip": 5.1982085,
+          "median_us_per_input_frame": 15.47085863095238
+        },
+        {
+          "frames": 672,
+          "cycles": 36,
+          "median_ms_per_clip": 10.3120205,
+          "median_us_per_input_frame": 15.345268601190474
+        }
+      ]
+    },
+    {
+      "movement": "jump",
+      "protocol": "side_jump_v1",
+      "angular_metric": "knee_flexion_at_landing",
+      "expected_angle_degrees": 0,
+      "absolute_angle_error_degrees": 0.0,
+      "event": "landing",
+      "expected_event_ms": 740,
+      "observed_event_ms": 740,
+      "absolute_event_error_ms": 0,
+      "expected_count": 1,
+      "observed_count": 1,
+      "outcome": "measured",
+      "available_metrics": [
+        "completed_jumps",
+        "flight_duration",
+        "knee_flexion_at_landing",
+        "landing_absorption_duration",
+        "landing_hip_angle_max",
+        "landing_knee_flexion_change",
+        "landing_knee_flexion_max",
+        "landing_trunk_inclination_max",
+        "post_landing_hip_horizontal_excursion",
+        "preparation_knee_flexion_max",
+        "repetition_duration",
+        "stabilization_duration",
+        "vertical_hip_displacement"
+      ],
+      "unavailable_metrics": [
+        "repeated_flight_duration_range",
+        "repeated_vertical_hip_displacement_range"
+      ],
+      "missing_landmarks": {
+        "outcome": "abstained",
+        "reason": "missing_foot_or_ankle_landmarks"
+      },
+      "rejection_reasons": [
+        "incompatible_view",
+        "unsupported_protocol"
+      ],
+      "deterministic": true,
+      "scaling": [
+        {
+          "frames": 65,
+          "cycles": 1,
+          "median_ms_per_clip": 0.9834585,
+          "median_us_per_input_frame": 15.13013076923077
+        },
+        {
+          "frames": 130,
+          "cycles": 2,
+          "median_ms_per_clip": 2.013417,
+          "median_us_per_input_frame": 15.487823076923076
+        },
+        {
+          "frames": 260,
+          "cycles": 4,
+          "median_ms_per_clip": 4.0673335,
+          "median_us_per_input_frame": 15.643590384615385
+        }
+      ]
+    },
+    {
+      "movement": "deadlift",
+      "protocol": "side_unloaded_deadlift_v1",
+      "angular_metric": "hip_angle_min",
+      "expected_angle_degrees": 96.91122711902469,
+      "absolute_angle_error_degrees": 0.0,
+      "event": "setup",
+      "expected_event_ms": 0,
+      "observed_event_ms": 0,
+      "absolute_event_error_ms": 0,
+      "expected_count": 1,
+      "observed_count": 1,
+      "outcome": "measured",
+      "available_metrics": [
+        "completed_repetitions",
+        "hip_angle_max",
+        "hip_angle_min",
+        "hip_horizontal_excursion",
+        "hip_vertical_excursion",
+        "knee_angle_max",
+        "knee_angle_min",
+        "knee_minus_hip_half_extension_time",
+        "longest_lift_pause_proxy",
+        "lowering_duration",
+        "repetition_duration",
+        "return_to_setup_duration",
+        "shoulder_horizontal_excursion",
+        "shoulder_vertical_excursion",
+        "trunk_inclination_max",
+        "trunk_inclination_min",
+        "upright_lockout_duration",
+        "upward_lift_duration"
+      ],
+      "unavailable_metrics": [
+        "repeated_hip_angle_min_range",
+        "repeated_repetition_duration_range"
+      ],
+      "missing_landmarks": {
+        "outcome": "abstained",
+        "reason": "insufficient_observable_joints"
+      },
+      "rejection_reasons": [
+        "incompatible_view",
+        "unsupported_protocol"
+      ],
+      "deterministic": true,
+      "scaling": [
+        {
+          "frames": 64,
+          "cycles": 1,
+          "median_ms_per_clip": 0.6250835,
+          "median_us_per_input_frame": 9.7669296875
+        },
+        {
+          "frames": 128,
+          "cycles": 2,
+          "median_ms_per_clip": 1.2921875,
+          "median_us_per_input_frame": 10.09521484375
+        },
+        {
+          "frames": 256,
+          "cycles": 4,
+          "median_ms_per_clip": 2.5676455,
+          "median_us_per_input_frame": 10.029865234374999
+        }
+      ]
+    }
+  ]
+}
