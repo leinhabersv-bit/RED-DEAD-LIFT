@@ -35,18 +35,18 @@ export const MOVEMENTS_META: Array<{
   {
     id: 'lunge',
     title: 'Forward Lunge',
-    desc: 'Controlled split-stance descent. Capture & tracking preview.',
+    desc: 'Step forward, lower and return. Keep the same lead leg throughout.',
     defaultView: 'front',
-    badge: 'CAPTURE PREVIEW',
+    badge: 'LANDMARK CAPTURE',
     cueId: 'assessment.lunge.start',
     preparation: 'Clear a step-length space and face the lens. Keep your full stance in frame.',
   },
   {
     id: 'deadlift',
     title: 'Hip Hinge / Deadlift',
-    desc: 'Unloaded posterior chain hinge. Capture & tracking preview.',
+    desc: 'Start upright, hinge at the hips, then return to standing without weights.',
     defaultView: 'side',
-    badge: 'CAPTURE PREVIEW',
+    badge: 'LANDMARK CAPTURE',
     cueId: 'assessment.hip_hinge.start',
     preparation: 'Set the camera side-on at hip height and keep the movement unloaded.',
   },
@@ -57,7 +57,7 @@ export const MOVEMENTS_META: Array<{
     defaultView: 'side',
     badge: 'LANDMARK CAPTURE',
     cueId: 'assessment.running.start',
-    preparation: 'Set the camera side-on. Keep your head and feet visible across a short, clear path.',
+    preparation: 'Use a stationary side camera and a treadmill only. Keep your whole body in view. Stop the belt before reaching for the camera.',
   },
   {
     id: 'jump',
@@ -66,7 +66,7 @@ export const MOVEMENTS_META: Array<{
     defaultView: 'front',
     badge: 'LANDMARK CAPTURE',
     cueId: 'assessment.jump.start',
-    preparation: 'Face the camera. Leave room above your head and keep both feet and the landing area visible.',
+    preparation: 'Face the camera without weights. Leave room overhead. Dip, jump from both feet and settle after landing.',
   },
 ];
 

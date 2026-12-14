@@ -1,3 +1,4 @@
+import { FrameInspector } from './FrameInspector.tsx';
 import { PhaseReplay } from './PhaseReplay.tsx';
 import { summarizeMotion } from './motionMeasurements.ts';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -195,6 +196,7 @@ export function EvidenceReport({
           ))}
         </div>
         <p>{review.detail}</p>
+        <FrameInspector key={sessionId} result={result} digest={digest} jump={jumpToTimestamp} />
         {movement !== 'squat' && digest.metrics.length > 0 && (
           <details className="frame-links">
             <summary>Replay each measurement</summary>

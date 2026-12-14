@@ -1,3 +1,4 @@
+import { mapBodySide } from '../assessment/p3Api.ts';
 import { useEffect, useRef, useState } from 'react';
 import { hasAnyRedFlag, validateActivity, validateDiscomfort, validateOnboarding } from '../assessment/p3Logic.ts';
 import type { OnboardingDraft, RedFlagChecks } from '../assessment/p3Types.ts';
@@ -72,12 +73,12 @@ export function OnboardingFlow({
 
   function toggleRegion(region: string) {
     const exists = draft.painRegions.includes(region);
-    patch(
-      'painRegions',
-      exists
-        ? draft.painRegions.filter((r) => r !== region)
-        : [...draft.painRegions, region],
-    );
+    const painDetails = { ...draft.painDetails };
+    delete painDetails[region];
+    setLocalError('');
+    onChange({ ...draft, painDetails, painRegions: exists
+      ? draft.painRegions.filter(r => r !== region)
+      : [...draft.painRegions, region] });
   }
 
   function handleSubmit(e: React.FormEvent) {
@@ -367,6 +368,30 @@ export function OnboardingFlow({
                 <label htmlFor="p3-pain-duration">Discomfort duration (minutes)</label>
                 <input id="p3-pain-duration" type="number" min={0} step={1} inputMode="numeric" value={draft.painDurationMinutes ?? ''} onChange={e => patch('painDurationMinutes', e.target.value === '' ? undefined : Number(e.target.value))} />
                 <p className="p3-field-note">Leave blank if unknown. A detailed account pain record requires a duration; the safety check can still run without it.</p>
+                {draft.painRegions.map(region => {
+                  const details = draft.painDetails?.[region];
+                  const fields = [
+                    ['side', 'Side', ['unknown','left','right']],
+                    ['type', 'Pain type', ['unknown','aching','sharp','burning','throbbing','tingling','cramping','other']],
+                    ['onset', 'How it started', ['unknown','sudden','gradual']],
+                    ['timing', 'When you felt it', ['unknown','during_activity','after_activity','during_and_after_activity','unrelated']],
+                    ['trend', 'Change over time', ['unknown','improving','unchanged','fluctuating']],
+                  ] as const;
+                  return <details key={region}>
+                    <summary>{region} · optional details</summary>
+                    <p>Saved only with detailed account history consent. Mark any worsening in the safety checklist above.</p>
+                    {fields.map(([key,label,options]) => {
+                      if ((key === 'side' && mapBodySide(region) !== 'unknown') || (key === 'trend' && draft.worsening)) return null;
+                      return <label className="p3-field" key={key}>{label}
+                        <select value={details?.[key] ?? 'unknown'} onChange={e => patch('painDetails', {
+                          ...draft.painDetails, [region]: { ...details, [key]: e.target.value },
+                        })}>
+                          {options.map(value => <option value={value} key={value}>{value.replaceAll('_',' ')}</option>)}
+                        </select>
+                      </label>;
+                    })}
+                  </details>;
+                })}
               </div>}
             </div>
             {(localError || error) && <p className="p3-callout danger" role="alert">{localError || error}</p>}

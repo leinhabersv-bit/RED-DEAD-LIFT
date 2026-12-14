@@ -46,6 +46,13 @@ export interface OnboardingDraft {
   painRegions: string[];
   painLevel: number;
   painDurationMinutes?: number;
+  painDetails?: Record<string, {
+    side?: 'left' | 'right' | 'unknown';
+    type?: 'unknown' | 'aching' | 'sharp' | 'burning' | 'throbbing' | 'tingling' | 'cramping' | 'other';
+    onset?: 'unknown' | 'sudden' | 'gradual';
+    timing?: 'unknown' | 'during_activity' | 'after_activity' | 'during_and_after_activity' | 'unrelated';
+    trend?: 'unknown' | 'improving' | 'unchanged' | 'fluctuating';
+  }>;
   saveDetailedHistory?: boolean;
   consent: boolean;
 }

@@ -65,6 +65,7 @@ export function CoachingPanel({
   const coachingRequest = useRef<AbortController | null>(null);
   const [loading, setLoading] = useState(false);
 
+  const [playback, setPlayback] = useState<'idle' | 'playing' | 'paused'>('idle');
   const [voiceBusy, setVoiceBusy] = useState(false);
   const [voiceText, setVoiceText] = useState('');
   const [voiceSource,setVoiceSource] = useState('');
@@ -104,12 +105,31 @@ export function CoachingPanel({
     audioRef.current = null;
     speechRef.current = null;
     if ('speechSynthesis' in window) window.speechSynthesis.cancel();
-    setVoiceBusy(false);
+    setVoiceBusy(false); setPlayback('idle');
   }, []);
+  async function togglePlayback() {
+    if ((getToken?.() || null) !== token || !voiceOptIn || document.hidden) return stopVoice();
+    const audio = audioRef.current;
+    const speech = speechRef.current;
+    if (!audio && !speech) return;
+    const resume = playback === 'paused';
+    try {
+      if (audio) {
+        if (resume) await audio.play();
+        else audio.pause();
+      } else if (resume) window.speechSynthesis.resume();
+      else window.speechSynthesis.pause();
+      if (audioRef.current === audio && speechRef.current === speech) setPlayback(resume ? 'playing' : 'paused');
+    } catch {
+      if (audioRef.current !== audio || speechRef.current !== speech) return;
+      stopVoice();
+      setStatusNote('Playback interrupted. Read the text or restart audio.');
+    }
+  }
   const [context, setContext] = useState({ token, language, sessionId, referenceKey });
   if (context.token !== token || context.language !== language || context.sessionId !== sessionId || context.referenceKey !== referenceKey) {
     setContext({ token, language, sessionId, referenceKey });
-    setCoaching(null); setLoading(false); setStatusNote(''); setVoiceBusy(false);
+    setCoaching(null); setLoading(false); setStatusNote(''); setVoiceBusy(false); setPlayback('idle');
     setTranscript([]); setChatSessionId(null); setChatBusy(false); setVoiceOptIn(false);
     setVoiceText(''); setVoiceSource(''); setServerSafety('unknown'); setResponseToken(null); setGuidanceStatus('');
     setRecoveryState('idle'); setSafetyNotice('');
@@ -281,12 +301,12 @@ export function CoachingPanel({
     try {
       const utterance = new SpeechSynthesisUtterance(text);
       utterance.voice = voice; utterance.lang = voice.lang;
-      speechRef.current = utterance; setVoiceBusy(true);
+      speechRef.current = utterance; setPlayback('playing'); setVoiceBusy(true);
       setVoiceSource('Captured evidence · device voice');
-      const finish = () => { if (speechRef.current === utterance) { speechRef.current = null; setVoiceBusy(false); } };
+      const finish = () => { if (speechRef.current === utterance) { speechRef.current = null; setVoiceBusy(false); setPlayback('idle'); } };
       utterance.onend = finish; utterance.onerror = finish;
       window.speechSynthesis.speak(utterance);
-    } catch { speechRef.current = null; setVoiceBusy(false); setVoiceSource('Captured evidence · text only'); }
+    } catch { speechRef.current = null; setVoiceBusy(false); setPlayback('idle'); setVoiceSource('Captured evidence · text only'); }
   }
 
   async function handleSpeak() {
@@ -351,8 +371,8 @@ export function CoachingPanel({
         if (safety === 'available' && data.status === 'audio' && data.audio_base64 && data.media_type === 'audio/mpeg') {
           setVoiceSource('Account guidance · server audio');
           const audio = new Audio(`data:${data.media_type};base64,${data.audio_base64}`);
-          audioRef.current = audio;
-          const finishPlayback = () => { if (audioRef.current === audio) { audioRef.current = null; setVoiceBusy(false); } };
+          audioRef.current = audio; setPlayback('playing');
+          const finishPlayback = () => { if (audioRef.current === audio) { audioRef.current = null; setVoiceBusy(false); setPlayback('idle'); } };
           audio.onended = finishPlayback;
           audio.onerror = finishPlayback;
           await audio.play();
@@ -365,8 +385,8 @@ export function CoachingPanel({
           const utterance = new SpeechSynthesisUtterance(spoken);
           utterance.voice=localVoice;
           utterance.lang=localVoice.lang;
-          speechRef.current = utterance;
-          const finish = () => { if (speechRef.current === utterance) { speechRef.current = null; setVoiceBusy(false); } };
+          speechRef.current = utterance; setPlayback('playing');
+          const finish = () => { if (speechRef.current === utterance) { speechRef.current = null; setVoiceBusy(false); setPlayback('idle'); } };
           utterance.onend = finish; utterance.onerror = finish;
           window.speechSynthesis.speak(utterance);
         } else { setStatusNote('Audio playback is unavailable on this device. The summary is shown as text.'); }
@@ -374,7 +394,7 @@ export function CoachingPanel({
     } catch {
       if (!controller.signal.aborted && voiceRequest.current === controller && getToken?.() === currentToken) { audioRef.current?.pause(); audioRef.current = null; setVoiceSource('Audio unavailable · text shown'); setStatusNote('Voice playback could not start. You can still read the summary.'); }
     } finally {
-      if (voiceRequest.current === controller && !audioRef.current && !speechRef.current) setVoiceBusy(false);
+      if (voiceRequest.current === controller && !audioRef.current && !speechRef.current) { setVoiceBusy(false); setPlayback('idle'); }
     }
   }
 
@@ -508,6 +528,9 @@ export function CoachingPanel({
           <div className="p4-actions">
             <button type="button" className="p3-btn primary" disabled={!voiceOptIn || voiceBusy || loading || chatBusy || recovery !== 'idle'} onClick={() => { void handleSpeak(); }}><Volume2 size={16} aria-hidden="true" /> {voiceBusy ? 'Audio in progress…' : token ? 'Listen to account guidance' : 'Read captured evidence'}</button>
             {token && localEvidence && <button type="button" className="p3-btn" disabled={!voiceOptIn || voiceBusy || loading || chatBusy || recovery !== 'idle'} onClick={readLocalEvidence}>Read captured evidence</button>}
+            {playback !== 'idle' && <button type="button" className="p3-btn" onClick={togglePlayback}>
+              {playback === 'paused' ? 'Resume audio' : 'Pause audio'}
+            </button>}
             <button type="button" className="p3-btn" disabled={!voiceBusy} onClick={stopVoice}><Square size={14} aria-hidden="true" /> Stop audio</button>
           </div>
           <p className="p4-note">Your browser reads the replay summary aloud. {token && 'Account guidance uses server audio.'}</p>

@@ -498,11 +498,14 @@ test('consented account symptom reports retain the local hold and distinct body 
       calls.push({ url: String(input), body: JSON.parse(String(init?.body)) });
       return Response.json(String(input) === '/api/safety/check' ? { status: 'eligible', allowed_movements: ['squat'] } : {});
     };
-    const result = await submitOnboardingAndSafety({ ...baseDraft, painRegions: ['Left knee', 'Right knee'], painLevel: 3, saveDetailedHistory: true, painDurationMinutes: 15 }, () => 'test-token');
+    const result = await submitOnboardingAndSafety({ ...baseDraft, painRegions: ['Left knee', 'Right knee'], painLevel: 3, saveDetailedHistory: true, painDurationMinutes: 15,
+      painDetails: { 'Left knee': { type: 'aching', onset: 'gradual', timing: 'after_activity', trend: 'unchanged' } } }, () => 'test-token');
     assert.equal(result.safety.status, 'consult');
     assert.equal(result.screening, null);
     assert.equal(calls.some(call => call.url === '/api/screening/generate'), false);
     const reports = calls.filter(call => call.url === '/api/pain').map(call => call.body);
+    assert.deepEqual(reports.map(r => [r.pain_type,r.onset,r.activity_related_symptoms.timing,r.progression]),
+      [['aching','gradual','after_activity','unchanged'],['unknown','unknown','unknown','unknown']]);
     assert.deepEqual(reports.map(report => [report.region, report.side, report.duration_minutes]), [['knee','left',15],['knee','right',15]]);
     assert.ok(result.reportingNote);
   } finally { globalThis.fetch = original; }

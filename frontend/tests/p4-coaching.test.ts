@@ -370,3 +370,15 @@ test('session history includes every movement and withholds abstained metrics', 
   assert.deepEqual(session.observations?.[0].details, ['Score · 0', 'Confidence · 90%', 'right knee flexion 78 degrees']);
   assert.deepEqual(session.observations?.[1].details, ['No measurement · poor tracking']);
 });
+
+test('history filters require movement and protocol on the same observation', async () => {
+  const { filterSessions } = await import('../src/features/coaching/p4Logic.ts');
+  const { sessions } = normalizeProgressPayload({ assessments: [{ assessment: { session_id:'s1', movements: [
+    { movement:'squat', conditions:{ protocol:'side_view' } },
+    { movement:'jump', conditions:{ protocol:'front_view' } },
+  ] } }] });
+  assert.equal(filterSessions(sessions,'squat','front_view',false).length,0);
+  assert.equal(filterSessions(sessions,'jump','front_view',false).length,1);
+  assert.equal(filterSessions(sessions,'jump','front_view',true).length,0);
+  assert.equal(filterSessions(sessions,'','',false).length,1);
+});

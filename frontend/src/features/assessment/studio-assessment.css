@@ -127,3 +127,8 @@
 .p3-root .frame-links > div { display:grid; grid-template-columns:1fr 1fr; gap:6px; padding-block:8px; border-top:1px solid #674831; }
 .p3-root .frame-links strong { grid-column:1/-1; }
 .p3-root .frame-links .p3-btn { padding:8px; min-height:44px; }
+
+.p3-root .frame-inspector input[type=range] { display:block; width:100%; min-height:44px; accent-color:#f59b65; }
+.p3-root .frame-inspector dl > div { display:flex; flex-wrap:wrap; justify-content:space-between; gap:6px; padding:10px 0; border-bottom:1px solid #674831; }
+.p3-root .frame-inspector dd { margin:0; color:#ffd7a4; font-variant-numeric:tabular-nums; }
+.p3-root .frame-inspector p { font-size:1rem; line-height:1.5; }

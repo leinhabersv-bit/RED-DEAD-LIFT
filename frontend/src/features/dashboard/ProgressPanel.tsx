@@ -3,12 +3,13 @@ import { Activity, Bell, Check, PlusCircle } from 'lucide-react';
 
 import { currentAlertSnapshot, parseLiveProgress, progressHoldMessage, type LiveProgressTrend } from './liveProgress.ts';
 import type { Movement } from '../../types/contracts.ts';
-import { downloadAssessmentPdf, toAssessmentUuid, type TokenProvider } from '../assessment/p3Api.ts';
+import { ReportControls } from './ReportControls.tsx';
+import { toAssessmentUuid, type TokenProvider } from '../assessment/p3Api.ts';
 import {
   buildLocalSessionSummary,
   normalizeAlertsPayload,
   normalizePainTrendsPayload,
-  normalizeProgressPayload,
+  normalizeProgressPayload, filterSessions,
   type NormalizedAlertItem,
   type NormalizedPainTrend,
   type NormalizedProgressSession,
@@ -40,6 +41,9 @@ export function ProgressPanel({
 }: ProgressPanelProps) {
   const activeIds = { assessmentId, sessionId, movement };
   const [trends, setTrends] = useState<LiveProgressTrend[]>([]);
+  const [movementFilter, setMovementFilter] = useState('');
+  const [protocolFilter, setProtocolFilter] = useState('');
+  const [reportsOnly, setReportsOnly] = useState(false);
   const [sessions, setSessions] = useState<NormalizedProgressSession[]>([]);
   const [practiceSummary, setPracticeSummary] = useState<string | null>(null);
   const [interpretation, setInterpretation] = useState<string | null>(null);
@@ -140,6 +144,7 @@ export function ProgressPanel({
       if (!active) return;
       setDataToken(null);
       setCurrentAlerts(null);
+      setMovementFilter(""); setProtocolFilter(""); setReportsOnly(false);
       setPendingPractice(null);
       setPracticePercent(''); setPracticeNotes('');
       void fetchDashboard();
@@ -148,6 +153,11 @@ export function ProgressPanel({
   }, [token, activeIds.sessionId, fetchDashboard]);
 
   const fresh = Boolean(token && syncedToken === token);
+  const observations = sessions.flatMap(session => session.observations ?? []);
+  const movements = new Set(observations.map(item => item.movement));
+  const protocols = new Set(observations.flatMap(item =>
+    (!movementFilter || item.movement === movementFilter) && item.protocol ? [item.protocol] : []));
+  const matches = filterSessions(sessions, movementFilter, protocolFilter, reportsOnly);
   const visible = Boolean(token && dataToken === token);
   const safetyHold = !fresh || !currentAlerts || dualWarning || currentAlerts.severity === 'urgent' || currentAlerts.severity === 'consult';
 
@@ -249,7 +259,23 @@ export function ProgressPanel({
           {visible && <Suspense fallback={<p className="p4-note">Loading chart…</p>}><LiveProgressChart trends={trends} getToken={fresh ? getToken : undefined} /></Suspense>}
           {visible && sessions.length > 0 ? <section className="p4-section">
             <h3>Saved sessions</h3>
-            <ul className="p4-record-list">{sessions.map(entry => <li key={entry.sessionId}>
+            <div className="p3-actions">
+              <label className="p3-field">Movement
+                <select value={movementFilter} onChange={e => { setMovementFilter(e.target.value); setProtocolFilter(''); }}>
+                  <option value="">All movements</option>
+                  {Array.from(movements, value => <option key={value}>{value}</option>)}
+                </select>
+              </label>
+              <label className="p3-field">Protocol
+                <select value={protocolFilter} disabled={!protocols.size && !protocolFilter} onChange={e => setProtocolFilter(e.target.value)}>
+                  <option value="">{protocols.size ? 'All protocols' : 'Protocol unavailable'}</option>
+                  {Array.from(protocols, value => <option key={value} value={value}>{value.replaceAll('_',' ')}</option>)}
+                </select>
+              </label>
+              <label><input type="checkbox" checked={reportsOnly} onChange={e => setReportsOnly(e.target.checked)} /> With PDF report</label>
+            </div>
+            <p className="p4-note" role="status">{matches.length} of {sessions.length} sessions · Includes all movements in each matching session.</p>
+            <ul className="p4-record-list">{matches.map(entry => <li key={entry.sessionId}>
               <div><strong>{entry.movementLabel}</strong><p className="p4-note">{entry.safetyStatus} · {entry.detailLabel}</p><time dateTime={entry.dateLabel}>{Number.isFinite(Date.parse(entry.dateLabel)) ? new Date(entry.dateLabel).toLocaleString() : "Date unavailable"}</time>{entry.limitations?.length ? <p className="p4-note">{entry.limitations.join(' · ')}</p> : null}
                 {entry.observations?.some(item => item.details.length) && <details className="p4-readings">
                   <summary>Session measurements</summary>
@@ -259,10 +285,7 @@ export function ProgressPanel({
                   </div>)}
                 </details>}
               </div>
-              {entry.reportId && <button type="button" className="p3-btn" onClick={async () => {
-                const outcome = await downloadAssessmentPdf(entry.reportId!, getToken);
-                if (getToken?.() === token) setStatusNote(outcome.message);
-              }}>Download PDF</button>}
+              {entry.reportId && <ReportControls key={entry.reportId} id={entry.reportId} date={entry.dateLabel} getToken={getToken} />}
             </li>)}</ul>
 
           </section> : !loading && syncedToken === token && <p className="p4-empty">No prior server sessions recorded yet.</p>}
