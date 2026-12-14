@@ -1,3 +1,4 @@
+import { FrameInspector } from './FrameInspector.tsx';
 import { PhaseReplay } from './PhaseReplay.tsx';
 import { summarizeMotion } from './motionMeasurements.ts';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -350,6 +351,7 @@ export function EvidenceReport({
             <Film size={16} aria-hidden="true"/> {movement === 'jump' ? 'See highest hips' : 'See deepest bend'} · {(review.time/1000).toFixed(1)}s
           </button>}
         </div>
+        <FrameInspector key={sessionId} result={result} digest={digest} jump={jumpToTimestamp} />
         {movement !== 'squat' && digest.metrics.length > 0 && (
           <details className="frame-links">
             <summary>Replay each measurement</summary>

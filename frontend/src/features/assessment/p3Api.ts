@@ -213,15 +213,15 @@ async function tryPersonalizationSafety(
         headers,
         body: JSON.stringify({
           region: mapBodyRegion(region),
-          side: mapBodySide(region),
+          side: draft.painDetails?.[region]?.side ?? mapBodySide(region),
           location_details: region.slice(0, 120),
           intensity: draft.painLevel,
-          pain_type: 'unknown',
+          pain_type: draft.painDetails?.[region]?.type ?? 'unknown',
           duration_minutes: draft.painDurationMinutes,
-          onset: 'unknown',
-          progression: draft.worsening ? 'worsening' : 'unknown',
+          onset: draft.painDetails?.[region]?.onset ?? 'unknown',
+          progression: draft.worsening ? 'worsening' : draft.painDetails?.[region]?.trend ?? 'unknown',
           activity_related_symptoms: {
-            timing: 'unknown',
+            timing: draft.painDetails?.[region]?.timing ?? 'unknown',
             activity: draft.sport.trim().slice(0, 120) || null,
             symptoms: null,
           },
@@ -530,10 +530,11 @@ export async function reviewCapturedReplay(
   }
 }
 
-export async function downloadAssessmentPdf(
+export async function fetchAssessmentPdf(
   reportId: string,
   getToken?: TokenProvider,
-): Promise<{ ok: boolean; message: string }> {
+  signal?: AbortSignal,
+): Promise<{ ok: false; message: string } | { ok: true; blob: Blob }> {
   const token = getToken?.();
   if (!token) {
     return { ok: false, message: 'Sign in to download the PDF report.' };
@@ -545,7 +546,8 @@ export async function downloadAssessmentPdf(
       headers: {
         Authorization: `Bearer ${token}`,
       },
-      signal: AbortSignal.timeout(10000),
+      cache: 'no-store',
+      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(10000)]) : AbortSignal.timeout(10000),
     });
 
     if (!response.ok) {
@@ -569,6 +571,23 @@ export async function downloadAssessmentPdf(
     const signature = new Uint8Array(await blob.slice(0, 4).arrayBuffer());
     if (signature.length !== 4 || signature[0] !== 37 || signature[1] !== 80 || signature[2] !== 68 || signature[3] !== 70) return { ok: false, message: 'The report file is not a valid PDF response.' };
     if (getToken?.() !== token) return { ok: false, message: 'Account changed before the report could be downloaded.' };
+    return { ok: true, blob };
+  } catch {
+    return { ok: false, message: 'Unable to reach the report service. Please retry.' };
+  }
+}
+
+export async function downloadAssessmentPdf(
+  reportId: string,
+  getToken?: TokenProvider,
+  signal?: AbortSignal,
+): Promise<{ ok: boolean; message: string }> {
+  const token = getToken?.();
+  const result = await fetchAssessmentPdf(reportId, getToken, signal);
+  if (!result.ok) return result;
+  if (signal?.aborted || getToken?.() !== token) return { ok:false, message:'Download cancelled.' };
+  const { blob } = result;
+  try {
     const filename = `safemove-report-${reportId}.pdf`;
     if (typeof document !== 'undefined' && typeof URL.createObjectURL === 'function') {
       const url = URL.createObjectURL(blob);

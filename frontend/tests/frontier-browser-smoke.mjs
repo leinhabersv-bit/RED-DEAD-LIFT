@@ -224,6 +224,24 @@ try {
   assert.equal(await evaluate('document.querySelector(".p4-chat")===null'),true,'Chat remains visible after verified progress hold');
   assert.equal(await evaluate('document.querySelector(".p4-voice")===null'),true,'Voice remains visible after verified progress hold');
   console.log('P4 cross-panel current progress safety hold passed.');
+  await call('Page.navigate',{url:url+'/p4-recovery/?playback'});
+  await wait(contains('Fixture-only guidance'),'playback fixture');
+  await click('Enable spoken guidance','label');
+  await click('Listen to account guidance');
+  await wait(contains('Pause audio'),'audio ready');
+  await click('Pause audio');
+  await wait(contains('Resume audio'),'audio paused');
+  await click('Resume audio');
+  await wait('window.__p4fixture.playbacks()===2','audio resumed');
+  await click('Stop audio');
+  await wait('!'+contains('Pause audio'),'audio stopped');
+  await call('Page.navigate',{url:url+'/p4-recovery/?research'});
+  await wait(contains('Synthetic research preview'),'research label');
+  for (const [movement,phase] of Object.entries({lunge:'Lowering',jump:'Stabilization',running:'Estimated swing',deadlift:'Lockout',squat:'Bottom'})) {
+    await evaluate(`(()=>{const s=document.querySelector('select');s.value='${movement}';s.dispatchEvent(new Event('change',{bubbles:true}));return true;})()`);
+    await wait(contains(phase),movement+' protocol');
+  }
+  await wait(contains('Withheld · Tracking gap'),'forecast abstention');
   assert.deepEqual(writes,[],'Fixture server received an unexpected write');
   assert.deepEqual(posts,[],'Navigation attempted a POST');
   assert.deepEqual(errors,[],'Unexpected browser runtime exceptions');

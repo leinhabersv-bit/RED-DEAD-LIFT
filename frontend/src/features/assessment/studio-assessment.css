@@ -280,3 +280,7 @@
 @media (max-width:860px) {
   .p3-root .p3-ref-grid { grid-template-columns:minmax(0,1fr); }
 }
+.p3-root .frame-inspector input[type=range] { display:block; width:100%; min-height:44px; accent-color:#f59b65; }
+.p3-root .frame-inspector dl > div { display:flex; flex-wrap:wrap; justify-content:space-between; gap:6px; padding:10px 0; border-bottom:1px solid #674831; }
+.p3-root .frame-inspector dd { margin:0; color:#ffd7a4; font-variant-numeric:tabular-nums; }
+.p3-root .frame-inspector p { font-size:1rem; line-height:1.5; }
