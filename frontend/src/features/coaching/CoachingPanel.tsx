@@ -70,7 +70,7 @@ export function CoachingPanel({
   const [voiceText, setVoiceText] = useState('');
   const [voiceSource,setVoiceSource] = useState('');
   const [transcript, setTranscript] = useState<VoiceTranscriptEntry[]>([]);
-  const [voiceOptIn, setVoiceOptIn] = useState(true);
+  const [voiceOptIn, setVoiceOptIn] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const speechRef = useRef<SpeechSynthesisUtterance | null>(null);
   const voiceRequest = useRef<AbortController | null>(null);
@@ -111,7 +111,7 @@ export function CoachingPanel({
   if (context.token !== token || context.language !== language || context.sessionId !== sessionId || context.referenceKey !== referenceKey) {
     setContext({ token, language, sessionId, referenceKey });
     setCoaching(null); setLoading(false); setStatusNote(''); setVoiceBusy(false);
-    setTranscript([]); setChatSessionId(null); setChatBusy(false); setVoiceOptIn(true);
+    setTranscript([]); setChatSessionId(null); setChatBusy(false); setVoiceOptIn(false);
     setVoiceText(''); setVoiceSource(''); setServerSafety('unknown'); setResponseToken(null); setGuidanceStatus('');
     setRecoveryState('idle'); setSafetyNotice('');
   }
