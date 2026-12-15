@@ -1060,3 +1060,46 @@ test('measurement preserves nonzero capture timestamps for video synchronization
     assert.equal(result.samples.at(-1)?.timestamp_ms, 1335);
   } finally { globalThis.fetch = original; }
 });
+
+import { measuredReview } from '../src/features/assessment/measuredReview.ts';
+
+test('measured report compares actual locked-side squat cycles and anchors to evidence', () => {
+  const angles = [170,168,155,140,120,98,90,112,135,152,166,170,168,155,140,122,108,100,119,137,152,166,170];
+  const fixture = v14MeasuredFixture(angles,[1100,2200]);
+  const measurements = {...fixture, side:'left' as const, reason:null, cycles:[
+    {setup_ms:0,descent_ms:300,bottom_ms:600,ascent_ms:700,completion_ms:1100},
+    {setup_ms:1100,descent_ms:1400,bottom_ms:1700,ascent_ms:1800,completion_ms:2200},
+  ]};
+  const result:CompletedAssessment={movement:'squat',view:'side',reps:99,frames:[],findings:[],measurements,captureQuality:{accepted:23,observed:23}};
+  const report=measuredReview(result);
+  assert.equal(report.observations.length,3);
+  assert.match(report.observations[0].detail.en,/Difference: 10°/);
+  assert.equal(report.observations[0].timestampMs,1700);
+  assert.equal(report.observations[1].timestampMs,600);
+  assert.match(report.observations[1].detail.en,/90°/);
+  assert.doesNotMatch(JSON.stringify(report),/99 reps|injury risk:|form score:/);
+  const html=printableCaptureEvidence(captureEvidenceDigest(result));
+  assert.match(html,/Depth across repetitions/);
+  assert.match(html,/Difference: 10°/);
+  assert.match(printableCaptureEvidence(captureEvidenceDigest(result),'es'),/Diferencia: 10°/);
+  assert.equal(measuredReview({...result,captureQuality:{accepted:5,observed:23}}).observations.length,0);
+  const broken={...measurements,samples:measurements.samples.map((s,i)=>i===6?{...s,values:{...s.values,left_knee_degrees:null,knee_angle:null}}:s)};
+  assert.equal(measuredReview({...result,measurements:broken}).observations.length,0);
+});
+
+test('measured report distinguishes movement-specific limitations and never invents phases', () => {
+  const angles=Array.from({length:12},(_,i)=>160-i*5);
+  const measurements=v14MeasuredFixture(angles,[]);
+  const base:CompletedAssessment={movement:'deadlift',view:'side',reps:0,frames:[],findings:[],measurements,captureQuality:{accepted:12,observed:12}};
+  const deadlift=measuredReview(base);
+  assert.match(deadlift.observations[0].detail.en,/105° to 160°/);
+  assert.match(deadlift.limitations.en,/cannot rate hinge technique/);
+  assert.match(measuredReview({...base,movement:'running'}).limitations.en,/cadence/);
+  assert.match(measuredReview({...base,movement:'lunge'}).limitations.en,/balance/);
+  const jump={...base,movement:'jump' as const,view:'front' as const,measurements:{...measurements,samples:measurements.samples.map((s,i)=>({...s,values:{...s.values,hip_height_pct:40+i}}))}};
+  const review=measuredReview(jump);
+  assert.match(review.observations[0].detail.en,/11 percentage points/);
+  assert.match(review.limitations.en,/not jump height/);
+  assert.equal(measuredReview({...base,measurements:{...measurements,samples:measurements.samples.map((s,i)=>i===4?{...s,timestamp_ms:100}:s)}}).observations.length,0);
+  assert.equal(measuredReview({...base,measurements:{...measurements,samples:measurements.samples.map((s,i)=>i===4?{...s,values:{...s.values,left_knee_degrees:null}}:s)}}).observations.length,0);
+});
