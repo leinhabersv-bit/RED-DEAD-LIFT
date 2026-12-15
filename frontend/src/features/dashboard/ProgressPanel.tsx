@@ -1,3 +1,4 @@
+import { RecentActivity } from './RecentActivity.tsx';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Activity, Bell, Check, PlusCircle } from 'lucide-react';
 
@@ -256,6 +257,7 @@ export function ProgressPanel({
                 <button type="button" className="p3-btn" disabled={actionBusy || !fresh} onClick={() => { void handleAcknowledgeAlert(alert.id); }}>Acknowledge</button>}
             </li>)}</ul>
           </section>}
+          {visible && fresh && sessions.length > 0 && <RecentActivity sessions={sessions} />}
           {visible && <Suspense fallback={<p className="p4-note">Loading chart…</p>}><LiveProgressChart trends={trends} getToken={fresh ? getToken : undefined} /></Suspense>}
           {visible && sessions.length > 0 ? <section className="p4-section">
             <h3>Saved sessions</h3>

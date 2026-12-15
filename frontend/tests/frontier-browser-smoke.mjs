@@ -140,8 +140,18 @@ try {
       const picker = document.querySelector('.p3-pick-first select').getBoundingClientRect()
       return picker.left >= 0 && picker.right <= innerWidth && picker.height >= 44
     })()`), 'Exercise picker needs a full touch target at '+width);
+    await evaluate(`(() => {
+      const select = document.querySelector('select[aria-label="Coaching language"]');
+      select.value = 'es'; select.dispatchEvent(new Event('change', { bubbles: true }));
+    })()`);
+    await wait(contains('Idioma de Mandy'),'Spanish coaching selected');
     await call('Page.navigate',{url:url+'/assessment'});
     await wait(contains('How assessment works'),'assessment overview');
+    await wait(`document.querySelector('select[aria-label="Coaching language"]')?.value === 'es'`,'saved coaching language');
+    await evaluate(`(() => {
+      const select = document.querySelector('select[aria-label="Coaching language"]');
+      select.value = 'en'; select.dispatchEvent(new Event('change', { bubbles: true }));
+    })()`);
     await click('Service status','summary');
     await wait(contains('Measurement API'),'service details');
     await wait(contains('Limited service'),'degraded voice status');

@@ -72,11 +72,12 @@ function recordingTip(d: CaptureEvidenceDigest) {
 const esc=(value:string|number)=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
 
 /** Standalone printable report. No account IDs, raw joint coordinates, medical history or external resources. */
-export function printableCaptureEvidence(d:CaptureEvidenceDigest) {
+export function printableCaptureEvidence(d:CaptureEvidenceDigest, language: 'en' | 'es' = 'en') {
+  const summary = spanishReview(d);
   const metricRows=d.metrics.map(m=>`<tr><td>${esc(m.en)}</td><td>${esc(format(m.minimum))}–${esc(format(m.maximum))} ${esc(m.unit)}</td><td>${m.samples}</td></tr>`).join('');
   const cycleRows=d.cycles.flatMap(side=>side.reps.map((rep,index)=>`<tr><td>${side.side} · ${index+1}</td><td>${rep?esc(rep.minimum)+'°':'Unavailable'}</td><td>${rep?esc((rep.bottomMs/1000).toFixed(2))+' s':'—'}</td><td>${rep?esc((rep.durationMs/1000).toFixed(2))+' s':'—'}</td></tr>`)).join('');
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Red Dead Lift | Local evidence record</title><style>
-*{box-sizing:border-box}body{margin:0;background:#f1ece2;color:#272019;font:15px/1.6 system-ui,sans-serif}main{max-width:860px;margin:24px auto;padding:32px;background:#fffdf7;border:1px solid #c8b69b}header{border-bottom:4px solid #9b2b22;padding-bottom:20px;margin-bottom:24px}h1,h2{font-family:Georgia,serif;line-height:1.15}h1{font-size:34px;margin:8px 0}h2{font-size:22px;margin-top:28px}.kicker{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:1.8px;color:#8a211e}.label{border-left:4px solid #9b2b22;background:#f5e9d8;padding:12px}table{border-collapse:collapse;width:100%;font-size:14px}td,th{padding:10px;text-align:left;border-bottom:1px solid #ded4c4}th{background:#efe7d9;font-size:12px;text-transform:uppercase}dl{display:grid;grid-template-columns:1fr 1fr;gap:12px}dl div{border:1px solid #ded4c4;padding:12px}dt{font-size:12px;text-transform:uppercase}dd{margin:5px 0 0;font-size:22px;font-weight:700}footer{border-top:1px solid #bba98f;padding-top:12px;margin-top:24px;font-size:12px;color:#635547}@media(max-width:520px){main{padding:18px;margin:0}td,th{padding:6px;font-size:12px}}@media print{body,main{background:white}main{border:0;margin:0;padding:0}tr,dl div{break-inside:avoid}h2{break-after:avoid}.screen-only{display:none}}summary{cursor:pointer;padding:16px 0;font-weight:700;color:#8a211e}details{margin-top:22px;border-top:1px solid #ccbda6}p{max-width:62ch}</style></head><body><main><header><span class="kicker">RED DEAD LIFT · FRONTIER</span><h1>Movement assessment report</h1><p>${esc(d.name.en)} · ${esc(d.view)} view</p>
+*{box-sizing:border-box}body{margin:0;background:#f1ece2;color:#272019;font:15px/1.6 system-ui,sans-serif}main{max-width:860px;margin:24px auto;padding:32px;background:#fffdf7;border:1px solid #c8b69b}header{border-bottom:4px solid #9b2b22;padding-bottom:20px;margin-bottom:24px}h1,h2{font-family:Georgia,serif;line-height:1.15}h1{font-size:34px;margin:8px 0}h2{font-size:22px;margin-top:28px}.kicker{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:1.8px;color:#8a211e}.label{border-left:4px solid #9b2b22;background:#f5e9d8;padding:12px}table{border-collapse:collapse;width:100%;font-size:14px}td,th{padding:10px;text-align:left;border-bottom:1px solid #ded4c4}th{background:#efe7d9;font-size:12px;text-transform:uppercase}dl{display:grid;grid-template-columns:1fr 1fr;gap:12px}dl div{border:1px solid #ded4c4;padding:12px}dt{font-size:12px;text-transform:uppercase}dd{margin:5px 0 0;font-size:22px;font-weight:700}footer{border-top:1px solid #bba98f;padding-top:12px;margin-top:24px;font-size:12px;color:#635547}@media(max-width:520px){main{padding:18px;margin:0}td,th{padding:6px;font-size:12px}}@media print{body,main{background:white}main{border:0;margin:0;padding:0}tr,dl div{break-inside:avoid}h2{break-after:avoid}.screen-only{display:none}}summary{cursor:pointer;padding:16px 0;font-weight:700;color:#8a211e}details{margin-top:22px;border-top:1px solid #ccbda6}p{max-width:62ch}</style></head><body><main><header><span class="kicker">RED DEAD LIFT · FRONTIER</span></header>${language === 'es' ? `<section lang="es"><h1>Informe de movimiento</h1><h2>${esc(summary.title)}</h2><p>${esc(summary.detail)}</p><p>${esc(summary.next)}</p><p>Detente si sientes molestias. La cámara no puede confirmar que el ejercicio sea seguro para ti.</p><details><summary>Mediciones</summary><p>${esc(spokenCaptureEvidence(d,'es'))}</p></details></section>` : ''}<header><h1>Movement assessment report</h1><p>${esc(d.name.en)} · ${esc(d.view)} view</p>
 ${d.capturedAt && Number.isFinite(Date.parse(d.capturedAt)) ? `<time datetime="${esc(d.capturedAt)}">${esc(new Date(d.capturedAt).toLocaleString())}</time>` : ''}</header>
 <p class="label"><strong>Temporary local replay.</strong> Save this report before leaving your results.</p>
 <h2>${esc(d.review.title)}</h2><p>${esc(d.review.detail)}</p>
@@ -90,4 +91,26 @@ ${d.phases.length ? `<h2>Squat timing</h2><ol>${d.phases.map(rep => `<li>Start $
 ${cycleRows?`<h2>Each squat</h2><table><thead><tr><th>Knee / rep</th><th>Minimum</th><th>Deepest bend</th><th>Duration</th></tr></thead><tbody>${cycleRows}</tbody></table>`:''}
 </details>
 <footer>Video and personal details stay out of this report. <span class="screen-only">Choose Print in your browser to save a PDF.</span></footer></main></body></html>`;
+}
+
+export function spanishReview(d: CaptureEvidenceDigest) {
+  const next = {
+    squat: 'Observa cómo bajas y vuelves a ponerte de pie. Mantén un ritmo cómodo y no fuerces la profundidad.',
+    jump: 'Revisa el aterrizaje a cámara lenta. Mantén ambos pies a la vista hasta recuperar el equilibrio.',
+    running: 'Mira dónde aterriza el pie en el siguiente paso. Compara varios pasos desde el mismo ángulo.',
+    deadlift: 'Observa cómo se desplazan las caderas hacia atrás y vuelven al inicio. Practica sin peso.',
+    lunge: 'Mira la trayectoria de la rodilla al avanzar y al volver. Deja espacio para que se vea el paso completo.',
+  }[d.movement];
+  const title = d.reps == null ? d.name.es : d.reps === 1 ? '1 sentadilla completa' : d.reps + ' sentadillas completas';
+  let detail = 'No hay datos suficientes para valorar el movimiento. Comprueba el encuadre y la iluminación.';
+  if (d.review.time !== undefined) {
+    detail = d.movement === 'jump' ? 'Aquí se ve la posición más alta de las caderas.'
+      : 'En este momento se ve la mayor flexión de la rodilla.';
+    if (d.movement === 'squat' && d.view === 'side') {
+      detail = d.reps ? 'La cámara registró la posición de pie, la bajada y la vuelta al inicio.'
+        : d.reps === 0 ? 'No se detectó un ciclo completo. Comprueba que se vean la cadera, la rodilla y el tobillo desde el inicio hasta el final.'
+        : 'No se pudo confirmar el número de repeticiones.';
+    }
+  }
+  return {title, detail, next};
 }

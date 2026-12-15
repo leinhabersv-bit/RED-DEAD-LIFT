@@ -690,6 +690,9 @@ test('V14 readable evidence contains measured values but no landmarks, medical h
   assert.equal(d.metrics[0].maximum,170);
   assert.equal(d.durationMs,800);
   const html=printableCaptureEvidence(d);
+  assert.match(printableCaptureEvidence(d,'es'),/Informe de movimiento/);
+  assert.match(printableCaptureEvidence(d,'es'),/90 a 170 grados/);
+  assert.doesNotMatch(html,/Informe de movimiento/);
   assert.match(html,/90–170 °/);
   assert.match(html,/Temporary local replay/);
   assert.match(html,/Movement assessment report/);

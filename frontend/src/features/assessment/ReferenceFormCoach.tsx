@@ -1,3 +1,4 @@
+import { getCoachLanguage } from '../voice/language.ts';
 import { useEffect, useMemo, useState } from 'react';
 import { Eye, EyeOff, Pause, Play, Square, Volume2 } from 'lucide-react';
 import type { CompletedAssessment, LocalFrame } from './p3Types.ts';
@@ -224,11 +225,11 @@ export function ReferenceFormCoach({
     primeVoiceSynthesis();
     setPlaying(true);
     setSlowMo(true);
-    const script = 'Start by standing still. Lower at a comfortable pace, then return to standing. ' +
+    const script = getCoachLanguage() === 'es' ? 'Empieza de pie. Baja a un ritmo cómodo y vuelve a ponerte de pie. Espera un momento antes de acercarte a la cámara.' : 'Start by standing still. Lower at a comfortable pace, then return to standing. ' +
       'Wait a moment before walking toward the camera so your recording includes the finish.';
     setSpeaking(true);
     const started = speakBrowserText(script, {
-      lang: 'en',
+      lang: getCoachLanguage(),
       rate: 0.96,
       pitch: 1.06,
       onEnd: () => setSpeaking(false),

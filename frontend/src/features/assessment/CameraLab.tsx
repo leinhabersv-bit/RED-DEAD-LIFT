@@ -1,3 +1,4 @@
+import { getCoachLanguage } from '../voice/language.ts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowRight, Loader2, ScanLine, VideoOff, Volume2, VolumeX } from 'lucide-react';
 import type { PoseLandmarker } from '@mediapipe/tasks-vision';
@@ -128,7 +129,7 @@ function CameraCapture({
   useEffect(() => {
     primeVoiceSynthesis();
     const syncVoices = () => {
-      const names = listCoachVoices('en').slice(0, 12).map((v) => v.name);
+      const names = listCoachVoices(getCoachLanguage()).slice(0, 12).map((v) => v.name);
       setAvailableVoices(names);
     };
     syncVoices();

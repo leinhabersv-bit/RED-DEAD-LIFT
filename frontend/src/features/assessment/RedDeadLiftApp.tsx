@@ -1,3 +1,4 @@
+import { CoachLanguage } from '../voice/CoachLanguage.tsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Check, ClipboardCheck, Dumbbell, Film, ScanLine } from 'lucide-react';
 import type { Movement } from '../../types/contracts.ts';
@@ -475,6 +476,7 @@ export function RedDeadLiftApp({
                     Begin camera assessment <ArrowRight size={16} aria-hidden="true" />
                   </button>
                 </div>
+                <CoachLanguage />
                 <div className="p3-poster-secondary">
                   <button type="button" className="p3-camera-link" onClick={openCameraCheck}>
                     <ScanLine size={16} aria-hidden="true" /> Camera setup only
@@ -520,6 +522,7 @@ export function RedDeadLiftApp({
             <div className="p3-screen-head"><div>
               <span className="p3-cap p3-gold">Camera field manual</span>
               <h1>Choose your setup</h1>
+              <CoachLanguage />
               <p>Select the exercise you intend to assess. This check only previews framing and tracking; do not perform repetitions yet.</p>
             </div></div>
             <div className="p3-panel p3-paper">
@@ -562,6 +565,7 @@ export function RedDeadLiftApp({
             </select>
           </label>
         )}
+        {screen === 1 && onboardingStep === 1 && !accountOpen && !cameraCheck && <CoachLanguage />}
         {screen === 1 && onboardingStep !== 1 && preferredMovement && <p className="p3-intake-target"><strong>{preferredMovement.title}</strong></p>}
         {screen === 1 && !accountOpen && !cameraCheck && (
           <OnboardingFlow
