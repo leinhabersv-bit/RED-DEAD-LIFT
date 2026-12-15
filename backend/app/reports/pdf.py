@@ -52,6 +52,7 @@ class ReportData:
     injuries_truncated: bool
     symptoms_truncated: bool
     alerts_limited: bool
+    offline_context: tuple[str, ...] = ()
 
 
 STYLES = {
@@ -433,7 +434,11 @@ def render_pdf(data: ReportData) -> bytes:
                 raise ValueError("Report exceeds the page limit.")
             page_chrome(canvas, document, data)
 
-        doc.build(overview(data) + observations(data) + symptoms(data), onFirstPage=draw_page, onLaterPages=draw_page)
+        sections = overview(data) + observations(data) + symptoms(data)
+        if data.offline_context:
+            sections.append(paragraph("Offline review context", "section"))
+            sections.extend(paragraph(line) for line in data.offline_context)
+        doc.build(sections, onFirstPage=draw_page, onLaterPages=draw_page)
         if output.tell() > MAX_BYTES:
             raise ValueError("Report exceeds the PDF size limit.")
         return output.getvalue()
