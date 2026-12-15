@@ -7,6 +7,7 @@ import squatArt from './features/assessment/art/movement-squat.webp'
 import lungeArt from './features/assessment/art/movement-lunge.webp'
 import runArt from './features/assessment/art/movement-run.webp'
 import landArt from './features/assessment/art/movement-land.webp'
+import { SessionBoundary } from './SessionBoundary'
 import './App.css'
 import './frontier.css'
 import './studio.css'
@@ -108,6 +109,7 @@ function App() {
           <nav id="main-navigation" aria-label="Main navigation" data-open={menuOpen} onClick={() => setMenuOpen(false)}>
             <a href="#movements">Movements</a>
             <a href="#how-it-works">Field guide</a>
+            <Link to="/assessment?account=1">Account</Link>
             <Link className="assessment-nav-link" to="/assessment" viewTransition onPointerEnter={warmAssessment} onFocus={warmAssessment}>Assessment hub <ArrowUpRight size={13} aria-hidden="true" /></Link>
           </nav>
           <button className="button button-outline" onClick={() => openSetup()}>
@@ -175,7 +177,7 @@ function App() {
             <ol>
               <li><strong>Screen first</strong><span>Review your symptoms, history and restrictions before testing.</span></li>
               <li><strong>Capture and inspect</strong><span>Use movement-specific camera framing and review projected joint measurements.</span><button className="guide-action" onClick={() => openSetup()}>Open setup guide <ArrowRight size={16} aria-hidden="true" /></button></li>
-              <li><strong>Review your results</strong><span>Open the replay at a key moment, check your measurements and download a report.</span></li>
+              <li><strong>Review your results</strong><span>Review projected angles and download a replay report. Camera previews are separate from saved assessments.</span></li>
             </ol>
           </div>
         </section>
@@ -217,6 +219,7 @@ function App() {
           <div className="setup-instructions">
             <p className="setup-angle">{movement.id === 'lunge' || movement.id === 'jump' ? 'Front view' : 'Side view'} · Recommended angle</p>
             <p>{movement.setup}</p>
+            <p>Video stays on this device. For replay measurements, the app sends hip, knee and ankle coordinates to the server.</p>
             <ol>
               <li>Place your device on a stable surface around hip height.</li>
               <li>Use even lighting and keep your head, feet and full movement area visible.</li>
@@ -291,7 +294,7 @@ function SiteLayout() {
   return (
     <>
       <RouteErrorBoundary key={`${pathname}${search}`}>
-        <Outlet />
+        {pathname === '/assessment' ? <SessionBoundary><Outlet /></SessionBoundary> : <Outlet />}
       </RouteErrorBoundary>
       <RouteEffects />
     </>
@@ -306,10 +309,13 @@ const router = createBrowserRouter([{
     {
       path: '/assessment',
       lazy: async () => {
-        const { RedDeadLiftApp } = await loadAssessment()
+        const [{ RedDeadLiftApp }, { AccountRoute }] = await Promise.all([loadAssessment(), import('./AccountRoute')])
         return { Component: function AssessmentRoute() {
           const navigate = useNavigate()
           const { search } = useLocation()
+          if (new URLSearchParams(search).get('account') === '1') {
+            return <AccountRoute />
+          }
           return <RedDeadLiftApp key={search} onGoHome={() => { void navigate('/', { viewTransition: true }) }} />
         } }
       },

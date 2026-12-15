@@ -1,5 +1,6 @@
 import type { AuthError, Session, SupabaseClient } from "@supabase/supabase-js";
 
+import { cancelPendingGuidance, invalidateSession } from "./sessionInvalidation.ts";
 import { getBrowserSupabase } from "./supabase.ts";
 
 type AuthPort = Pick<SupabaseClient["auth"],
@@ -54,13 +55,42 @@ export function createAuthService(auth?: AuthPort, redirectOrigin?: string) {
 
     function snapshot(session: Session | null): AuthState {
         if (!session || blocked) return anonymous;
+        if (session.user.is_anonymous) return rejected;
         const expiry = expiresAt(session);
         return expiry > Date.now() / 1000
             ? { status: "authenticated", userId: session.user.id, expiresAt: expiry }
             : anonymous;
     }
 
-    function notify(state: AuthState, event: string): void {
+    // The dashboard needs a synchronous token while mounted. Never retain one
+    // beyond the SDK subscription or rely on a background tab timer alone.
+    let active: { token: string; until: number } | undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
+    function clearActive() {
+        clearTimeout(timer);
+        active = undefined;
+    }
+
+    function checkExpiry() {
+        if (!active) return;
+        clearTimeout(timer);
+        const remaining = active.until - Date.now();
+        if (remaining > 0) {
+            timer = setTimeout(checkExpiry, Math.min(remaining, 2_147_483_647));
+            return;
+        }
+        invalidateSession("expiry");
+        notify(rejected, "SESSION_EXPIRED");
+    }
+
+    function notify(state: AuthState, event: string, session?: Session | null): void {
+        clearActive();
+        if (listeners.size && state.status === "authenticated" && session) {
+            active = { token: session.access_token, until: state.expiresAt * 1000 };
+            checkExpiry();
+            if (!active) return;
+        }
         for (const listener of listeners) listener(state, event);
     }
 
@@ -93,7 +123,7 @@ export function createAuthService(auth?: AuthPort, redirectOrigin?: string) {
             if (!data.session) return register ? { status: "confirmation-required" } : anonymous;
             blocked = false;
             const state = snapshot(data.session);
-            notify(state, "SESSION_ESTABLISHED");
+            notify(state, "SESSION_ESTABLISHED", data.session);
             return state;
         } catch {
             return unavailable;
@@ -135,6 +165,7 @@ export function createAuthService(auth?: AuthPort, redirectOrigin?: string) {
         async logout(): Promise<AuthState> {
             if (!auth) return disabled;
             blocked = true;
+            cancelPendingGuidance();
             ++revision;
             refreshInFlight = undefined;
             notify(anonymous, "LOCAL_SIGN_OUT");
@@ -153,8 +184,10 @@ export function createAuthService(auth?: AuthPort, redirectOrigin?: string) {
             }
             listeners.add(listener);
             if (!subscription) {
+                globalThis.document?.addEventListener("visibilitychange", checkExpiry);
                 subscription = auth.onAuthStateChange((event, session) => {
                     if (event === "SIGNED_OUT") {
+                        cancelPendingGuidance();
                         ++revision;
                         refreshInFlight = undefined;
                     }
@@ -162,7 +195,7 @@ export function createAuthService(auth?: AuthPort, redirectOrigin?: string) {
                         ++revision;
                         blocked = false;
                     }
-                    notify(snapshot(session), event);
+                    notify(snapshot(session), event, session);
                 }).data.subscription;
             } else {
                 void getSession().then(state => { if (listeners.has(listener)) listener(state, "INITIAL_SESSION"); });
@@ -170,6 +203,8 @@ export function createAuthService(auth?: AuthPort, redirectOrigin?: string) {
             return () => {
                 listeners.delete(listener);
                 if (listeners.size === 0) {
+                    clearActive();
+                    globalThis.document?.removeEventListener("visibilitychange", checkExpiry);
                     subscription?.unsubscribe();
                     subscription = undefined;
                 }
@@ -182,6 +217,9 @@ export function createAuthService(auth?: AuthPort, redirectOrigin?: string) {
             return session ? snapshot(session) : unavailable;
         },
         getAccessToken,
+        currentToken(): string | null {
+            return active && !blocked && Date.now() < active.until ? active.token : null;
+        },
         async requestPasswordReset(email: string, redirectTo: string): Promise<AuthResult> {
             if (!auth) return disabled;
             if (!redirectOrigin) return rejected;

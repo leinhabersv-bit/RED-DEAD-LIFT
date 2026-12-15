@@ -46,13 +46,16 @@ def _mp3(response: httpx.Response) -> bytes:
             start = (start << 7) | byte
         start += 20 if body[3] == 4 and body[5] & 0x10 else 10
 
-    header = body[start:start + 4]
-    # Inspect the first complete MPEG-2 Layer III frame at 22.05 kHz.
-    if len(header) != 4 or header[0] != 0xFF or header[1] & 0xFE != 0xF2 or header[2] & 0x0C:
+    # Require complete 32 kbps MPEG-2 Layer III frames throughout the clip.
+    if start >= len(body):
         raise InvalidProviderResponse
-    bitrate = (0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160, 0)[header[2] >> 4]
-    frame_length = 72_000 * bitrate // 22_050 + ((header[2] >> 1) & 1)
-    if not bitrate or len(body) - start < frame_length:
+    while start < len(body):
+        header = body[start:start + 4]
+        if (len(header) != 4 or header[0] != 0xFF or header[1] & 0xFE != 0xF2
+                or header[2] & 0xFC != 0x40):
+            raise InvalidProviderResponse
+        start += 72_000 * 32 // 22_050 + ((header[2] >> 1) & 1)
+    if start != len(body):
         raise InvalidProviderResponse
     return body
 
@@ -74,7 +77,8 @@ class ElevenLabsVoice:
         self._executor = executor
         self._approved = dict(approved)
         self._allow_synthesis = allow_synthesis
-        self._cache_static_audio = cache_static_audio
+        # A cached response would skip the runner's policy and consent checks.
+        self._cache_static_audio = cache_static_audio and not executor.requires_voice_revision
         self._zero_retention = zero_retention
         self._transport = transport
         self._cache: OrderedDict[str, tuple[float, bytes]] = OrderedDict()
@@ -85,6 +89,8 @@ class ElevenLabsVoice:
         """Attempt an approved cue once per opaque server-generated operation ID."""
         if (revision.gate(context) if revision else context.gate()) != "allowed" or not (line := self._approved.get(guidance_id)):
             return ProviderResult(None, ProviderObservation("unavailable", failure=ProviderFailure("unavailable")))
+        if self._executor.requires_voice_revision and revision is None:
+            return ProviderResult(None, ProviderObservation("unavailable", failure=ProviderFailure("request_rejected")))
         settings = self._settings
         state = configured_availability(settings)
         if not self._allow_synthesis or state == "disabled":
