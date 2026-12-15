@@ -1,4 +1,5 @@
 import { formReview, reviewNextStep } from './formReview.ts';
+import { measuredReview } from './measuredReview.ts';
 import type { ReplayValues } from '../../types/contracts.ts';
 import type { CompletedAssessment } from './p3Types.ts';
 import { squatObservations, validRepetitionBoundaries, type RepObservation, type KneeSide } from './repetitionEvidence.ts';
@@ -39,7 +40,7 @@ export function captureEvidenceDigest(result: CompletedAssessment) {
     capturedAt: result.frames[0]?.capturedAt ?? null,
     durationMs, sampleCount:ordered?samples.length:0,
     acceptedPct:captureQualityPercent(result.captureQuality.observed,result.captureQuality.accepted),
-    metrics,reps,cycles,phases:phases?.cycles ?? [],review:formReview(result,reps),
+    metrics,reps,cycles,phases:phases?.cycles ?? [],review:formReview(result,reps), measured:measuredReview(result),
   };
 }
 export type CaptureEvidenceDigest = ReturnType<typeof captureEvidenceDigest>;
@@ -74,6 +75,7 @@ const esc=(value:string|number)=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp
 /** Standalone printable report. No account IDs, raw joint coordinates, medical history or external resources. */
 export function printableCaptureEvidence(d:CaptureEvidenceDigest, language: 'en' | 'es' = 'en') {
   const summary = spanishReview(d);
+  const observations = d.measured.observations.map(item => '<li><strong>'+esc(item.title[language])+'</strong><p>'+esc(item.detail[language])+'</p><p>'+esc(item.action[language])+'</p>'+(item.timestampMs === undefined ? '' : '<p>'+esc((item.timestampMs/1000).toFixed(2))+' s</p>')+'</li>').join('');
   const metricRows=d.metrics.map(m=>`<tr><td>${esc(m.en)}</td><td>${esc(format(m.minimum))}–${esc(format(m.maximum))} ${esc(m.unit)}</td><td>${m.samples}</td></tr>`).join('');
   const cycleRows=d.cycles.flatMap(side=>side.reps.map((rep,index)=>`<tr><td>${side.side} · ${index+1}</td><td>${rep?esc(rep.minimum)+'°':'Unavailable'}</td><td>${rep?esc((rep.bottomMs/1000).toFixed(2))+' s':'—'}</td><td>${rep?esc((rep.durationMs/1000).toFixed(2))+' s':'—'}</td></tr>`)).join('');
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Red Dead Lift | Local evidence record</title><style>
@@ -81,6 +83,8 @@ export function printableCaptureEvidence(d:CaptureEvidenceDigest, language: 'en'
 ${d.capturedAt && Number.isFinite(Date.parse(d.capturedAt)) ? `<time datetime="${esc(d.capturedAt)}">${esc(new Date(d.capturedAt).toLocaleString())}</time>` : ''}</header>
 <p class="label"><strong>Temporary local replay.</strong> Save this report before leaving your results.</p>
 <h2>${esc(d.review.title)}</h2><p>${esc(d.review.detail)}</p>
+<h2>${language==='es'?'Observaciones medidas':'What the recording shows'}</h2>${observations?'<ol>'+observations+'</ol>':'<p>'+esc(language==='es'?'No hay observaciones fiables adicionales.':'No additional reliable observations are available.')+'</p>'}
+<p><strong>${language==='es'?'Límites:':'Limits:'}</strong> ${esc(d.measured.limitations[language])}</p>
 <h2>What to review</h2><p>${esc(reviewNextStep(d.movement))}</p>
 ${d.review.time !== undefined ? `<p>Key replay frame at ${esc((d.review.time/1000).toFixed(2))} s.</p>` : ''}
 <h2>For your next recording</h2><p>${esc(recordingTip(d))}</p>

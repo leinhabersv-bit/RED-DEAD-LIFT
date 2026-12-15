@@ -263,7 +263,9 @@ export function EvidenceReport({
   const paceNote = digest.reps ? guidedMoments.find(moment =>
     moment.phase === 'BOTTOM' && moment.severity === 'caution') : undefined;
   const reviewTitle = es ? summary.title : digest.review.title;
-  const tips = [es ? summary.detail : digest.review.detail, paceNote?.narration ?? (es ? summary.next : nextStep)];
+  const observations = digest.measured.observations;
+  const tips = observations.length ? observations.slice(0, 3).map(item => item.detail[language] + ' ' + item.action[language])
+    : [es ? summary.detail : digest.review.detail, paceNote?.narration ?? (es ? summary.next : nextStep)];
 
   function toggleSummaryAudio() {
     if (!guidanceAllowed) return;
@@ -274,7 +276,7 @@ export function EvidenceReport({
     }
     primeVoiceSynthesis();
     setVoiceMessage('');
-    const spoken = `${reviewTitle}. ${tips.join(' ')}`;
+    const spoken = `${reviewTitle}. ${tips.join(' ')} ${digest.measured.limitations[language]}`;
     setSpeakingSummary(true);
     const started = speakBrowserText(spoken, {
       lang: language,
@@ -299,11 +301,23 @@ export function EvidenceReport({
         <span className="p3-cap p3-gold">Mandy&apos;s Review · {movementName}</span>
         <h1 lang={language}>{reviewTitle}</h1>
         {!guidanceAllowed && <p role="status">{trustedHold ? 'Coaching is paused. Start a fresh safety check.' : 'Check in below to open your report and coaching.'}</p>}
-        {guidanceAllowed && <ul className="result-advice-list" lang={language} aria-label={es ? "Resumen" : "Plain-English takeaways"}>
+        {guidanceAllowed && observations.length === 0 && <ul className="result-advice-list" lang={language} aria-label={es ? "Resumen" : "Plain-English takeaways"}>
           {tips.map((tip, idx) => (
             <li key={idx}>{tip}</li>
           ))}
         </ul>}
+        {guidanceAllowed && <section lang={language} aria-label={es ? 'Observaciones medidas' : 'Measured observations'}>
+          <h2>{es ? 'Lo que muestra tu grabación' : 'What your recording shows'}</h2>
+          {observations.length ? <ol className="result-advice-list">
+            {observations.map(item => <li key={item.id}>
+              <strong>{item.title[language]}</strong><p>{item.detail[language]}</p><p>{item.action[language]}</p>
+              {item.timestampMs !== undefined && nearestFrameIndex(frames,item.timestampMs) !== null && <button type="button" className="p3-btn" onClick={() => jumpToTimestamp(item.timestampMs!)}>
+                <Film size={15} aria-hidden="true" /> {es?'Ver momento':'Review this moment'} · {(item.timestampMs/1000).toFixed(2)}s
+              </button>}
+            </li>)}
+          </ol> : <p>{es ? 'No hay observaciones fiables adicionales.' : 'No additional reliable observations are available.'}</p>}
+          <p className="p4-note"><strong>{es?'Límites:':'What we cannot assess:'}</strong> {digest.measured.limitations[language]}</p>
+        </section>}
         {guidanceAllowed && <div className="result-first-actions">
           <button type="button" className="p3-btn primary" onClick={toggleSummaryAudio} disabled={!guidanceAllowed}>
             {speakingSummary ? <Square size={15} aria-hidden="true" /> : <Volume2 size={15} aria-hidden="true" />}
