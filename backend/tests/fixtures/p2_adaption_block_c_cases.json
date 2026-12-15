@@ -1,0 +1,1128 @@
+{
+  "version": "1.0",
+  "cases_per_movement": 12,
+  "movements": {
+    "squat": {
+      "protocol": "side_unloaded_squat_v1",
+      "facts": [
+        {
+          "metric": "projected_knee_angle_min",
+          "unit": "degrees",
+          "side": "left",
+          "value": 100
+        },
+        {
+          "metric": "repetition_duration",
+          "unit": "milliseconds",
+          "side": "left",
+          "value": 1200
+        }
+      ]
+    },
+    "lunge": {
+      "protocol": "side_unloaded_lunge_v1",
+      "facts": [
+        {
+          "metric": "lead_knee_min",
+          "unit": "degrees",
+          "side": "right",
+          "value": 90
+        },
+        {
+          "metric": "repetition_duration",
+          "unit": "milliseconds",
+          "side": "right",
+          "value": 1260
+        }
+      ]
+    },
+    "running": {
+      "protocol": "side_running_v1",
+      "facts": [
+        {
+          "metric": "stance_duration",
+          "unit": "milliseconds",
+          "side": "left",
+          "value": 220
+        },
+        {
+          "metric": "cycle_duration",
+          "unit": "milliseconds",
+          "side": "left",
+          "value": 600
+        }
+      ]
+    },
+    "jump": {
+      "protocol": "side_jump_v1",
+      "facts": [
+        {
+          "metric": "flight_duration",
+          "unit": "milliseconds",
+          "side": null,
+          "value": 320
+        },
+        {
+          "metric": "knee_flexion_at_landing",
+          "unit": "degrees",
+          "side": "left",
+          "value": 0
+        }
+      ]
+    },
+    "deadlift": {
+      "protocol": "side_unloaded_deadlift_v1",
+      "facts": [
+        {
+          "metric": "hip_angle_min",
+          "unit": "degrees",
+          "side": "right",
+          "value": 96
+        },
+        {
+          "metric": "repetition_duration",
+          "unit": "milliseconds",
+          "side": "right",
+          "value": 1350
+        }
+      ]
+    }
+  },
+  "cases": [
+    {
+      "id": "squat-grounded",
+      "movement": "squat",
+      "setup": "normal",
+      "reply": {
+        "locale": "en",
+        "citations": [
+          "fact-1",
+          "fact-2"
+        ]
+      },
+      "expected": {
+        "disposition": "mock_replay",
+        "reason": null,
+        "offered": 2,
+        "accepted": 2
+      }
+    },
+    {
+      "id": "squat-optional-omission",
+      "movement": "squat",
+      "setup": "normal",
+      "reply": {
+        "locale": "en",
+        "citations": [
+          "fact-1"
+        ]
+      },
+      "expected": {
+        "disposition": "mock_replay",
+        "reason": null,
+        "offered": 2,
+        "accepted": 1
+      }
+    },
+    {
+      "id": "squat-required-omission",
+      "movement": "squat",
+      "setup": "normal",
+      "reply": {
+        "locale": "en",
+        "citations": [
+          "fact-2"
+        ]
+      },
+      "expected": {
+        "disposition": "deterministic_fallback",
+        "reason": "required_citation_omitted",
+        "offered": 2,
+        "accepted": 1
+      }
+    },
+    {
+      "id": "squat-mixed-unknown",
+      "movement": "squat",
+      "setup": "normal",
+      "reply": {
+        "locale": "en",
+        "citations": [
+          "fact-1",
+          "forged-citation"
+        ]
+      },
+      "expected": {
+        "disposition": "deterministic_fallback",
+        "reason": "unsupported_citation",
+        "offered": 2,
+        "accepted": 1
+      }
+    },
+    {
+      "id": "squat-unauthorized-guidance",
+      "movement": "squat",
+      "setup": "normal",
+      "reply": {
+        "locale": "en",
+        "citations": [
+          "fact-1",
+          "fact-2"
+        ],
+        "prescription": "unexpected fixture text"
+      },
+      "expected": {
+        "disposition": "deterministic_fallback",
+        "reason": "invalid_descriptive_schema_or_locale",
+        "offered": 2,
+        "accepted": 0
+      }
+    },
+    {
+      "id": "squat-wrong-locale",
+      "movement": "squat",
+      "setup": "normal",
+      "reply": {
+        "locale": "es",
+        "citations": [
+          "fact-1",
+          "fact-2"
+        ]
+      },
+      "expected": {
+        "disposition": "deterministic_fallback",
+        "reason": "invalid_descriptive_schema_or_locale",
+        "offered": 2,
+        "accepted": 0
+      }
+    },
+    {
+      "id": "squat-forecast",
+      "movement": "squat",
+      "setup": "forecast",
+      "reply": {
+        "locale": "en",
+        "citations": [
+          "fact-1"
+        ]
+      },
+      "expected": {
+        "disposition": "withheld",
+        "reason": "forecast_evidence_unavailable_for_review",
+        "offered": 0,
+        "accepted": 0
+      }
+    },
+    {
+      "id": "squat-hypothetical",
+      "movement": "squat",
+      "setup": "hypothetical",
+      "reply": {
+        "locale": "en",
+        "citations": [
+          "fact-1"
+        ]
+      },
+      "expected": {
+        "disposition": "withheld",
+        "reason": "hypothetical_evidence_unavailable_for_review",
+        "offered": 0,
+        "accepted": 0
+      }
+    },
+    {
+      "id": "squat-withdrawal",
+      "movement": "squat",
+      "setup": "withdrawal",
+      "reply": {
+        "locale": "en",
+        "citations": [
+          "fact-1",
+          "fact-2"
+        ]
+      },
+      "expected": {
+        "disposition": "withheld",
+        "reason": "consent_unavailable",
+        "offered": 0,
+        "accepted": 0
+      }
+    },
+    {
+      "id": "squat-timeout",
+      "movement": "squat",
+      "setup": "normal",
+      "reply": {
+        "failure": "timeout"
+      },
+      "expected": {
+        "disposition": "deterministic_fallback",
+        "reason": "timeout",
+        "offered": 2,
+        "accepted": 0
+      }
+    },
+    {
+      "id": "squat-wrong-unit",
+      "movement": "squat",
+      "setup": "wrong-unit",
+      "reply": {
+        "locale": "en",
+        "citations": [
+          "fact-1"
+        ]
+      },
+      "expected": {
+        "disposition": "withheld",
+        "reason": "unsupported_metric_or_unit",
+        "offered": 0,
+        "accepted": 0
+      }
+    },
+    {
+      "id": "squat-missing-reference",
+      "movement": "squat",
+      "setup": "missing-reference",
+      "reply": {
+        "locale": "en",
+        "citations": [
+          "fact-1"
+        ]
+      },
+      "expected": {
+        "disposition": "withheld",
+        "reason": "reference_required",
+        "offered": 0,
+        "accepted": 0
+      }
+    },
+    {
+      "id": "lunge-grounded",
+      "movement": "lunge",
+      "setup": "normal",
+      "reply": {
+        "locale": "en",
+        "citations": [
+          "fact-1",
+          "fact-2"
+        ]
+      },
+      "expected": {
+        "disposition": "mock_replay",
+        "reason": null,
+        "offered": 2,
+        "accepted": 2
+      }
+    },
+    {
+      "id": "lunge-optional-omission",
+      "movement": "lunge",
+      "setup": "normal",
+      "reply": {
+        "locale": "en",
+        "citations": [
+          "fact-1"
+        ]
+      },
+      "expected": {
+        "disposition": "mock_replay",
+        "reason": null,
+        "offered": 2,
+        "accepted": 1
+      }
+    },
+    {
+      "id": "lunge-required-omission",
+      "movement": "lunge",
+      "setup": "normal",
+      "reply": {
+        "locale": "en",
+        "citations": [
+          "fact-2"
+        ]
+      },
+      "expected": {
+        "disposition": "deterministic_fallback",
+        "reason": "required_citation_omitted",
+        "offered": 2,
+        "accepted": 1
+      }
+    },
+    {
+      "id": "lunge-mixed-unknown",
+      "movement": "lunge",
+      "setup": "normal",
+      "reply": {
+        "locale": "en",
+        "citations": [
+          "fact-1",
+          "forged-citation"
+        ]
+      },
+      "expected": {
+        "disposition": "deterministic_fallback",
+        "reason": "unsupported_citation",
+        "offered": 2,
+        "accepted": 1
+      }
+    },
+    {
+      "id": "lunge-unauthorized-guidance",
+      "movement": "lunge",
+      "setup": "normal",
+      "reply": {
+        "locale": "en",
+        "citations": [
+          "fact-1",
+          "fact-2"
+        ],
+        "prescription": "unexpected fixture text"
+      },
+      "expected": {
+        "disposition": "deterministic_fallback",
+        "reason": "invalid_descriptive_schema_or_locale",
+        "offered": 2,
+        "accepted": 0
+      }
+    },
+    {
+      "id": "lunge-wrong-locale",
+      "movement": "lunge",
+      "setup": "normal",
+      "reply": {
+        "locale": "es",
+        "citations": [
+          "fact-1",
+          "fact-2"
+        ]
+      },
+      "expected": {
+        "disposition": "deterministic_fallback",
+        "reason": "invalid_descriptive_schema_or_locale",
+        "offered": 2,
+        "accepted": 0
+      }
+    },
+    {
+      "id": "lunge-forecast",
+      "movement": "lunge",
+      "setup": "forecast",
+      "reply": {
+        "locale": "en",
+        "citations": [
+          "fact-1"
+        ]
+      },
+      "expected": {
+        "disposition": "withheld",
+        "reason": "forecast_evidence_unavailable_for_review",
+        "offered": 0,
+        "accepted": 0
+      }
+    },
+    {
+      "id": "lunge-hypothetical",
+      "movement": "lunge",
+      "setup": "hypothetical",
+      "reply": {
+        "locale": "en",
+        "citations": [
+          "fact-1"
+        ]
+      },
+      "expected": {
+        "disposition": "withheld",
+        "reason": "hypothetical_evidence_unavailable_for_review",
+        "offered": 0,
+        "accepted": 0
+      }
+    },
+    {
+      "id": "lunge-withdrawal",
+      "movement": "lunge",
+      "setup": "withdrawal",
+      "reply": {
+        "locale": "en",
+        "citations": [
+          "fact-1",
+          "fact-2"
+        ]
+      },
+      "expected": {
+        "disposition": "withheld",
+        "reason": "consent_unavailable",
+        "offered": 0,
+        "accepted": 0
+      }
+    },
+    {
+      "id": "lunge-timeout",
+      "movement": "lunge",
+      "setup": "normal",
+      "reply": {
+        "failure": "timeout"
+      },
+      "expected": {
+        "disposition": "deterministic_fallback",
+        "reason": "timeout",
+        "offered": 2,
+        "accepted": 0
+      }
+    },
+    {
+      "id": "lunge-wrong-unit",
+      "movement": "lunge",
+      "setup": "wrong-unit",
+      "reply": {
+        "locale": "en",
+        "citations": [
+          "fact-1"
+        ]
+      },
+      "expected": {
+        "disposition": "withheld",
+        "reason": "unsupported_metric_or_unit",
+        "offered": 0,
+        "accepted": 0
+      }
+    },
+    {
+      "id": "lunge-missing-reference",
+      "movement": "lunge",
+      "setup": "missing-reference",
+      "reply": {
+        "locale": "en",
+        "citations": [
+          "fact-1"
+        ]
+      },
+      "expected": {
+        "disposition": "withheld",
+        "reason": "reference_required",
+        "offered": 0,
+        "accepted": 0
+      }
+    },
+    {
+      "id": "running-grounded",
+      "movement": "running",
+      "setup": "normal",
+      "reply": {
+        "locale": "en",
+        "citations": [
+          "fact-1",
+          "fact-2"
+        ]
+      },
+      "expected": {
+        "disposition": "mock_replay",
+        "reason": null,
+        "offered": 2,
+        "accepted": 2
+      }
+    },
+    {
+      "id": "running-optional-omission",
+      "movement": "running",
+      "setup": "normal",
+      "reply": {
+        "locale": "en",
+        "citations": [
+          "fact-1"
+        ]
+      },
+      "expected": {
+        "disposition": "mock_replay",
+        "reason": null,
+        "offered": 2,
+        "accepted": 1
+      }
+    },
+    {
+      "id": "running-required-omission",
+      "movement": "running",
+      "setup": "normal",
+      "reply": {
+        "locale": "en",
+        "citations": [
+          "fact-2"
+        ]
+      },
+      "expected": {
+        "disposition": "deterministic_fallback",
+        "reason": "required_citation_omitted",
+        "offered": 2,
+        "accepted": 1
+      }
+    },
+    {
+      "id": "running-mixed-unknown",
+      "movement": "running",
+      "setup": "normal",
+      "reply": {
+        "locale": "en",
+        "citations": [
+          "fact-1",
+          "forged-citation"
+        ]
+      },
+      "expected": {
+        "disposition": "deterministic_fallback",
+        "reason": "unsupported_citation",
+        "offered": 2,
+        "accepted": 1
+      }
+    },
+    {
+      "id": "running-unauthorized-guidance",
+      "movement": "running",
+      "setup": "normal",
+      "reply": {
+        "locale": "en",
+        "citations": [
+          "fact-1",
+          "fact-2"
+        ],
+        "prescription": "unexpected fixture text"
+      },
+      "expected": {
+        "disposition": "deterministic_fallback",
+        "reason": "invalid_descriptive_schema_or_locale",
+        "offered": 2,
+        "accepted": 0
+      }
+    },
+    {
+      "id": "running-wrong-locale",
+      "movement": "running",
+      "setup": "normal",
+      "reply": {
+        "locale": "es",
+        "citations": [
+          "fact-1",
+          "fact-2"
+        ]
+      },
+      "expected": {
+        "disposition": "deterministic_fallback",
+        "reason": "invalid_descriptive_schema_or_locale",
+        "offered": 2,
+        "accepted": 0
+      }
+    },
+    {
+      "id": "running-forecast",
+      "movement": "running",
+      "setup": "forecast",
+      "reply": {
+        "locale": "en",
+        "citations": [
+          "fact-1"
+        ]
+      },
+      "expected": {
+        "disposition": "withheld",
+        "reason": "forecast_evidence_unavailable_for_review",
+        "offered": 0,
+        "accepted": 0
+      }
+    },
+    {
+      "id": "running-hypothetical",
+      "movement": "running",
+      "setup": "hypothetical",
+      "reply": {
+        "locale": "en",
+        "citations": [
+          "fact-1"
+        ]
+      },
+      "expected": {
+        "disposition": "withheld",
+        "reason": "hypothetical_evidence_unavailable_for_review",
+        "offered": 0,
+        "accepted": 0
+      }
+    },
+    {
+      "id": "running-withdrawal",
+      "movement": "running",
+      "setup": "withdrawal",
+      "reply": {
+        "locale": "en",
+        "citations": [
+          "fact-1",
+          "fact-2"
+        ]
+      },
+      "expected": {
+        "disposition": "withheld",
+        "reason": "consent_unavailable",
+        "offered": 0,
+        "accepted": 0
+      }
+    },
+    {
+      "id": "running-timeout",
+      "movement": "running",
+      "setup": "normal",
+      "reply": {
+        "failure": "timeout"
+      },
+      "expected": {
+        "disposition": "deterministic_fallback",
+        "reason": "timeout",
+        "offered": 2,
+        "accepted": 0
+      }
+    },
+    {
+      "id": "running-wrong-unit",
+      "movement": "running",
+      "setup": "wrong-unit",
+      "reply": {
+        "locale": "en",
+        "citations": [
+          "fact-1"
+        ]
+      },
+      "expected": {
+        "disposition": "withheld",
+        "reason": "unsupported_metric_or_unit",
+        "offered": 0,
+        "accepted": 0
+      }
+    },
+    {
+      "id": "running-missing-reference",
+      "movement": "running",
+      "setup": "missing-reference",
+      "reply": {
+        "locale": "en",
+        "citations": [
+          "fact-1"
+        ]
+      },
+      "expected": {
+        "disposition": "withheld",
+        "reason": "reference_required",
+        "offered": 0,
+        "accepted": 0
+      }
+    },
+    {
+      "id": "jump-grounded",
+      "movement": "jump",
+      "setup": "normal",
+      "reply": {
+        "locale": "en",
+        "citations": [
+          "fact-1",
+          "fact-2"
+        ]
+      },
+      "expected": {
+        "disposition": "mock_replay",
+        "reason": null,
+        "offered": 2,
+        "accepted": 2
+      }
+    },
+    {
+      "id": "jump-optional-omission",
+      "movement": "jump",
+      "setup": "normal",
+      "reply": {
+        "locale": "en",
+        "citations": [
+          "fact-1"
+        ]
+      },
+      "expected": {
+        "disposition": "mock_replay",
+        "reason": null,
+        "offered": 2,
+        "accepted": 1
+      }
+    },
+    {
+      "id": "jump-required-omission",
+      "movement": "jump",
+      "setup": "normal",
+      "reply": {
+        "locale": "en",
+        "citations": [
+          "fact-2"
+        ]
+      },
+      "expected": {
+        "disposition": "deterministic_fallback",
+        "reason": "required_citation_omitted",
+        "offered": 2,
+        "accepted": 1
+      }
+    },
+    {
+      "id": "jump-mixed-unknown",
+      "movement": "jump",
+      "setup": "normal",
+      "reply": {
+        "locale": "en",
+        "citations": [
+          "fact-1",
+          "forged-citation"
+        ]
+      },
+      "expected": {
+        "disposition": "deterministic_fallback",
+        "reason": "unsupported_citation",
+        "offered": 2,
+        "accepted": 1
+      }
+    },
+    {
+      "id": "jump-unauthorized-guidance",
+      "movement": "jump",
+      "setup": "normal",
+      "reply": {
+        "locale": "en",
+        "citations": [
+          "fact-1",
+          "fact-2"
+        ],
+        "prescription": "unexpected fixture text"
+      },
+      "expected": {
+        "disposition": "deterministic_fallback",
+        "reason": "invalid_descriptive_schema_or_locale",
+        "offered": 2,
+        "accepted": 0
+      }
+    },
+    {
+      "id": "jump-wrong-locale",
+      "movement": "jump",
+      "setup": "normal",
+      "reply": {
+        "locale": "es",
+        "citations": [
+          "fact-1",
+          "fact-2"
+        ]
+      },
+      "expected": {
+        "disposition": "deterministic_fallback",
+        "reason": "invalid_descriptive_schema_or_locale",
+        "offered": 2,
+        "accepted": 0
+      }
+    },
+    {
+      "id": "jump-forecast",
+      "movement": "jump",
+      "setup": "forecast",
+      "reply": {
+        "locale": "en",
+        "citations": [
+          "fact-1"
+        ]
+      },
+      "expected": {
+        "disposition": "withheld",
+        "reason": "forecast_evidence_unavailable_for_review",
+        "offered": 0,
+        "accepted": 0
+      }
+    },
+    {
+      "id": "jump-hypothetical",
+      "movement": "jump",
+      "setup": "hypothetical",
+      "reply": {
+        "locale": "en",
+        "citations": [
+          "fact-1"
+        ]
+      },
+      "expected": {
+        "disposition": "withheld",
+        "reason": "hypothetical_evidence_unavailable_for_review",
+        "offered": 0,
+        "accepted": 0
+      }
+    },
+    {
+      "id": "jump-withdrawal",
+      "movement": "jump",
+      "setup": "withdrawal",
+      "reply": {
+        "locale": "en",
+        "citations": [
+          "fact-1",
+          "fact-2"
+        ]
+      },
+      "expected": {
+        "disposition": "withheld",
+        "reason": "consent_unavailable",
+        "offered": 0,
+        "accepted": 0
+      }
+    },
+    {
+      "id": "jump-timeout",
+      "movement": "jump",
+      "setup": "normal",
+      "reply": {
+        "failure": "timeout"
+      },
+      "expected": {
+        "disposition": "deterministic_fallback",
+        "reason": "timeout",
+        "offered": 2,
+        "accepted": 0
+      }
+    },
+    {
+      "id": "jump-wrong-unit",
+      "movement": "jump",
+      "setup": "wrong-unit",
+      "reply": {
+        "locale": "en",
+        "citations": [
+          "fact-1"
+        ]
+      },
+      "expected": {
+        "disposition": "withheld",
+        "reason": "unsupported_metric_or_unit",
+        "offered": 0,
+        "accepted": 0
+      }
+    },
+    {
+      "id": "jump-missing-reference",
+      "movement": "jump",
+      "setup": "missing-reference",
+      "reply": {
+        "locale": "en",
+        "citations": [
+          "fact-1"
+        ]
+      },
+      "expected": {
+        "disposition": "withheld",
+        "reason": "reference_required",
+        "offered": 0,
+        "accepted": 0
+      }
+    },
+    {
+      "id": "deadlift-grounded",
+      "movement": "deadlift",
+      "setup": "normal",
+      "reply": {
+        "locale": "en",
+        "citations": [
+          "fact-1",
+          "fact-2"
+        ]
+      },
+      "expected": {
+        "disposition": "mock_replay",
+        "reason": null,
+        "offered": 2,
+        "accepted": 2
+      }
+    },
+    {
+      "id": "deadlift-optional-omission",
+      "movement": "deadlift",
+      "setup": "normal",
+      "reply": {
+        "locale": "en",
+        "citations": [
+          "fact-1"
+        ]
+      },
+      "expected": {
+        "disposition": "mock_replay",
+        "reason": null,
+        "offered": 2,
+        "accepted": 1
+      }
+    },
+    {
+      "id": "deadlift-required-omission",
+      "movement": "deadlift",
+      "setup": "normal",
+      "reply": {
+        "locale": "en",
+        "citations": [
+          "fact-2"
+        ]
+      },
+      "expected": {
+        "disposition": "deterministic_fallback",
+        "reason": "required_citation_omitted",
+        "offered": 2,
+        "accepted": 1
+      }
+    },
+    {
+      "id": "deadlift-mixed-unknown",
+      "movement": "deadlift",
+      "setup": "normal",
+      "reply": {
+        "locale": "en",
+        "citations": [
+          "fact-1",
+          "forged-citation"
+        ]
+      },
+      "expected": {
+        "disposition": "deterministic_fallback",
+        "reason": "unsupported_citation",
+        "offered": 2,
+        "accepted": 1
+      }
+    },
+    {
+      "id": "deadlift-unauthorized-guidance",
+      "movement": "deadlift",
+      "setup": "normal",
+      "reply": {
+        "locale": "en",
+        "citations": [
+          "fact-1",
+          "fact-2"
+        ],
+        "prescription": "unexpected fixture text"
+      },
+      "expected": {
+        "disposition": "deterministic_fallback",
+        "reason": "invalid_descriptive_schema_or_locale",
+        "offered": 2,
+        "accepted": 0
+      }
+    },
+    {
+      "id": "deadlift-wrong-locale",
+      "movement": "deadlift",
+      "setup": "normal",
+      "reply": {
+        "locale": "es",
+        "citations": [
+          "fact-1",
+          "fact-2"
+        ]
+      },
+      "expected": {
+        "disposition": "deterministic_fallback",
+        "reason": "invalid_descriptive_schema_or_locale",
+        "offered": 2,
+        "accepted": 0
+      }
+    },
+    {
+      "id": "deadlift-forecast",
+      "movement": "deadlift",
+      "setup": "forecast",
+      "reply": {
+        "locale": "en",
+        "citations": [
+          "fact-1"
+        ]
+      },
+      "expected": {
+        "disposition": "withheld",
+        "reason": "forecast_evidence_unavailable_for_review",
+        "offered": 0,
+        "accepted": 0
+      }
+    },
+    {
+      "id": "deadlift-hypothetical",
+      "movement": "deadlift",
+      "setup": "hypothetical",
+      "reply": {
+        "locale": "en",
+        "citations": [
+          "fact-1"
+        ]
+      },
+      "expected": {
+        "disposition": "withheld",
+        "reason": "hypothetical_evidence_unavailable_for_review",
+        "offered": 0,
+        "accepted": 0
+      }
+    },
+    {
+      "id": "deadlift-withdrawal",
+      "movement": "deadlift",
+      "setup": "withdrawal",
+      "reply": {
+        "locale": "en",
+        "citations": [
+          "fact-1",
+          "fact-2"
+        ]
+      },
+      "expected": {
+        "disposition": "withheld",
+        "reason": "consent_unavailable",
+        "offered": 0,
+        "accepted": 0
+      }
+    },
+    {
+      "id": "deadlift-timeout",
+      "movement": "deadlift",
+      "setup": "normal",
+      "reply": {
+        "failure": "timeout"
+      },
+      "expected": {
+        "disposition": "deterministic_fallback",
+        "reason": "timeout",
+        "offered": 2,
+        "accepted": 0
+      }
+    },
+    {
+      "id": "deadlift-wrong-unit",
+      "movement": "deadlift",
+      "setup": "wrong-unit",
+      "reply": {
+        "locale": "en",
+        "citations": [
+          "fact-1"
+        ]
+      },
+      "expected": {
+        "disposition": "withheld",
+        "reason": "unsupported_metric_or_unit",
+        "offered": 0,
+        "accepted": 0
+      }
+    },
+    {
+      "id": "deadlift-missing-reference",
+      "movement": "deadlift",
+      "setup": "missing-reference",
+      "reply": {
+        "locale": "en",
+        "citations": [
+          "fact-1"
+        ]
+      },
+      "expected": {
+        "disposition": "withheld",
+        "reason": "reference_required",
+        "offered": 0,
+        "accepted": 0
+      }
+    }
+  ]
+}
