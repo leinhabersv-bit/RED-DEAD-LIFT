@@ -4,7 +4,9 @@ from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 import json
 from pathlib import Path
+import asyncio
 import socket
+from threading import local
 from uuid import UUID, uuid4
 
 import pytest
@@ -29,10 +31,80 @@ CORPUS = json.loads((Path(__file__).parent / "fixtures/p2_adaption_block_c_cases
 
 @pytest.fixture(autouse=True)
 def no_network(monkeypatch):
+    original_connect = socket.socket.connect
+    original_listen = socket.socket.listen
+    original_socketpair = socket.socketpair
+    state = local()
+
+    def listen(sock, *args, **kwargs):
+        result = original_listen(sock, *args, **kwargs)
+        if getattr(state, "creating_pair", False) and sock.family == socket.AF_INET:
+            endpoint = sock.getsockname()
+            if endpoint[0] == "127.0.0.1":
+                state.endpoint = endpoint
+        return result
+
+    def block_connection(sock, address):
+        # Windows asyncio's socketpair fallback opens a fresh, ephemeral IPv4
+        # listener. Permit exactly one handshake to that listener in this thread.
+        if (
+            getattr(state, "creating_pair", False)
+            and sock.family == socket.AF_INET
+            and address == getattr(state, "endpoint", None)
+        ):
+            state.endpoint = None
+            return original_connect(sock, address)
+        pytest.fail("Offline acceptance unexpectedly opened a socket")
+
+    def socketpair(*args, **kwargs):
+        state.creating_pair = True
+        state.endpoint = None
+        try:
+            return original_socketpair(*args, **kwargs)
+        finally:
+            state.creating_pair = False
+            state.endpoint = None
+
     def unexpected(*args, **kwargs):
         pytest.fail("Offline acceptance unexpectedly opened a socket")
-    monkeypatch.setattr(socket.socket, "connect", unexpected)
+
+    monkeypatch.setattr(socket, "socketpair", socketpair)
+    monkeypatch.setattr(socket.socket, "listen", listen)
+    monkeypatch.setattr(socket.socket, "connect", block_connection)
+    monkeypatch.setattr(socket.socket, "connect_ex", unexpected)
     monkeypatch.setattr(socket, "create_connection", unexpected)
+
+
+def test_network_guard_allows_asyncio_wakeup():
+    loop = asyncio.new_event_loop()
+    try:
+        called = []
+        loop.call_soon_threadsafe(called.append, "awake")
+        loop.run_until_complete(asyncio.sleep(0))
+        assert called == ["awake"]
+    finally:
+        loop.close()
+
+
+@pytest.mark.parametrize(("family", "address"), [
+    (socket.AF_INET, ("127.0.0.1", 443)),
+    (socket.AF_INET, ("127.0.0.2", 443)),
+    (socket.AF_INET, ("192.0.2.1", 443)),
+    (socket.AF_INET6, ("::1", 443)),
+    (socket.AF_INET6, ("2001:db8::1", 443)),
+    (socket.AF_INET, ("api.adaption.ai", 443)),
+    (socket.AF_INET, ("api.elevenlabs.io", 443)),
+])
+@pytest.mark.parametrize("method", ["connect", "connect_ex"])
+def test_network_guard_rejects_direct_socket_calls(family, address, method):
+    with socket.socket(family) as client:
+        with pytest.raises(pytest.fail.Exception, match="unexpectedly opened"):
+            getattr(client, method)(address)
+
+
+def test_network_guard_rejects_http_style_connection():
+    with pytest.raises(pytest.fail.Exception, match="unexpectedly opened"):
+        socket.create_connection(("api.elevenlabs.io", 443))
 
 
 def fixture_case(case):
