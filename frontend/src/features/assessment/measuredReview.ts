@@ -106,14 +106,14 @@ export function measuredReview(result: CompletedAssessment): {observations: Revi
       const range = shallowest.bottom.value-deepest.bottom.value;
       observations.unshift({
         id:'squat-comparison',title:words('Depth across repetitions','Profundidad entre repeticiones'),
-        detail:words('Rep '+deepest.number+' reached '+fmt(deepest.bottom.value)+'°; rep '+shallowest.number+' reached '+fmt(shallowest.bottom.value)+'°. Difference: '+fmt(range)+'° on the same tracked knee.',
+        detail:range===0 ? words('All '+complete.length+' measured repetitions reached '+fmt(deepest.bottom.value)+'° on the same tracked knee. Difference: 0°.','Las '+complete.length+' repeticiones medidas alcanzaron '+fmt(deepest.bottom.value)+'° en la misma rodilla. Diferencia: 0°.') : words('Rep '+deepest.number+' reached '+fmt(deepest.bottom.value)+'°; rep '+shallowest.number+' reached '+fmt(shallowest.bottom.value)+'°. Difference: '+fmt(range)+'° on the same tracked knee.',
           'Repetición '+deepest.number+': '+fmt(deepest.bottom.value)+'°; repetición '+shallowest.number+': '+fmt(shallowest.bottom.value)+'°. Diferencia: '+fmt(range)+'° en la misma rodilla.'),
         action:words('Compare these repetitions in replay. Look for a repeatable, comfortable movement; do not force extra depth.', 'Compara estas repeticiones. Busca un movimiento cómodo y repetible; no fuerces la profundidad.'),
         timestampMs:shallowest.bottom.time,
       });
       const fastest=complete.reduce((a,b)=>b.duration<a.duration?b:a), slowest=complete.reduce((a,b)=>b.duration>a.duration?b:a);
       observations.splice(1,0,{id:'squat-pace',title:words('Timing across repetitions','Tiempo entre repeticiones'),
-        detail:words('Rep '+fastest.number+' took '+seconds(fastest.duration)+' s; rep '+slowest.number+' took '+seconds(slowest.duration)+' s. Difference: '+seconds(slowest.duration-fastest.duration)+' s.',
+        detail:fastest.duration===slowest.duration ? words('All '+complete.length+' measured repetitions took '+seconds(fastest.duration)+' s. Difference: 0.00 s.','Las '+complete.length+' repeticiones medidas duraron '+seconds(fastest.duration)+' s. Diferencia: 0.00 s.') : words('Rep '+fastest.number+' took '+seconds(fastest.duration)+' s; rep '+slowest.number+' took '+seconds(slowest.duration)+' s. Difference: '+seconds(slowest.duration-fastest.duration)+' s.',
           'Repetición '+fastest.number+': '+seconds(fastest.duration)+' s; repetición '+slowest.number+': '+seconds(slowest.duration)+' s. Diferencia: '+seconds(slowest.duration-fastest.duration)+' s.'),
         action:words('Compare your lowering and standing phases; there is no prescribed tempo from this measurement.','Compara las fases de bajada y subida; esta medición no prescribe un ritmo.'),timestampMs:slowest.bottom.time});
     }

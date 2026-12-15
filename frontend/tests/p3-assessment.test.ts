@@ -1084,7 +1084,7 @@ test('measured report compares actual locked-side squat cycles and anchors to ev
   assert.match(html,/Difference: 10°/);
   assert.match(printableCaptureEvidence(captureEvidenceDigest(result),'es'),/Diferencia: 10°/);
   assert.equal(measuredReview({...result,captureQuality:{accepted:5,observed:23}}).observations.length,0);
-  const broken={...measurements,samples:measurements.samples.map((s,i)=>i===6?{...s,values:{...s.values,left_knee_degrees:null,knee_angle:null}}:s)};
+  const broken={...measurements,samples:measurements.samples.map((s,i)=>i===5?{...s,values:{...s.values,left_knee_degrees:null,knee_angle:null}}:s)};
   const partial=measuredReview({...result,measurements:broken});
   assert.equal(partial.observations.length,1);
   assert.equal(partial.observations[0].id,'squat-rep-2');
