@@ -100,23 +100,42 @@ $defs:
     properties:
       status: {const: healthy}
       service: {const: safemove-api}
+  IntegrationState:
+    type: string
+    enum: [pending, unconfigured, configured, mock, available, degraded]
+  RuntimeProvider:
+    type: object
+    additionalProperties: false
+    required: [provider, state, reason]
+    properties:
+      provider: {type: string, enum: [adaption_ai, elevenlabs]}
+      state: {$ref: '#/$defs/IntegrationState'}
+      reason: {anyOf: [{$ref: '#/$defs/Text'}, {type: "null"}]}
+  RuntimeProviders:
+    type: object
+    additionalProperties: false
+    required: [adaption_ai, elevenlabs]
+    properties:
+      adaption_ai: {$ref: '#/$defs/RuntimeProvider'}
+      elevenlabs: {$ref: '#/$defs/RuntimeProvider'}
   LegacyIntegrations:
     type: object
     additionalProperties: false
     required: [adaption_ai, elevenlabs, supabase]
     properties:
-      adaption_ai: {const: pending}
-      elevenlabs: {const: pending}
-      supabase: {const: pending}
+      adaption_ai: {$ref: '#/$defs/IntegrationState'}
+      elevenlabs: {$ref: '#/$defs/IntegrationState'}
+      supabase: {type: string, enum: [pending, unconfigured, configured]}
   InfoResponse:
     type: object
     additionalProperties: false
-    required: [name, tagline, movements, integrations]
+    required: [name, tagline, movements, integrations, provider_status]
     properties:
       name: {$ref: '#/$defs/Text'}
       tagline: {$ref: '#/$defs/Text'}
       movements: {type: array, items: {$ref: '#/$defs/LegacyMovement'}}
       integrations: {$ref: '#/$defs/LegacyIntegrations'}
+      provider_status: {$ref: '#/$defs/RuntimeProviders'}
   ErrorDetail:
     type: object
     additionalProperties: false

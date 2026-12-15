@@ -37,7 +37,7 @@ would expose private data. Use `403` for a known, disallowed operation.
 | --- | --- | --- |
 | `GET /` | — | 200 `RootResponse`, implemented and public |
 | `GET /health` | — | 200 `HealthResponse`, implemented and public |
-| `GET /api/info` | — | 200 `InfoResponse`, implemented and public |
+| `GET /api/info` | — | 200 `InfoResponse`, public. Includes integration states and provider_status with a nullable reason. Configuration alone does not establish live provider access. |
 | `POST /api/replay/review` | `ReplayReviewRequest` | 200 `ReplayReview`, implemented and public |
 | `POST /api/replay/measure` | `ReplayMeasureRequest` | 200 `ReplayMeasureResult`, implemented and public |
 | `GET /api/profile` | — | 200 `UserProfile` |

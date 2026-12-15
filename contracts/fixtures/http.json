@@ -29,9 +29,13 @@
           "Deadlift"
         ],
         "integrations": {
-          "adaption_ai": "pending",
-          "elevenlabs": "pending",
-          "supabase": "pending"
+          "adaption_ai": "unconfigured",
+          "elevenlabs": "unconfigured",
+          "supabase": "unconfigured"
+        },
+        "provider_status": {
+          "adaption_ai": {"provider": "adaption_ai", "state": "unconfigured", "reason": "account_service_required"},
+          "elevenlabs": {"provider": "elevenlabs", "state": "unconfigured", "reason": "account_service_required"}
         }
       }
     },

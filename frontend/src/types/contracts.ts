@@ -61,10 +61,23 @@ export interface HealthResponse {
     service: "safemove-api";
 }
 
+export type IntegrationState = "pending" | "unconfigured" | "configured" | "mock" | "available" | "degraded";
+
+export interface RuntimeProvider {
+    provider: "adaption_ai" | "elevenlabs";
+    state: IntegrationState;
+    reason: Text | null;
+}
+
+export interface RuntimeProviders {
+    adaption_ai: RuntimeProvider;
+    elevenlabs: RuntimeProvider;
+}
+
 export interface LegacyIntegrations {
-    adaption_ai: "pending";
-    elevenlabs: "pending";
-    supabase: "pending";
+    adaption_ai: IntegrationState;
+    elevenlabs: IntegrationState;
+    supabase: "pending" | "unconfigured" | "configured";
 }
 
 export interface InfoResponse {
@@ -72,6 +85,7 @@ export interface InfoResponse {
     tagline: Text;
     movements: Array<LegacyMovement>;
     integrations: LegacyIntegrations;
+    provider_status: RuntimeProviders;
 }
 
 export interface ErrorDetail {
