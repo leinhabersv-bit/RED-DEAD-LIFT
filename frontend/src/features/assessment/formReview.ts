@@ -19,15 +19,15 @@ export function formReview({ movement, view, measurements }: Pick<CompletedAsses
     const peak = hips.reduce<typeof hips[number] | undefined>((best,s) =>
       !best || s.values.hip_height_pct! > best.values.hip_height_pct! ? s : best, undefined);
     return hips.length > 1 && peak
-      ? { title:'Jump review', detail:'Check the replay from the highest hip position through landing. Image height cannot measure landing force or certify form.', time:peak.timestamp_ms }
+      ? { title:'Jump review', detail:'The camera followed your hips through the jump. Use the replay to see how you landed.', time:peak.timestamp_ms }
       : { title:'Hip tracking incomplete', detail:'Both hips must stay visible from takeoff through landing.' };
   }
   if (!lowest || knees.length < 2) return { title:'Knee angle unavailable', detail:'The camera needs a clear view of the hip, knee and ankle together.' };
   const time = lowest.time;
   if (movement !== 'squat' || view !== 'side') {
-    const detail = movement === 'deadlift' ? 'Knee bend alone cannot assess the hip hinge or back position.'
-      : movement === 'running' ? 'Review the most bent frame in your stride. Knee angles alone cannot assess foot strike.'
-      : view === 'front' ? 'Front-view angles show alignment on screen. They cannot measure true bend depth.'
+    const detail = movement === 'deadlift' ? 'The camera picked up your knee bend. Check the replay to see how your hips moved back.'
+      : movement === 'running' ? 'The replay marks where your knee bent most. Watch the next step to see where your foot lands.'
+      : view === 'front' ? 'From the front, you can see where your knee moves as you step. This view makes depth hard to judge.'
       : 'Review the most bent frame. A single angle cannot establish correct technique.';
     return {title:'Knee bend recorded',detail,time};
   }
@@ -39,7 +39,7 @@ export function formReview({ movement, view, measurements }: Pick<CompletedAsses
   if (knees.length !== samples.length || knees.some((k,i) => i > 0 && k.time - knees[i-1].time > 400))
     return {title,detail:'The camera lost sight of your knee during the recording. Try a side view with your near hip, knee and ankle visible the whole time.',time};
   if (knees.every(k => k.angle >= 145))
-    return {title, detail:'The tracked knee stayed between '+lowest.angle+'° and '+Math.max(...knees.map(k => k.angle))+'°. No clear bending phase was recorded. Check that the camera is side-on.',time};
+    return {title, detail:'No clear bending phase was recorded. Check that the camera is side-on.',time};
   if (!start) return {title,detail:'The camera missed your standing start. Next time, wait for recording to begin and stand still briefly before bending.',time};
   if (lowest.angle > 105) return {title,detail:'Your knee bent to '+lowest.angle+' degrees. That bend did not meet the app’s counting rule. Keep your normal comfortable range. You can still review the recorded movement.',time};
   if (!knees.some(k => k.time > time && k.angle >= 155))

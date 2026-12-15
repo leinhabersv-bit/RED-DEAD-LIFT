@@ -8,6 +8,7 @@ from time import monotonic
 import httpx
 
 from .config import ProviderConfigurationError, ProviderSettings
+from .narration import narration_payload
 from .controls import OPERATION_ID
 from .reliability import (
     InvalidProviderResponse, ProviderExecutor, ProviderFailure, ProviderObservation, ProviderResult,
@@ -117,7 +118,7 @@ class ElevenLabsVoice:
             return await bounded_response(
                 settings, "POST", f"/v1/text-to-speech/{settings.voice_id}",
                 headers={"xi-api-key": key}, params=params,
-                payload={"text": line.text, "model_id": settings.model_id},
+                payload=narration_payload(line.text, settings.model_id),
                 media_type=AUDIO_TYPE, max_bytes=MAX_AUDIO_BYTES, transport=self._transport,
             )
 

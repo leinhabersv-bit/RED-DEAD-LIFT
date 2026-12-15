@@ -284,3 +284,27 @@
 .p3-root .frame-inspector dl > div { display:flex; flex-wrap:wrap; justify-content:space-between; gap:6px; padding:10px 0; border-bottom:1px solid #674831; }
 .p3-root .frame-inspector dd { margin:0; color:#ffd7a4; font-variant-numeric:tabular-nums; }
 .p3-root .frame-inspector p { font-size:1rem; line-height:1.5; }
+
+.p3-root .review-switch {
+  display:grid; grid-template-columns:1fr 1fr; background:#1e1713; padding:5px;
+  border:1px solid #674735; border-radius:14px; gap:6px; margin:16px 0 10px;
+}
+.p3-root .review-switch button {
+  min-height:46px; background:transparent; color:#ffdfbe; font:inherit;
+  border:0; border-radius:10px; cursor:pointer; font-weight:700;
+}
+.p3-root .review-switch button[aria-pressed=true] { background:#a52c21; color:white; }
+.p3-root .movement-guide svg { width:100%; height:clamp(230px,39svh,400px); background:radial-gradient(ellipse at 50% 75%,#562b1b,#160f0c); border-radius:12px; }
+.p3-root .movement-guide .p3-moment-pill[aria-pressed=true] { background:#87291c; color:white; }
+.p3-root .movement-guide p { min-height:3em; }
+.p3-root .session-next { justify-content:center; }
+.p3-root .p3-btn,.p3-root .p3-moment-pill { touch-action:manipulation; min-height:44px; }
+@media(max-width:700px){
+  .p3-root .p3-nav { position:sticky; top:0; z-index:8; background:#100e0d; }
+  .p3-root .result-first-actions > .p3-btn { flex:1 1 150px; min-width:0; text-align:center; white-space:normal; }
+  .p3-root .p3-screen { padding-bottom:calc(20px + env(safe-area-inset-bottom)); }
+  .p3-root .p3-field :is(input,select,textarea) { font-size:16px; }
+  .p3-root :is(input,select,textarea,button) { scroll-margin-block:90px; }
+}
+.p3-root .mandy-speed { display:flex; align-items:center; gap:12px; color:#ffdab2; }
+.p3-root .mandy-speed select { border:1px solid #95684f; border-radius:10px; color:#fff0cc; background:#281a15; min-height:44px; padding:0 12px; font:inherit; }

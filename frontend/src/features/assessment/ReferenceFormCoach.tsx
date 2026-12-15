@@ -10,7 +10,6 @@ interface PosePoint {
 
 interface CharacterKeyframes {
   label: string;
-  targetKneeDeg: number;
   cue: string;
   detail: string;
   head: PosePoint;
@@ -26,9 +25,8 @@ interface CharacterKeyframes {
 const SQUAT_KEYFRAMES: CharacterKeyframes[] = [
   {
     label: '1 · Tall Setup',
-    targetKneeDeg: 172,
     cue: 'Stand tall, brace core, feet planted evenly.',
-    detail: 'Start upright (~170°) with chest open, neutral spine, and balanced pressure through mid-foot and heel.',
+    detail: 'Start upright with chest open, neutral spine, and balanced pressure through mid-foot and heel.',
     head: { x: 186, y: 42 },
     shoulder: { x: 184, y: 74 },
     elbow: { x: 196, y: 112 },
@@ -40,8 +38,7 @@ const SQUAT_KEYFRAMES: CharacterKeyframes[] = [
   },
   {
     label: '2 · Controlled Descent',
-    targetKneeDeg: 126,
-    cue: 'Sit hips back and down for ~2 seconds.',
+    cue: 'Lower at a comfortable pace.',
     detail: 'Unlock hips and knees together. Reach arms forward slightly for counterbalance while keeping heels glued to the floor.',
     head: { x: 200, y: 66 },
     shoulder: { x: 186, y: 96 },
@@ -53,10 +50,9 @@ const SQUAT_KEYFRAMES: CharacterKeyframes[] = [
     toe: { x: 214, y: 268 },
   },
   {
-    label: '3 · Controlled Bottom (~92°)',
-    targetKneeDeg: 92,
-    cue: 'Pause briefly near parallel (~90°–100°).',
-    detail: 'Hips sit back near knee height, spine stays long rather than rounding, and knees track cleanly over toes without collapsing.',
+    label: '3 · Bottom',
+    cue: 'Pause where you feel comfortable.',
+    detail: 'Watch the hips move back as the knees bend. Your comfortable depth may differ.',
     head: { x: 208, y: 96 },
     shoulder: { x: 188, y: 124 },
     elbow: { x: 230, y: 124 },
@@ -68,7 +64,6 @@ const SQUAT_KEYFRAMES: CharacterKeyframes[] = [
   },
   {
     label: '4 · Drive Up',
-    targetKneeDeg: 132,
     cue: 'Drive through mid-foot, chest and hips rise together.',
     detail: 'Press the floor away smoothly without shooting your hips up faster than your chest.',
     head: { x: 198, y: 64 },
@@ -82,7 +77,6 @@ const SQUAT_KEYFRAMES: CharacterKeyframes[] = [
   },
   {
     label: '5 · Full Stand',
-    targetKneeDeg: 172,
     cue: 'Finish tall with knees & hips fully extended.',
     detail: 'Pause upright briefly before starting your next repetition so every cycle stays controlled.',
     head: { x: 186, y: 42 },
@@ -120,7 +114,6 @@ function interpolatePose(progress: number): {
     stageIndex: Math.min(SQUAT_KEYFRAMES.length - 1, Math.round(scaled)),
     pose: {
       label: b.label,
-      targetKneeDeg: Math.round(lerp(a.targetKneeDeg, b.targetKneeDeg, t)),
       cue: localT < 0.5 ? a.cue : b.cue,
       detail: localT < 0.5 ? a.detail : b.detail,
       head: lerpPoint(a.head, b.head, t),
@@ -265,7 +258,7 @@ export function ReferenceFormCoach({
         <div className="p3-ref-stage">
           <span className="p3-hud-tl">{SQUAT_KEYFRAMES[stageIndex].label.toUpperCase()}</span>
           <span className="p3-hud-br">
-            TARGET KNEE {pose.targetKneeDeg}°{userOverlay && showOverlay ? ` · YOUR BOTTOM ${userOverlay.angle}°` : ''}
+            EXAMPLE{userOverlay && showOverlay ? ` · YOUR BOTTOM ${userOverlay.angle}°` : ''}
           </span>
           <svg
             viewBox="0 0 360 296"
@@ -281,20 +274,6 @@ export function ReferenceFormCoach({
                 <line key={`y-${y}`} x1={20} y1={y} x2={340} y2={y} />
               ))}
             </g>
-            {/* Parallel depth guide line */}
-            <line
-              x1={42}
-              y1={204}
-              x2={318}
-              y2={204}
-              stroke="#FFB900"
-              strokeWidth="1.2"
-              strokeDasharray="5 5"
-              opacity="0.45"
-            />
-            <text x={46} y={198} fill="#e9c487" fontSize="10" fontWeight="700" opacity="0.78">
-              PARALLEL DEPTH GUIDE (~90°–100°)
-            </text>
             {/* Floor */}
             <line x1={30} y1={270} x2={330} y2={270} stroke="#a67c52" strokeWidth="2.4" />
 
@@ -364,11 +343,6 @@ export function ReferenceFormCoach({
                 />
               ))}
 
-              {/* Knee angle readout tag */}
-              <rect x={pose.knee.x + 12} y={pose.knee.y - 14} width="52" height="22" rx="4" fill="#1b1410" stroke="#FFB900" strokeWidth="1.2" />
-              <text x={pose.knee.x + 38} y={pose.knee.y + 1} textAnchor="middle" fill="#ffdf9a" fontSize="11" fontWeight="800">
-                {pose.targetKneeDeg}°
-              </text>
             </g>
           </svg>
         </div>

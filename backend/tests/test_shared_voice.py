@@ -149,3 +149,14 @@ def test_inflight_speech_is_never_replayed(ledger, change):
     assert admin.execute("select finished_at is null from safemove_provider.reservations").fetchall() == [
         (change in ("cancel", "timeout"),)
     ]
+
+
+def test_mandy_pacing_preserves_approved_copy_and_uses_supported_models_only():
+    from backend.app.ai_providers.narration import narration_payload
+
+    for model in ("eleven_multilingual_v2", "eleven_flash_v2_5", "eleven_turbo_v2_5"):
+        payload = narration_payload(LINE.text, model)
+        assert payload["text"] == LINE.text
+        assert payload["voice_settings"]["speed"] == 0.95
+        assert payload["voice_settings"]["style"] == 0
+    assert narration_payload(LINE.text, "eleven_v3") == {"text": LINE.text, "model_id": "eleven_v3"}

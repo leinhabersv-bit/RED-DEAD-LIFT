@@ -489,3 +489,19 @@ html.frontier-pull-active { overflow-x: clip; }
       radial-gradient(ellipse 51% 64% at 50% 53%,transparent 58%,#100e0d 100%);
   }
 }
+
+.training-dock { display:none; }
+@media(max-width:780px){
+  .frontier-home .training-dock {
+    position:fixed; z-index:12; inset:auto 12px max(12px,env(safe-area-inset-bottom));
+    display:grid; grid-template-columns:1fr 2.3fr 1fr; align-items:center; gap:4px;
+    padding:6px; border:1px solid #644638; border-radius:18px;
+    background:#17120ff5; box-shadow:0 8px 30px #0008;
+  }
+  .training-dock :is(a,button) {
+    background:none; border:none; color:#ffebd2; text-decoration:none;
+    display:grid; place-items:center; text-align:center; font:700 14px/1.2 system-ui; min-height:46px;
+  }
+  .training-dock a:nth-child(2) { background:#ae2921; color:white; border-radius:12px; }
+  .frontier-home .site-footer { padding-bottom:calc(100px + env(safe-area-inset-bottom)); }
+}

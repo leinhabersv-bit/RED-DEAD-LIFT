@@ -83,6 +83,17 @@ function App() {
     }
   }, [])
 
+  const [showDock, setShowDock] = useState(false)
+  useEffect(() => {
+    const actions = document.querySelector('.hero-actions')
+    if (!actions) return
+    const observer = new IntersectionObserver(([entry]) => {
+      setShowDock(entry.boundingClientRect.bottom <= 0)
+    })
+    observer.observe(actions)
+    return () => observer.disconnect()
+  }, [])
+
   const movement = selection && catalog.includes(selection) ? selection : null
 
   function openSetup(selected: Movement | null = null) {
@@ -176,13 +187,18 @@ function App() {
             </div>
             <ol>
               <li><strong>Screen first</strong><span>Review your symptoms, history and restrictions before testing.</span></li>
-              <li><strong>Capture and inspect</strong><span>Use movement-specific camera framing and review projected joint measurements.</span><button className="guide-action" onClick={() => openSetup()}>Open setup guide <ArrowRight size={16} aria-hidden="true" /></button></li>
-              <li><strong>Review your results</strong><span>Review projected angles and download a replay report. Camera previews are separate from saved assessments.</span></li>
+              <li><strong>Capture and inspect</strong><span>Follow the camera guide, then record one movement.</span><button className="guide-action" onClick={() => openSetup()}>Open setup guide <ArrowRight size={16} aria-hidden="true" /></button></li>
+              <li><strong>Review your results</strong><span>Watch your replay, hear Mandy’s feedback and save your report.</span></li>
             </ol>
           </div>
         </section>
       </main>
 
+      {showDock && !menuOpen && <nav className="training-dock" aria-label="Training shortcuts">
+        <a href="#site-content">Home</a>
+        <Link to="/assessment?start=1" viewTransition>Start assessment</Link>
+        <button type="button" onClick={() => openSetup()}>Setup</button>
+      </nav>}
       <footer className="shell site-footer">
         <a className="brand" href="#site-content" aria-label="Red Dead Lift home">
           <span className="brand-mark"><Dumbbell size={20} /></span> Red Dead <span>Lift</span>

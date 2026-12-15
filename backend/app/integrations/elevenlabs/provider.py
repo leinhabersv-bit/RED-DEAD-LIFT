@@ -4,6 +4,7 @@ import os
 
 import httpx
 
+from ...ai_providers.narration import narration_payload
 from ...ai_providers.config import ProviderConfiguration, ProviderConfigurationError, ProviderSettings
 from ...ai_providers.reliability import InvalidProviderResponse, ProviderExecutor, bounded_response
 from ..transport import ProviderFailure, ProviderStatus
@@ -75,7 +76,7 @@ class ElevenLabsSpeech:
             return await bounded_response(
                 self.settings, "POST", f"/v1/text-to-speech/{self.settings.voice_id}",
                 headers={"xi-api-key": self.settings.api_key.get_secret_value()},
-                params=params, payload={"text": text, "model_id": self.settings.model_id},
+                params=params, payload=narration_payload(text, self.settings.model_id),
                 media_type="audio/mpeg", max_bytes=2_000_000, transport=self.transport,
             )
 
