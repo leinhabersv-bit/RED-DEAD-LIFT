@@ -1,0 +1,8 @@
+* { box-sizing: border-box; }
+body { margin: 0; background: #17120f; color: #fff2df; font: 1rem/1.55 system-ui, sans-serif; }
+header, main { max-width: 680px; margin: auto; padding: 20px; }
+header p:first-child { color: #f2b880; font-weight: 700; }
+h1 { line-height: 1.15; }
+section { border-block: 1px solid #9b7654; padding-block: 12px 24px; }
+select, button { min-height: 44px; max-width: 100%; margin: 4px; padding-inline: 10px; font: inherit; }
+:focus-visible { outline: 3px solid #f2b880; outline-offset: 3px; }

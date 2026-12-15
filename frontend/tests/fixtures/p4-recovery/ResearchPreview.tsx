@@ -16,13 +16,15 @@ const samples = [
   { ms:100, left:92, right:89, hip:46 },
 ] as const;
 
-export function ResearchPreview() {
+export function ResearchPreview({ embedded = false }: { embedded?: boolean } = {}) {
   const [movement,setMovement] = useState<Movement>('squat');
   const [adjust,setAdjust] = useState(0);
   const protocol = protocols[movement];
   const current = samples[1];
-  return <main style={{background:'#17120f',color:'#fff2df',padding:20,maxWidth:680,margin:'auto'}}>
-    <h1>Synthetic research preview</h1>
+  const Container = embedded ? 'section' : 'main';
+  const Heading = embedded ? 'h2' : 'h1';
+  return <Container style={{background:'#17120f',color:'#fff2df',padding:20,maxWidth:680,margin:'auto'}}>
+    <Heading>Synthetic research preview</Heading>
     <p>Test data only · No account, prescription, live sensor or assessment.</p>
     <label>Protocol <select value={movement} onChange={e=>{setMovement(e.target.value as Movement);setAdjust(0);}}>
       {Object.entries(protocols).map(([key,item])=><option key={key} value={key}>{item.title}</option>)}
@@ -44,5 +46,5 @@ export function ResearchPreview() {
     </> : <p>Regional comparison and forecast withheld · no compatible reference.</p>}
     <h2>Device consent off</h2>
     <p>Camera only. Heart rate, HRV, sleep, steps, workload and sync time unavailable.</p>
-  </main>;
+  </Container>;
 }
