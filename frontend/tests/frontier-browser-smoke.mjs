@@ -25,9 +25,10 @@ const server=createServer(async(req,res)=>{
   if(url.pathname.startsWith('/api/')){res.writeHead(404).end();return;}
   try {
     const recovery=url.pathname.startsWith('/p4-recovery/');
-    const root=recovery?recoveryDist:dist;
+    const demo=url.pathname.startsWith('/synthetic-demo/');
+    const root=recovery?recoveryDist:demo?resolve('demo/dist'):dist;
     if(!root){res.writeHead(404).end();return;}
-    const pathname=recovery?url.pathname.slice('/p4-recovery'.length):url.pathname;
+    const pathname=recovery?url.pathname.slice('/p4-recovery'.length):demo?url.pathname.slice('/synthetic-demo'.length):url.pathname;
     let path=resolve(root,'.'+decodeURIComponent(pathname));
     if(path!==root&&!path.startsWith(root+sep)){res.writeHead(403).end();return;}
     if(pathname==='/'||(!recovery&&pathname==='/assessment'))path=join(root,'index.html');
@@ -368,6 +369,25 @@ try {
     await wait(contains(phase),movement+' protocol');
   }
   await wait(contains('Withheld · Tracking gap'),'forecast abstention');
+  if (existsSync(resolve('demo/dist/index.html'))) {
+    await call('Page.navigate',{url:url+'/synthetic-demo/'});
+    await wait(contains('Synthetic Demonstration — Not a Clinical Assessment.'),'demo banner');
+    for (const [value,label] of Object.entries({
+      low:'below the acceptance threshold',
+      missing:'contains no supported findings',
+      hold:'Safety restriction active',
+      offline:'Provider unavailable. The demo can show reviewed fixture text.',
+    })) {
+      await evaluate(`(()=>{const s=document.querySelector('section[aria-label="Assessment outcomes"] select');s.value='${value}';s.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+      await wait(contains(label),'demo '+value);
+    }
+    await click('Stop session');
+    await wait(contains('Results and guidance cleared'),'demo stop');
+    assert.equal(await evaluate(contains('Synthetic research preview')),false);
+    await click('Start fresh synthetic session');
+    await wait(contains('Fixture score 82.5'),'fresh fixture');
+    console.log('Standalone synthetic demo checks passed.');
+  }
   assert.deepEqual(writes,[],'Fixture server received an unexpected write');
   assert.deepEqual(posts,[],'Navigation attempted a POST');
   assert.deepEqual(errors,[],'Unexpected browser runtime exceptions');
