@@ -84,10 +84,17 @@ def project_info(request: Request, response: Response):
         "name": "SafeMove",
         "tagline": "Predict. Prevent. Perform.",
         "movements": ["Squat", "Lunge", "Running", "Jump", "Deadlift"],
-        "integrations": {"adaption_ai": "pending", "elevenlabs": "pending", "supabase": "pending"},
+
     }
     if not request.app.state.enable_personalization:
-        return info
+        return {
+            **info,
+            "integrations": {key: "unconfigured" for key in ("adaption_ai", "elevenlabs", "supabase")},
+            "provider_status": {
+                key: ProviderStatus(provider=key, state="unconfigured", reason="account_service_required")
+                for key in ("adaption_ai", "elevenlabs")
+            },
+        }
 
     coaching = request.app.state.coaching_provider.status
     speech = request.app.state.speech_provider.status

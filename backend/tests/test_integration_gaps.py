@@ -62,3 +62,25 @@ def test_integrations_status_matches_contract_and_requires_auth(monkeypatch):
                 "failure",
             }
             assert item["availability"] in ("available", "unavailable", "degraded", "unknown")
+
+
+def test_public_info_explains_missing_accounts_without_claiming_provider_readiness():
+    with TestClient(create_app(enable_personalization=False)) as client:
+        response = client.get("/api/info")
+        assert response.headers["cache-control"] == "no-store"
+        assert response.json()["integrations"] == dict.fromkeys(
+            ["supabase", "elevenlabs", "adaption_ai"], "unconfigured"
+        )
+        for provider in response.json()["provider_status"].values():
+            assert provider["reason"] == "account_service_required"
+
+
+def test_production_account_service_does_not_default_to_mock_ai(monkeypatch):
+    monkeypatch.setenv("VERCEL_ENV", "production")
+    monkeypatch.setenv("ADAPTION_ENABLED", "0")
+    monkeypatch.delenv("ADAPTION_MODE", raising=False)
+    monkeypatch.delenv("SAFEMOVE_ENABLE_MOCK", raising=False)
+    with TestClient(create_app(supabase=SupabaseAccess("https://example.supabase.co", "sb_publishable_test"))) as client:
+        info = client.get("/api/info").json()
+        assert info["integrations"]["adaption_ai"] == "unconfigured"
+        assert info["provider_status"]["adaption_ai"]["reason"] == "disabled"

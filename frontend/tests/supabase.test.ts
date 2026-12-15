@@ -95,6 +95,8 @@ test("a compiled browser entry exposes the publishable key and excludes backend 
             "Object.assign(globalThis, { getBrowserSupabase, getConfiguredAuthService, environment: import.meta.env });",
         ].join("\n"));
         const result = viteBuild(root, {
+            VERCEL: '1', VITE_SUPABASE_URL: '', VITE_SUPABASE_PUBLISHABLE_KEY: '',
+            SUPABASE_URL: origin, SUPABASE_PUBLISHABLE_KEY: publishable,
             SUPABASE_SECRET_KEY: secret, VITE_UNLISTED_FIXTURE: unlisted,
             ADAPTION_API_KEY: adaptionCanary, ELEVENLABS_API_KEY: elevenCanary,
             VITE_POSE_WASM_URL: '/pose-fixture/wasm',
@@ -116,5 +118,17 @@ test("a compiled browser entry exposes the publishable key and excludes backend 
         assert.ok(!output.includes(elevenCanary));
     } finally {
         rmSync(root, { recursive: true, force: true });
+    }
+});
+
+test("Vercel refuses mixed Supabase projects and privileged keys in public settings", () => {
+    for (const runtime of [
+        { SUPABASE_URL: "https://zyxwvutsrqponmlkjihg.supabase.co", SUPABASE_PUBLISHABLE_KEY: publishable },
+        { SUPABASE_URL: origin, SUPABASE_PUBLISHABLE_KEY: secret },
+    ]) {
+        const result = viteBuild(".", { VERCEL: "1", ...runtime });
+        assert.equal(result.status, 1);
+        assert.match(result.stderr, /matching Supabase project URLs/);
+        assert.ok(!result.stderr.includes(secret));
     }
 });
