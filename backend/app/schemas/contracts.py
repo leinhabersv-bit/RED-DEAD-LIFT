@@ -92,10 +92,24 @@ class HealthResponse(WireModel):
     service: Literal['safemove-api']
 
 
+type IntegrationState = Literal['pending', 'unconfigured', 'configured', 'mock', 'available', 'degraded']
+
+
+class RuntimeProvider(WireModel):
+    provider: Literal['adaption_ai', 'elevenlabs']
+    state: IntegrationState
+    reason: Text | None
+
+
+class RuntimeProviders(WireModel):
+    adaption_ai: RuntimeProvider
+    elevenlabs: RuntimeProvider
+
+
 class LegacyIntegrations(WireModel):
-    adaption_ai: Literal['pending']
-    elevenlabs: Literal['pending']
-    supabase: Literal['pending']
+    adaption_ai: IntegrationState
+    elevenlabs: IntegrationState
+    supabase: Literal['pending', 'unconfigured', 'configured']
 
 
 class InfoResponse(WireModel):
@@ -103,6 +117,7 @@ class InfoResponse(WireModel):
     tagline: Text
     movements: list[LegacyMovement]
     integrations: LegacyIntegrations
+    provider_status: RuntimeProviders
 
 
 class ErrorDetail(WireModel):

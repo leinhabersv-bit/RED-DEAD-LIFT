@@ -47,7 +47,14 @@ export function ServiceReadiness() {
       const providerStatus=info?.provider_status;
       if(providerStatus && typeof providerStatus==='object' && !Array.isArray(providerStatus)) {
         const detail=(providerStatus as Record<string,unknown>)[key];
-        if(detail && typeof detail==='object' && (detail as Record<string,unknown>).reason==='deployment_controls_required') return 'Live access gated';
+        if (detail && typeof detail === 'object') {
+          switch ((detail as Record<string, unknown>).reason) {
+            case 'account_service_required': return 'Needs account service';
+            case 'deployment_controls_required': return 'Live access gated';
+            case 'disabled': return 'Disabled';
+            case 'invalid_configuration': return 'Setup error';
+          }
+        }
       }
       if (state === 'available') return 'Available';
       if (state === 'degraded') return 'Limited service';

@@ -150,6 +150,13 @@ class AdaptionCoachingProvider:
 
 def coaching_provider_from_env() -> CoachingProvider:
     mode = os.getenv("ADAPTION_MODE", "").strip().lower()
+    if os.getenv("VERCEL_ENV") == "production" and (
+        mode == "mock" or os.getenv("SAFEMOVE_ENV", "").strip().lower() == "mock"
+        or os.getenv("SAFEMOVE_ENABLE_MOCK", "").strip().lower() in {"1", "true"}
+    ):
+        return UnavailableCoachingProvider(ProviderStatus(
+            provider="adaption_ai", state="unconfigured", reason="invalid_configuration",
+        ))
     if mode == "mock":
         return MockCoachingProvider()
     try:
@@ -157,7 +164,7 @@ def coaching_provider_from_env() -> CoachingProvider:
     except ProviderConfigurationError:
         reason = "invalid_configuration"
     else:
-        if config.environment == "mock" or (not mode and not config.adaption.enabled):
+        if config.environment == "mock" or (not mode and not config.adaption.enabled and os.getenv("VERCEL_ENV") != "production"):
             return MockCoachingProvider()
         if mode not in ("", "live"):
             reason = "invalid_configuration"
