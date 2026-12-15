@@ -1,10 +1,14 @@
 
 import os
+import re
 from pathlib import Path
 
 from fastapi import APIRouter, FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from starlette._utils import get_route_path
+from starlette.datastructures import MutableHeaders
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from .integrations.adaption.provider import CoachingProvider, coaching_provider_from_env
 from .integrations.elevenlabs.provider import ElevenLabsSpeech
@@ -26,6 +30,32 @@ from .personalization.safe_gate import SafeGate, SafetyRules
 from .personalization.screening_router import create_screening_router
 from .personalization.sport_dna import SportDNA
 from .reports.router import create_report_router
+
+REPORT_DOWNLOAD_PATH = re.compile(r"/api/report/[^/]+(?:/pdf)?")
+
+
+class ReportPrivateFastAPI(FastAPI):
+    def build_middleware_stack(self) -> ASGIApp:
+        stack = super().build_middleware_stack()
+
+        async def enforce_report_cache_policy(scope: Scope, receive: Receive, send: Send) -> None:
+            # Wrap the complete stack so framework-generated 500 responses reach this policy.
+            if (
+                scope["type"] != "http" or scope["method"] != "GET"
+                or not REPORT_DOWNLOAD_PATH.fullmatch(get_route_path(scope))
+            ):
+                await stack(scope, receive, send)
+                return
+
+            async def send_private(message: Message) -> None:
+                if message["type"] == "http.response.start":
+                    MutableHeaders(scope=message)["Cache-Control"] = "private, no-store"
+                await send(message)
+
+            await stack(scope, receive, send_private)
+
+        return enforce_report_cache_policy
+
 
 info_router = APIRouter()
 
@@ -87,7 +117,8 @@ def create_app(
     # Review-only opt-in: explicit isolated Supabase adapter, never a production env flag.
     if enable_assessment_authority and (not enable_personalization or supabase is None):
         raise ValueError("Assessment authority review requires an explicit Supabase adapter and personalization.")
-    app = FastAPI(
+    app_class = ReportPrivateFastAPI if enable_personalization else FastAPI
+    app = app_class(
         title="SafeMove API",
         description="Personalized movement intelligence platform",
         version="0.1.0",
