@@ -1,3 +1,4 @@
+import { MovementGuide } from './MovementGuide.tsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Download, FileText, Film, Pause, Play, Square, Video, Volume2, VolumeX } from 'lucide-react';
 import { CoachingPanel } from '../coaching/CoachingPanel.tsx';
@@ -89,6 +90,8 @@ export function EvidenceReport({
       ? result.trustedReference
       : null;
 
+  const [speechRate, setSpeechRate] = useState(0.94);
+  const [showExample, setShowExample] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [replaySpeed, setReplaySpeed] = useState<0.25 | 0.5 | 1>(0.5);
   const [showVideoLayer, setShowVideoLayer] = useState(Boolean(result.localVideoUrl));
@@ -209,7 +212,7 @@ export function EvidenceReport({
           setNarratingReplay(true);
           const done = () => setNarratingReplay(false);
           if (!speakBrowserText(moment.narration, {
-            preferLocalOnly: true, onEnd: done, onError: done, onCancel: done,
+            preferLocalOnly: true, rate: speechRate, onEnd: done, onError: done, onCancel: done,
           })) done();
         }, 0);
         return () => window.clearTimeout(timer);
@@ -224,13 +227,14 @@ export function EvidenceReport({
       setIndex(index + 1);
     }, Math.max(60, Math.round(frameInterval / replaySpeed)));
     return () => window.clearTimeout(timer);
-  }, [playing, narratingReplay, speakingSummary, index, frames, replaySpeed, guidedVoice, guidedMoments, guidanceAllowed]);
+  }, [playing, narratingReplay, speakingSummary, index, frames, replaySpeed, guidedVoice, guidedMoments, guidanceAllowed, speechRate]);
 
   function jumpToTimestamp(ms: number) {
+    setShowExample(false);
     setPlaying(false);
     const next = nearestFrameIndex(frames, ms);
     if (next !== null) setIndex(next);
-    document.getElementById('p3-replay-evidence')?.scrollIntoView({ block: 'nearest' });
+    requestAnimationFrame(() => document.getElementById('p3-replay-evidence')?.scrollIntoView({ block: 'nearest' }));
   }
 
   function inspectGuidedMoment(moment: GuidedReplayMoment) {
@@ -238,7 +242,7 @@ export function EvidenceReport({
     if (guidedVoice && guidanceAllowed) {
       narratedMoments.current.add(moment.id);
       primeVoiceSynthesis();
-      speakBrowserText(moment.narration, { preferLocalOnly: true });
+      speakBrowserText(moment.narration, { preferLocalOnly: true, rate: speechRate });
     }
   }
 
@@ -260,6 +264,7 @@ export function EvidenceReport({
     setSpeakingSummary(true);
     const started = speakBrowserText(spoken, {
       lang: 'en',
+      rate: speechRate,
       preferLocalOnly: true,
       onEnd: () => setSpeakingSummary(false),
       onError: () => {
@@ -279,13 +284,13 @@ export function EvidenceReport({
       <section className="result-first" aria-label="Mandy quick summary">
         <span className="p3-cap p3-gold">Mandy&apos;s Review · {movementName}</span>
         <h1>{digest.review.title}</h1>
-        {!guidanceAllowed && <p role="status">{trustedHold ? 'Coaching is paused. Start a fresh safety check.' : 'Complete the check-in below to unlock coaching and movement guidance.'}</p>}
+        {!guidanceAllowed && <p role="status">{trustedHold ? 'Coaching is paused. Start a fresh safety check.' : 'Check in below to open your report and coaching.'}</p>}
         {guidanceAllowed && <ul className="result-advice-list" aria-label="Plain-English takeaways">
           {tips.map((tip, idx) => (
             <li key={idx}>{tip}</li>
           ))}
         </ul>}
-        <div className="result-first-actions">
+        {guidanceAllowed && <div className="result-first-actions">
           <button type="button" className="p3-btn primary" onClick={toggleSummaryAudio} disabled={!guidanceAllowed}>
             {speakingSummary ? <Square size={15} aria-hidden="true" /> : <Volume2 size={15} aria-hidden="true" />}
             {speakingSummary ? 'Stop Mandy' : 'Hear Mandy’s review'}
@@ -295,13 +300,14 @@ export function EvidenceReport({
               <Film size={16} aria-hidden="true" /> {movement === 'jump' ? 'Highest hip position' : 'Review key frame'} · {(keyMomentTime / 1000).toFixed(1)}s
             </button>
           )}
-          <button type="button" className="p3-btn" onClick={onReassess} disabled={!guidanceAllowed}>
-            Try another set
-          </button>
-          <button type="button" className="p3-btn" onClick={onChangeMovement} disabled={!guidanceAllowed}>
-            Switch exercise
-          </button>
-        </div>
+        </div>}
+        {guidanceAllowed && <label className="mandy-speed">Mandy’s pace
+          <select value={speechRate} onChange={event => setSpeechRate(Number(event.target.value))}>
+            <option value={0.8}>Relaxed</option>
+            <option value={0.94}>Natural</option>
+            <option value={1.08}>Brisk</option>
+          </select>
+        </label>}
         {voiceMessage && <p role="status">{voiceMessage}</p>}
         {guidanceAllowed && reportUrl && (
           <div className="result-first-actions" aria-label="Assessment report">
@@ -327,7 +333,10 @@ export function EvidenceReport({
           {postCaptureReviewed ? (
             <p role="status">Great — no new discomfort reported. Not a medical diagnosis.</p>
           ) : (
-            <button type="button" className="p3-btn primary" onClick={() => setPostCaptureReviewed(true)}>
+            <button type="button" className="p3-btn primary" onClick={() => {
+              setPostCaptureReviewed(true);
+              requestAnimationFrame(() => document.querySelector('.result-first')?.scrollIntoView({block:'start'}));
+            }}>
               I feel good — no new discomfort
             </button>
           )}
@@ -340,6 +349,17 @@ export function EvidenceReport({
         </div>
       </section>
 
+      {guidanceAllowed && <div className="review-switch" role="group" aria-label="Movement view">
+        <button type="button" aria-pressed={!showExample} onClick={() => setShowExample(false)}>My replay</button>
+        <button type="button" aria-pressed={showExample} onClick={() => {
+          setPlaying(false);
+          setShowExample(true);
+        }}>Form guide</button>
+      </div>}
+      {guidanceAllowed && showExample ? (
+        movement === 'squat' ? <ReferenceFormCoach result={result} minObservedKnee={minKneeNumeric} />
+          : <MovementGuide movement={movement} />
+      ) : (
       <div className="p3-viewport p3-paper" id="p3-replay-evidence">
         <div className="p3-viewport-head">
           <h2 className="p3-view-title">
@@ -536,8 +556,15 @@ export function EvidenceReport({
         </div>
       </div>
 
-      {guidanceAllowed && movement === 'squat' && view === 'side' && <ReferenceFormCoach result={result} minObservedKnee={minKneeNumeric} />}
-
+      )}
+      {guidanceAllowed && <div className="result-first-actions session-next">
+          <button type="button" className="p3-btn" onClick={onReassess} disabled={!guidanceAllowed}>
+            Try another set
+          </button>
+          <button type="button" className="p3-btn" onClick={onChangeMovement} disabled={!guidanceAllowed}>
+            Switch exercise
+          </button>
+      </div>}
       {result.trustedReference && (
         <TrustedAssessmentPanel
           reference={result.trustedReference}

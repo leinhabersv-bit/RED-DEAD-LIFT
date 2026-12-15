@@ -1,0 +1,9 @@
+{
+  "name": "Red Dead Lift",
+  "short_name": "Red Dead Lift",
+  "display": "standalone",
+  "start_url": "/",
+  "background_color": "#100e0d",
+  "theme_color": "#100e0d",
+  "icons": [{"src":"/favicon.svg","sizes":"any","type":"image/svg+xml"}]
+}
