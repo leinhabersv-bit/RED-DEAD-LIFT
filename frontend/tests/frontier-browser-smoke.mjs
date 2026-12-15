@@ -118,6 +118,20 @@ try {
       })()`)
       for (const [check, passed] of Object.entries(hero)) assert.ok(passed, 'Hero '+check+' at '+width)
     }
+    if (width === 320 || width === 1366) {
+      if (await evaluate('!!document.querySelector(".mobile-menu-toggle")?.getClientRects().length')) {
+        await evaluate('document.querySelector(".mobile-menu-toggle").click()');
+      }
+      await click('Account','a');
+      await wait(contains('Continue as a guest'),'account unavailable fallback');
+      assert.ok(await evaluate('document.documentElement.scrollWidth <= innerWidth + 2'),'Account overflow at '+width);
+      assert.equal(await evaluate('!!document.querySelector("input[type=password]")'),false);
+      await click('Begin camera assessment');
+      await wait('!!document.querySelector(".p3-pick-first select")','guest enters fresh intake');
+      assert.equal(await evaluate('!!document.querySelector("video")'),false);
+      await call('Page.navigate',{url:url+'/'});
+      await wait('location.pathname==="/" && !!document.querySelector(".hero-actions")','home after account');
+    }
     await click('Start assessment','a');
     await wait('!!document.querySelector(".p3-pick-first select")','direct exercise picker');
     assert.ok(await evaluate('document.querySelector(".p3-pick-first select").getBoundingClientRect().bottom < innerHeight'));
@@ -163,8 +177,94 @@ try {
         return (Math.max(bg,fg)+.05)/(Math.min(bg,fg)+.05) >= 4.5
       })
     })()`), 'Auto-stop text contrast at '+width);
+    if (width === 1366) {
+      // Reject locally before any camera request can leave the fixture.
+      await evaluate(`Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
+        configurable: true, value: async () => { throw new DOMException('Fixture denial', 'NotAllowedError') }
+      }); true`);
+      await click('Manual camera preview');
+      await wait(contains('Camera permission denied'),'permission denial');
+      await wait(contains('Retry camera'),'recoverable camera denial');
+      await call('Page.navigate',{url:url+'/assessment?start=1'});
+      await wait(contains('Competitive sport'),'athlete intake');
+      await click('Competitive sport');
+      await wait('[...document.querySelectorAll("button[aria-pressed=true]")].some(b=>b.textContent.includes("Competitive sport"))','athlete selected');
+      await click('Next: Injuries');
+      await click('Chest pain or pressure','label');
+      await click('View Safety Stop');
+      await wait(contains('Stop the assessment'),'urgent screening decision');
+      assert.equal(await evaluate(contains('Continue to camera')),false);
+      assert.equal(await evaluate('!!document.querySelector("video")'),false);
+      console.log('Camera denial and athlete urgent stop passed.');
+    }
     console.log('Assessment entry passed at '+width+'px');
   }
+  // A fresh route must not restore the previous screening or camera.
+  await click('End session in this tab');
+  await wait(contains('Session ended'),'explicit session stop');
+  await click('Return to assessment overview','a');
+  await wait(contains('How assessment works'),'restart at overview');
+  assert.equal(await evaluate('!!document.querySelector("video")'),false);
+
+  // Hold the response body even if the component cancels its network request.
+  for (const reason of ['stop','consent','symptoms','revision','expiry']) {
+    await call('Page.navigate',{url:url+'/p4-recovery/?delayed-'+reason});
+    await wait(contains('Fixture-only guidance'),'session boundary fixture');
+    await click('Check practice options');
+    await wait(contains('Test practice option'),'practice loaded before revocation');
+    await evaluate(`(() => {
+      const request=window.fetch;
+      window.fetch=async (input,init)=>{
+        const response=await request(input,init);
+        if(input==='/api/voice/chat'){
+          const parse=response.json.bind(response);
+          response.json=async()=>{
+            const body=await parse();
+            await new Promise(resolve=>{window.releaseText=resolve});
+            window.textDelivered=true;
+            return body;
+          };
+          window.chatSignal=init.signal;
+        }
+        return response;
+      };
+    })()`);
+    await click('Why was my knee flagged?');
+    await wait('!!window.releaseText','pending answer');
+    if (reason==='stop') await click('End session in this tab');
+    else await evaluate(`window.dispatchEvent(new CustomEvent('safemove:session-invalidated',{detail:'${reason}'}))`);
+    await wait(contains('Session ended'),'safety invalidation '+reason);
+    assert.ok(await evaluate('window.chatSignal.aborted'),'chat still active after '+reason);
+    await evaluate('window.releaseText();true');
+    await wait('window.textDelivered','late text released');
+    await evaluate('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))');
+    for(const text of ['First fixture answer','Test practice option','Fixture-only guidance']){
+      assert.equal(await evaluate(contains(text)),false,'Stale content after '+reason);
+    }
+    assert.equal(await evaluate('!!document.querySelector(".p4-chat,.p4-voice")'),false);
+  }
+  await call('Page.navigate',{url:url+'/p4-recovery/?withdraw'});
+  await wait(contains('Fixture-only guidance'),'pending audio fixture');
+  await click('Why was my knee flagged?');
+  await wait(contains('First fixture answer'),'pending speech context');
+  await click('Enable spoken guidance','label');
+  await click('Listen to account guidance');
+  await wait('window.__p4fixture.hasPendingSpeech()','audio pending before withdrawal');
+  await evaluate("window.dispatchEvent(new CustomEvent('safemove:session-invalidated',{detail:'consent'}));window.__p4fixture.releaseSpeech();true");
+  await wait(contains('Session ended'),'consent withdrawal');
+  await sleep(150);
+  assert.equal(await evaluate('window.__p4fixture.playbacks()'),0,'Late speech after consent withdrawal');
+  await call('Page.navigate',{url:url+'/p4-recovery/?playback'});
+  await wait(contains('Fixture-only guidance'),'active audio fixture');
+  await evaluate('window.pauses=0;HTMLMediaElement.prototype.pause=()=>{window.pauses++};true');
+  await click('Enable spoken guidance','label');
+  await click('Listen to account guidance');
+  await wait(contains('Pause audio'),'playing before page suspension');
+  await evaluate("window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}))");
+  await wait(contains('Session ended'),'cached page invalidated');
+  assert.ok(await evaluate('window.pauses>0'),'Playing audio was not paused');
+  console.log('Session stop, late text, practice removal, pending speech and cached page checks passed.');
+
   // Exercise P4's real rendered component against in-page, credential-free fixtures.
   await call('Page.navigate',{url:url+'/p4-recovery/'});
   await wait(contains('Fixture-only guidance'),'coaching fixture ready');
@@ -235,6 +335,32 @@ try {
   await wait('window.__p4fixture.playbacks()===2','audio resumed');
   await click('Stop audio');
   await wait('!'+contains('Pause audio'),'audio stopped');
+  // Voice-only withdrawal must leave current visual guidance available.
+  await call('Page.navigate',{url:url+'/p4-recovery/?voice-opt-out'});
+  await wait(contains('Fixture-only guidance'),'voice opt-out fixture');
+  await click('Why was my knee flagged?');
+  await wait(contains('First fixture answer'),'voice opt-out context');
+  await click('Enable spoken guidance','label');
+  await click('Listen to account guidance');
+  await wait('window.__p4fixture.hasPendingSpeech()','pending voice opt-out');
+  await click('Enable spoken guidance','label');
+  await evaluate('window.__p4fixture.releaseSpeech();true');
+  await sleep(150);
+  assert.equal(await evaluate('window.__p4fixture.playbacks()'),0,'Opt-out permitted late playback');
+  assert.equal(await evaluate(contains('Stale fixture audio')),false);
+  assert.equal(await evaluate(contains('First fixture answer')),true);
+  assert.equal(await evaluate('document.querySelector("#p4-voice-opt-in").checked'),false);
+  await call('Page.navigate',{url:url+'/p4-recovery/?playback'});
+  await wait(contains('Fixture-only guidance'),'voice opt-out during playback');
+  await evaluate('window.pauses=0;HTMLMediaElement.prototype.pause=()=>{window.pauses++};true');
+  await click('Enable spoken guidance','label');
+  await click('Listen to account guidance');
+  await wait(contains('Pause audio'),'active voice opt-out');
+  await click('Enable spoken guidance','label');
+  await wait('window.pauses>0','playing clip stopped after opt-out');
+  assert.equal(await evaluate(contains('Fixture-only guidance')),true);
+  assert.equal(await evaluate('window.__p4fixture.playbacks()'),1);
+  console.log('Voice opt-out cleared pending and active audio while preserving text.');
   await call('Page.navigate',{url:url+'/p4-recovery/?research'});
   await wait(contains('Synthetic research preview'),'research label');
   for (const [movement,phase] of Object.entries({lunge:'Lowering',jump:'Stabilization',running:'Estimated swing',deadlift:'Lockout',squat:'Bottom'})) {

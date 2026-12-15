@@ -1,0 +1,29 @@
+.session-end, .session-ended {
+  background: #181210;
+  color: #fff0d8;
+  padding: 1.25rem max(1rem, 6vw);
+  line-height: 1.5;
+}
+.session-end {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .75rem 1.25rem;
+  flex-wrap: wrap;
+  border-top: 1px solid #72503b;
+  font-size: .9rem;
+}
+.session-end button, .session-ended a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: .55rem 1rem;
+  border: 1px solid #e8b784;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+.session-ended { min-height: 100svh; padding-top: 12vh; }
+.session-ended p { max-width: 56ch; }
+.session-ended a { margin: .75rem .75rem 0 0; }

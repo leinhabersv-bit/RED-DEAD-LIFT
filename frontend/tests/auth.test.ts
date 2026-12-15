@@ -173,3 +173,33 @@ test("cancellation during token acquisition prevents transport and bearer requir
         mode: "real", baseUrl: "http://localhost:8010", getToken: async () => null,
     }), /mock API origin/);
 });
+
+test("expiry clears the dashboard token and notifies mounted views without another SDK event", t => {
+    t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: 100_000 });
+    const auth = mockAuth(session(102, 500)).service();
+    const events: string[] = [];
+    const off = auth.onAuthStateChange((state, event) => events.push(event + ":" + state.status));
+    assert.ok(auth.currentToken());
+    t.mock.timers.tick(2000);
+    assert.equal(auth.currentToken(), null);
+    assert.deepEqual(events, ["INITIAL_SESSION:authenticated", "SESSION_EXPIRED:rejected"]);
+    off();
+});
+
+test("anonymous Supabase identities cannot supply a dashboard token", async () => {
+    const guest = session(goodExpiry);
+    guest.user.is_anonymous = true;
+    const auth = mockAuth(guest).service();
+    const off = auth.onAuthStateChange(state => assert.equal(state.status, "rejected"));
+    assert.equal(auth.currentToken(), null);
+    assert.equal(await auth.getAccessToken(), null);
+    off();
+});
+
+test("last unsubscribe releases the cached token and expiry timer", () => {
+    const auth = mockAuth(session(goodExpiry)).service();
+    const off = auth.onAuthStateChange(() => {});
+    assert.ok(auth.currentToken());
+    off();
+    assert.equal(auth.currentToken(), null);
+});

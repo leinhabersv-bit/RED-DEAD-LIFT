@@ -1,3 +1,4 @@
+import { SessionBoundary } from '../../../src/SessionBoundary.tsx';
 import { ResearchPreview } from './ResearchPreview.tsx';
 import { useCallback,useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -69,4 +70,4 @@ export function Fixture(){
   const withProgress=new URLSearchParams(location.search).has('progress-hold');
   return <main className="p3-root"><h1>Test-only recovery</h1>{hold?<p role="alert">{hold}</p>:<><CoachingPanel assessmentId="fixture" sessionId="fixture" movement="squat" getToken={getToken} safetyIntake={safetyIntake} trustedReference={reference} onTrustedHold={onHold} localEvidence={{en:'Fixture measurement summary.',es:'Resumen de prueba.'}}/>{withProgress&&<ProgressPanel assessmentId="fixture" sessionId="fixture" movement="squat" getToken={getToken} onSafetyHold={onHold}/>}</>}</main>;
 }
-createRoot(document.getElementById('root')!).render(location.search==='?research' ? <ResearchPreview/> : <Fixture/>);
+createRoot(document.getElementById('root')!).render(location.search==='?research' ? <ResearchPreview/> : <SessionBoundary><Fixture/></SessionBoundary>);

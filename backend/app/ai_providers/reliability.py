@@ -143,6 +143,8 @@ def _retry_delay(failure: ProviderFailure, attempt: int) -> float | None:
 class ProviderExecutor:
     """Process-local availability and a bounded execution boundary for trusted adapters."""
 
+    requires_voice_revision = False
+
     def __init__(self, *, clock: Callable[[], float] = monotonic,
                  budgets: Mapping[Provider, RequestBudget] | None = None) -> None:
         self._clock = clock

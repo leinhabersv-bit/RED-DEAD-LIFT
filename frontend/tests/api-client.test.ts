@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { test } from "node:test";
 
+import { invalidateSession } from "../src/services/sessionInvalidation.ts";
 import { createApiClient, type ApiState } from "../src/services/api-client.ts";
 import type { ApiError, HealthResponse } from "../src/types/contracts.ts";
 
@@ -142,4 +143,45 @@ test("Vite rejects mock mode for production builds even with a development mode 
     assert.ifError(build.error);
     assert.equal(build.status, 1);
     assert.match(build.stderr, /SafeMove mock API mode is development-only/);
+});
+
+test("a stale safety response cancels concurrent speech even when transport ignores abort", async () => {
+    const held = Promise.withResolvers<Response>();
+    const started = Promise.withResolvers<void>();
+    let calls = 0;
+    const client = createApiClient({
+        mode: "real", baseUrl: "https://api.example.invalid", getToken: () => "fixture",
+        fetch: async () => {
+            if (++calls === 1) {
+                started.resolve();
+                return held.promise;
+            }
+            return Response.json({ code: "stale_safety" }, { status: 409 });
+        },
+    });
+    const input = { body: { text: "Synthetic.", session_id: "session", safety_decision_id: "decision",
+        language: "en", data_mode: "synthetic" } } as const;
+    const speech = client.request("speak", input);
+    await started.promise;
+    assert.equal((await client.request("speak", input)).status, "error");
+    held.resolve(Response.json({ text: "Late speech" }));
+    assert.deepEqual(await speech, { status: "cancelled" });
+    assert.equal(calls, 2);
+});
+
+test("withdrawal during token lookup prevents speech dispatch", async () => {
+    const token = Promise.withResolvers<string>();
+    let calls = 0;
+    const client = createApiClient({
+        mode: "real", baseUrl: "https://api.example.invalid", getToken: () => token.promise,
+        fetch: async () => { calls++; return Response.json({}); },
+    });
+    const speech = client.request("speak", { body: {
+        text: "Synthetic.", session_id: "session", safety_decision_id: "decision",
+        language: "en", data_mode: "synthetic",
+    } });
+    invalidateSession("consent");
+    token.resolve("fixture");
+    assert.deepEqual(await speech, { status: "cancelled" });
+    assert.equal(calls, 0);
 });

@@ -1,3 +1,4 @@
+import { cancelPendingGuidance, guidanceSignal, invalidateSession } from "./sessionInvalidation.ts";
 import { operations, type OperationInput, type OperationOutput } from "./operations.ts";
 import type { ApiError } from "../types/contracts.ts";
 
@@ -48,6 +49,9 @@ const errorCodes: Record<ApiError["code"], true> = {
     conflict: true, payload_too_large: true, validation_failed: true, rate_limited: true,
     internal_error: true, unavailable: true,
 };
+const guidanceOperations = new Set<OperationId>([
+    "getRecommendations", "explainCoaching", "recommendCoaching", "speak", "chat",
+]);
 const retryableHttp = new Set([429, 502, 503, 504]);
 const loopbackHosts = new Set(["127.0.0.1", "localhost", "[::1]"]);
 
@@ -198,10 +202,23 @@ export function createApiClient(config: ApiClientOptions) {
             const init: RequestInit = { method: route.method, headers, body, redirect: "error", credentials: "omit" };
             const timeout = checkedTimeout(options.timeoutMs ?? defaultTimeout);
 
+            const guidance = route.authenticated && config.mode === "real" && guidanceOperations.has(operation);
+            // Never cancel a symptom write as a side effect of revoking guidance.
+            if (config.mode === "real" && (operation === "recordPain" || operation === "recordInjury" || operation === "putProfile")) {
+                cancelPendingGuidance();
+            }
+            const signal = guidance
+                ? AbortSignal.any(options.signal ? [guidanceSignal(), options.signal] : [guidanceSignal()])
+                : options.signal;
             options.onState?.({ status: "loading" });
-            let outcome = await attempt<OperationOutput[K]>(url, init, route.authenticated, timeout, options.signal);
+            let outcome = await attempt<OperationOutput[K]>(url, init, route.authenticated, timeout, signal);
             if (outcome.retry && route.method === "GET" && config.retryReads !== false) {
-                outcome = await attempt<OperationOutput[K]>(url, init, route.authenticated, timeout, options.signal);
+                outcome = await attempt<OperationOutput[K]>(url, init, route.authenticated, timeout, signal);
+            }
+            if (guidance && signal?.aborted) outcome = { result: { status: "cancelled" }, retry: false };
+            if (guidance && outcome.result.status === "error" && outcome.result.reason === "http") {
+                if (outcome.result.httpStatus === 401) invalidateSession("expiry");
+                if (outcome.result.httpStatus === 409) invalidateSession("revision");
             }
             options.onState?.(outcome.result);
             return outcome.result;
