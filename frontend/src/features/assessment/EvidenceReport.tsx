@@ -1,3 +1,4 @@
+import { useCoachLanguage } from '../voice/useCoachLanguage.ts';
 import { MovementGuide } from './MovementGuide.tsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Download, FileText, Film, Pause, Play, Square, Video, Volume2, VolumeX } from 'lucide-react';
@@ -19,7 +20,7 @@ import type { LocalBaseline } from './localComparison.ts';
 import { TrustedAssessmentPanel } from './TrustedAssessmentPanel.tsx';
 import type { TrustedReceipt } from './trustedAssessment.ts';
 import { reviewNextStep } from './formReview.ts';
-import { captureEvidenceDigest, printableCaptureEvidence, spokenCaptureEvidence } from './captureEvidenceDigest.ts';
+import { captureEvidenceDigest, spanishReview, printableCaptureEvidence, spokenCaptureEvidence } from './captureEvidenceDigest.ts';
 
 const SKELETON_LINKS: Array<[number, number]> = [
   [11, 12],
@@ -111,7 +112,10 @@ export function EvidenceReport({
   );
   const movementName = MOVEMENTS_META.find((m) => m.id === movement)?.title ?? movement;
   const digest = useMemo(() => captureEvidenceDigest(result), [result]);
-  const report = useMemo(() => printableCaptureEvidence(digest), [digest]);
+  const language = useCoachLanguage();
+  const es = language === 'es';
+  const summary = spanishReview(digest);
+  const report = useMemo(() => printableCaptureEvidence(digest, language), [digest, language]);
   useEffect(() => {
     const url = URL.createObjectURL(new Blob([report], { type: 'text/html;charset=utf-8' }));
     let current = true;
@@ -130,8 +134,17 @@ export function EvidenceReport({
     [digest],
   );
   const guidedMoments = useMemo(
-    () => buildGuidedReplayMoments(movement, view, measurements),
-    [measurements, movement, view],
+    () => buildGuidedReplayMoments(movement, view, measurements).map(moment => {
+      if (!es) return moment;
+      const narration = moment.phase === 'SETUP' ? 'Esta es la posición inicial antes de bajar.'
+        : moment.phase === 'STAND' ? 'Volviste a ponerte de pie y se registró la repetición.'
+        : moment.phase === 'NOTE' ? summary.detail + ' ' + summary.next
+        : moment.id === 'squat-deepest' ? summary.detail
+        : moment.severity === 'caution' ? 'La bajada fue breve. Revisa el ritmo y prueba a bajar más despacio sin forzar.'
+        : 'Observa la flexión de la rodilla en este momento. ' + summary.next;
+      return { ...moment, narration };
+    }),
+    [measurements, movement, view, es, summary.detail, summary.next],
   );
 
   const minKneeNumeric = useMemo(() => {
@@ -211,7 +224,7 @@ export function EvidenceReport({
           narratedMoments.current.add(moment.id);
           setNarratingReplay(true);
           const done = () => setNarratingReplay(false);
-          if (!speakBrowserText(moment.narration, {
+          if (!speakBrowserText(moment.narration, { lang: language,
             preferLocalOnly: true, rate: speechRate, onEnd: done, onError: done, onCancel: done,
           })) done();
         }, 0);
@@ -227,7 +240,7 @@ export function EvidenceReport({
       setIndex(index + 1);
     }, Math.max(60, Math.round(frameInterval / replaySpeed)));
     return () => window.clearTimeout(timer);
-  }, [playing, narratingReplay, speakingSummary, index, frames, replaySpeed, guidedVoice, guidedMoments, guidanceAllowed, speechRate]);
+  }, [playing, narratingReplay, speakingSummary, index, frames, replaySpeed, guidedVoice, guidedMoments, guidanceAllowed, speechRate, language]);
 
   function jumpToTimestamp(ms: number) {
     setShowExample(false);
@@ -242,14 +255,15 @@ export function EvidenceReport({
     if (guidedVoice && guidanceAllowed) {
       narratedMoments.current.add(moment.id);
       primeVoiceSynthesis();
-      speakBrowserText(moment.narration, { preferLocalOnly: true, rate: speechRate });
+      speakBrowserText(moment.narration, { lang: language, preferLocalOnly: true, rate: speechRate });
     }
   }
 
   const nextStep = reviewNextStep(movement);
   const paceNote = digest.reps ? guidedMoments.find(moment =>
     moment.phase === 'BOTTOM' && moment.severity === 'caution') : undefined;
-  const tips = [digest.review.detail, paceNote?.narration ?? nextStep];
+  const reviewTitle = es ? summary.title : digest.review.title;
+  const tips = [es ? summary.detail : digest.review.detail, paceNote?.narration ?? (es ? summary.next : nextStep)];
 
   function toggleSummaryAudio() {
     if (!guidanceAllowed) return;
@@ -260,10 +274,10 @@ export function EvidenceReport({
     }
     primeVoiceSynthesis();
     setVoiceMessage('');
-    const spoken = `${digest.review.title}. ${tips.join(' ')}`;
+    const spoken = `${reviewTitle}. ${tips.join(' ')}`;
     setSpeakingSummary(true);
     const started = speakBrowserText(spoken, {
-      lang: 'en',
+      lang: language,
       rate: speechRate,
       preferLocalOnly: true,
       onEnd: () => setSpeakingSummary(false),
@@ -283,9 +297,9 @@ export function EvidenceReport({
     <section className="p3-screen p3-evidence p3-workbench" aria-label="Mandy slow-motion movement review">
       <section className="result-first" aria-label="Mandy quick summary">
         <span className="p3-cap p3-gold">Mandy&apos;s Review · {movementName}</span>
-        <h1>{digest.review.title}</h1>
+        <h1 lang={language}>{reviewTitle}</h1>
         {!guidanceAllowed && <p role="status">{trustedHold ? 'Coaching is paused. Start a fresh safety check.' : 'Check in below to open your report and coaching.'}</p>}
-        {guidanceAllowed && <ul className="result-advice-list" aria-label="Plain-English takeaways">
+        {guidanceAllowed && <ul className="result-advice-list" lang={language} aria-label={es ? "Resumen" : "Plain-English takeaways"}>
           {tips.map((tip, idx) => (
             <li key={idx}>{tip}</li>
           ))}
@@ -293,7 +307,7 @@ export function EvidenceReport({
         {guidanceAllowed && <div className="result-first-actions">
           <button type="button" className="p3-btn primary" onClick={toggleSummaryAudio} disabled={!guidanceAllowed}>
             {speakingSummary ? <Square size={15} aria-hidden="true" /> : <Volume2 size={15} aria-hidden="true" />}
-            {speakingSummary ? 'Stop Mandy' : 'Hear Mandy’s review'}
+            {es ? (speakingSummary ? 'Detener audio' : 'Escuchar el resumen') : speakingSummary ? 'Stop Mandy' : 'Hear Mandy’s review'}
           </button>
           {keyMomentTime !== undefined && (
             <button type="button" className="p3-btn" onClick={() => jumpToTimestamp(keyMomentTime)}>
@@ -312,10 +326,10 @@ export function EvidenceReport({
         {guidanceAllowed && reportUrl && (
           <div className="result-first-actions" aria-label="Assessment report">
             <a className="p3-btn primary" href={reportUrl} target="_blank" rel="noopener noreferrer">
-              <FileText size={16} aria-hidden="true" /> Open assessment report
+              <FileText size={16} aria-hidden="true" /> {es ? "Abrir informe" : "Open assessment report"}
             </a>
             <a className="p3-btn" href={reportUrl} download={`red-dead-lift-${movement}-report.html`}>
-              <Download size={16} aria-hidden="true" /> Download printable report
+              <Download size={16} aria-hidden="true" /> {es ? "Descargar informe" : "Download printable report"}
             </a>
           </div>
         )}

@@ -1,3 +1,5 @@
+import { useCoachLanguage } from '../voice/useCoachLanguage.ts';
+import { changeLanguage } from '../voice/language.ts';
 import { useMemo, useCallback, useEffect, useState, useRef } from 'react';
 import { Sparkles, Volume2, Square } from 'lucide-react';
 import type { Movement } from '../../types/contracts.ts';
@@ -51,7 +53,7 @@ export function CoachingPanel({
   getToken,
 }: CoachingPanelProps) {
   const activeIds = { assessmentId, sessionId, movement };
-  const [language, setLanguage] = useState<'en' | 'es'>('en');
+  const language = useCoachLanguage();
   const [coaching, setCoaching] = useState<{
     title: string;
     body: string;
@@ -533,7 +535,7 @@ export function CoachingPanel({
         {localEvidence && <section className="p4-section"><h3>Captured evidence</h3><p>{localEvidence[language]}</p><p className="p4-note">A factual replay summary, separate from AI recommendations or safety authorization.</p></section>}
         <section className="p4-section p4-voice" aria-label="Audio controls">
           <div className="p4-section-head"><h3><Volume2 size={18} aria-hidden="true" /> Spoken guidance</h3>
-            <button type="button" className="p3-btn" aria-label="Toggle coaching language" disabled={recovery !== 'idle'} onClick={() => { setChatSessionId(null); setLanguage(prev => prev === 'en' ? 'es' : 'en'); }}>{language === 'en' ? 'English' : 'Español'}</button>
+            <button type="button" className="p3-btn" aria-label="Toggle coaching language" disabled={recovery !== 'idle'} onClick={() => { setChatSessionId(null); changeLanguage(language === 'en' ? 'es' : 'en'); }}>{language === 'en' ? 'Switch to Español' : 'Cambiar a English'}</button>
           </div>
           <label className="p3-check"><input id="p4-voice-opt-in" name="voiceGuidanceEnabled" type="checkbox" checked={voiceOptIn} disabled={recovery !== 'idle'} onChange={event => { setVoiceOptIn(event.target.checked); if (!event.target.checked) stopVoice(); else primeVoiceSynthesis(); }} /> Enable spoken guidance</label>
           <div className="p4-actions">

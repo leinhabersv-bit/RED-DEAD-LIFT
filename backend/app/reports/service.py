@@ -41,6 +41,11 @@ class ReportService:
             self._downloads.release()
 
     def _generate(self, access: UserDataAccess, id: UUID, *, by_session: bool) -> bytes:
+        return self._render(self._compose(access, id, by_session=by_session))
+
+    def _compose(
+        self, access: UserDataAccess, id: UUID, *, by_session: bool, synthetic_only: bool = False,
+    ) -> ReportData:
         owner, repository = access.user_id, access.repository
         assessment = repository.get_report_assessment(owner, id, by_session=by_session)
         if assessment is None:
@@ -49,6 +54,11 @@ class ReportService:
         generated_at = datetime.now(UTC)
         earlier = repository.list_report_assessments(owner, assessment, ASSESSMENT_LIMIT)
         history = (assessment, *earlier[:ASSESSMENT_LIMIT - 1])
+        if synthetic_only:
+            history = (assessment, *(row for row in history[1:] if row.movements and all(
+                (item.data_mode or (item.conditions.data_mode if item.conditions else None)) == "synthetic"
+                for item in row.movements
+            )))
         entries, trends = movement_history(history, self.rules.minimum_confidence)
         movements = {row.movement for row in assessment.movements}
 
@@ -79,7 +89,7 @@ class ReportService:
             follow_up = CONSULT_ACTION
         elif assessment.safety_status == "caution":
             follow_up = CAUTION_ACTION
-        data = ReportData(
+        return ReportData(
             assessment=assessment, generated_at=generated_at, profile=profile,
             injuries=injuries[:INJURY_LIMIT],
             symptoms=recent_pain, comparisons=entries[-1].comparisons,
@@ -98,6 +108,9 @@ class ReportService:
             symptoms_truncated=symptoms_truncated,
             alerts_limited=len(alerts) > ALERT_LIMIT or len(pain) > SYMPTOM_LIMIT or len(injuries) > INJURY_LIMIT,
         )
+
+    @staticmethod
+    def _render(data: ReportData) -> bytes:
         try:
             return render_pdf(data)
         except Exception as error:

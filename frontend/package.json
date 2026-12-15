@@ -8,6 +8,8 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "test:api": "node --test tests/api-client.test.ts tests/supabase.test.ts tests/auth.test.ts tests/p3-assessment.test.ts tests/p4-coaching.test.ts tests/p4-coaching-suite.test.ts tests/p4-dashboard.test.ts tests/p4-voice.test.ts tests/p4-live-progress.test.ts",
+    "demo:build": "vite build --config demo/vite.config.mjs",
+    "demo:serve": "vite preview --config demo/vite.config.mjs --host 127.0.0.1 --port 4174 --strictPort",
     "preview": "vite preview"
   },
   "dependencies": {

@@ -1,3 +1,4 @@
+import { getCoachLanguage, spanishCue } from './language.ts';
 interface VoiceCueDetail {
   cueId: string;
   text: string;
@@ -340,8 +341,9 @@ export function registerVoiceListener(): () => void {
     // Countdown numbers expire immediately. Keep the visual countdown when Mandy is speaking.
     if (isCountdown && isVoiceSpeaking()) return;
     if (isStart) clearQueuedSpeech();
-    speakBrowserText(detail.text, {
-      lang: 'en',
+    const translated = getCoachLanguage() === 'es' ? spanishCue(detail.cueId, detail.text) : undefined;
+    speakBrowserText(translated ?? detail.text, {
+      lang: translated ? 'es' : 'en',
       rate: isCountdown ? 1.0 : 0.94,
       interrupt: isUrgent,
       maxWaitMs: isStart ? 4000 : 2200,

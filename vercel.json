@@ -123,6 +123,8 @@
   ],
   "git": {
     "deploymentEnabled": {
+      "feat/p5-combined-review": false,
+      "feat/personalization-safety-block-f": false,
       "feat/frontier-judge-workflow-v14": false,
       "feat/frontier-p2-p4-recovery": false,
       "feat/frontier-p1-offline-integration": false
